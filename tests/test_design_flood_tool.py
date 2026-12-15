@@ -17,6 +17,14 @@ class TestRefusals(unittest.TestCase):
             self.assertIn("curve_number_source", refusal_for_inputs("x", blank))
         self.assertIsNone(refusal_for_inputs("a", "b"))
 
+    def test_a_source_that_only_points_at_an_earlier_turn_is_refused(self):
+        """Smoke run 2026-12-15 row E6 step 15: 'previous turn scenario: user-stated assumption' was accepted as a curve number source."""
+        refusal = refusal_for_inputs("gauge record", "previous turn scenario: user-stated assumption")
+        self.assertIn("curve number", refusal)
+        self.assertIn("earlier turn", refusal)
+        self.assertIsNotNone(refusal_for_inputs("Earlier message", "NEH table, C soil"))
+        self.assertIsNone(refusal_for_inputs("user stated 90 mm in 6 h", "user states CN 78 as an assumption"))
+
     def test_the_tool_refuses_before_computing(self):
         out = calculate_design_flood(**{**BASE, "rainfall_source": ""}, rainfall_depth_mm=100)
         self.assertIn("rainfall_source", out["error"])

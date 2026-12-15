@@ -3,16 +3,26 @@
 It needs no QGIS and no place. It never invents an input: the rainfall depth (or a record of annual maxima to fit one), the curve number and the time of concentration are the caller's, and the
 caller must say where the rainfall and the curve number came from; the sources are printed on the result. Its peak discharge is offered, with a ready-made source sentence, as the input of
 calculate_water_surface_profile, which is how a return-period depth is built: design storm, then design flood, then water surface."""
+import re
+
 from . import hydrology_design as hd
 from .registry import register_tool
 
 MAX_POINTS = 60
 
 
+# Smoke run 2026-12-15, row E6 step 15: asked again without the curve number's source, the model passed "previous turn scenario: user-stated assumption" and the tool ran,
+# where the card expects a refusal asking where the number came from. A source that only refers back to an earlier turn names no origin, so it is treated as missing.
+_POINTS_AT_EARLIER_TURN = re.compile(r"\b(previous|earlier|prior|last)\s+(turn|message|request|scenario|conversation)\b", re.IGNORECASE)
+
+
 def refusal_for_inputs(rainfall_source, curve_number_source):
     """A plain refusal sentence when a source statement is missing, else None. Pure."""
     for value, what, hint in ((rainfall_source, "rainfall_source", "a gauge record, a published design-rainfall table, a fitted record of annual maxima, or an explicit assumption"),
                               (curve_number_source, "curve_number_source", "a handbook table for the land cover and soil group, a calibration, or an explicit assumption")):
+        if isinstance(value, str) and _POINTS_AT_EARLIER_TURN.search(value):
+            return (f"The {what.split('_')[0].replace('curve', 'curve number')} source only points at an earlier turn ('{value.strip()[:60]}'), which is not a source. Ask the user where the "
+                    f"value came from ({hint}) and pass what they say.")
         if not isinstance(value, str) or not value.strip():
             return (f"Say where the {what.split('_')[0].replace('curve', 'curve number')} came from ({what}): {hint}. It is printed on the result; the tool does not invent rainfall or a curve number.")
     return None
