@@ -35,6 +35,20 @@ def _approx(a, b, tol):
         return False
 
 
+def reach_hosts(hosts, fetch):
+    """Row H25 (audit 2026-12-09, G3): one line per host with the answer or the plain error. `fetch(host)` returns an HTTP status code (any answer, even 404 or 403, means the host
+    answered) or raises; nothing here decides that an unreachable host is a plugin fault, it only records it. Pure: the network call is injected."""
+    table = []
+    for host in sorted(set(hosts)):
+        try:
+            table.append({"host": host, "status": int(fetch(host)), "error": ""})
+        except Exception as exc:            # any failure is data here: a firewall, a proxy, a name that does not resolve
+            table.append({"host": host, "status": "", "error": f"{type(exc).__name__}: {exc}"[:200]})
+    answered = [row["host"] for row in table if row["status"] != ""]
+    return {"hosts": table, "count": len(table), "answered": len(answered), "unreachable": [row["host"] for row in table if row["status"] == ""],
+            "complete": all(row["status"] != "" or row["error"] for row in table)}
+
+
 def evaluate(check, results, layer_values=None):
     """One check -> (ok, detail). `results` is the list of tool results in step order; `layer_values(layer, field)` returns the list of a
     layer's field values (only needed for layer checks). A check that cannot be evaluated is a FAILURE, never a pass. Pure."""

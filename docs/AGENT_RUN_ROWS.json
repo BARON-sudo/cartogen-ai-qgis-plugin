@@ -1878,6 +1878,35 @@
      "value": 0
     }
    ]
+  },
+  {
+   "id": "H25-host-reach",
+   "title": "Every data host the plugin names answers from this machine, or the failure is plain (audit check G3: each host in the data-source catalogue plus overpass-api.de and download.geofabrik.de; an unreachable host is information about this network, not a plugin fault)",
+   "covers_row": "G3-host-reach",
+   "steps": [
+    {
+     "do": "reach_hosts",
+     "extra": [
+      "overpass-api.de",
+      "download.geofabrik.de"
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "what": "the table lists the whole catalogue (45 hosts) plus the extras",
+     "step": 1,
+     "path": "count",
+     "op": "ge",
+     "value": 45
+    },
+    {
+     "what": "every host has an HTTP answer or a plain error line",
+     "step": 1,
+     "path": "complete",
+     "op": "true"
+    }
+   ]
   }
  ]
 }

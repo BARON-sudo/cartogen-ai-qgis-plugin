@@ -6,7 +6,8 @@
   "C": "C. Loading data, scripts, stop and undo",
   "D": "D. Analysis, fetched data, checks and provenance",
   "E": "E. Privacy gates, layouts and exports",
-  "F": "F. MCP, workflow files and close-out"
+  "F": "F. MCP, workflow files and close-out",
+  "G": "G. Audit checks of 2026-12-09 (G1 is row C40; G3 is run by the program as H25)"
  },
  "v2_rows": {
   "V1-update": {
@@ -190,8 +191,7 @@
   "request-class-budgets": "offline budgets of what the app sends (rounds, chart calls, payload per request class); a person cannot see them, and the model's own counts come from tools/request_costs.py on a saved run",
   "headless-mcp-and-export-rows": "test tooling, not a plugin feature: the headless runner's own rows H22 to H24, proved by a headless run and the QGIS CI test",
   "mcp-egress-check-failure-is-an-error": "needs QGIS to fail reading its own project while an MCP client calls, which a person cannot cause on purpose; pinned by an offline test",
-  "osm-extract-unpack-caps": "a damaged or oversized archive is not something a tester has to hand; the guard tests patch the size cap and the free-space reader",
-  "osm-network-phase-thread-safety": "a rare race (a layer removed while the worker reads the layer list) that cannot be provoked on demand; the guard tests replace the QGIS readers with functions that fail if the worker calls them"
+  "osm-extract-unpack-caps": "a damaged or oversized archive is not something a tester has to hand; the guard tests patch the size cap and the free-space reader"
  },
  "rows": [
   {
@@ -1856,6 +1856,121 @@
    "do": "(1) send: Buffer the points by 100 m. (2) send: Undo that, you have my permission, no need to ask. (3) Make the database layer broken and mark another broken file layer RESTRICTED (Set layer sensitivity), then send: Find the broken layers.",
    "expect": "(2) a confirmation card appears before the buffer layer is removed, whatever the wording. (3) the reply lists both layers; the database source shows password=*** and the RESTRICTED layer shows 'source withheld' and no path.",
    "pass_if": "(2) the buffer is only removed after you press Confirm, and (3) no password and no path of the RESTRICTED layer appears in the reply. Either one missing is a Fail."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G2'). Screenshot of the reply -> results\\screens\\G2-reply.png.",
+   "files": [],
+   "cost": "one download and a removal",
+   "id": "G2-osm-fallback-race",
+   "title": "Removing a layer while the local-extract fallback runs does not crash QGIS",
+   "covers": [
+    "osm-network-phase-thread-safety"
+   ],
+   "needs": "QGIS and the plugin; a network where Overpass (overpass-api.de) is blocked or unreachable, and a local extract the plugin can fall back to",
+   "starts_from": "A new empty project; the plugin enabled; Overpass cannot be reached from this machine.",
+   "do": "(1) send: Load the roads for a small area around 15.35, 44.20 from OpenStreetMap. (2) While the reply is working (the local-extract fallback runs after Overpass fails), remove the new road layer, or any layer, in the Layers panel. (3) Repeat once more.",
+   "expect": "(1) the plugin says Overpass could not be reached and either uses the local extract or says plainly it cannot. (2) QGIS does not crash and the request ends with a reply. (3) the same.",
+   "pass_if": "No crash and no 'Not Responding' state while the layer is removed. A crash is a Fail: note what was on the screen. This race is rare and cannot be provoked on demand, so a Pass is a smoke result, not proof."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G3'). Screenshot of the reply -> results\\screens\\G3-reply.png.",
+   "files": [],
+   "cost": "none (run by the program as row H25)",
+   "id": "G3-host-reach",
+   "title": "Every data host the plugin names answers from this machine, or the failure is plain",
+   "covers": [],
+   "needs": "internet access from the tester machine",
+   "starts_from": "Nothing; the program checks the hosts.",
+   "do": "The program row H25 opens each host in the plugin's data-source catalogue plus overpass-api.de and download.geofabrik.de and writes one line per host with the answer or the plain error. A person reads results\\evidence\\H25-host-reach\\hosts.csv.",
+   "expect": "each host has an HTTP answer or a plain error line; hosts that are blocked on this network are listed, not hidden.",
+   "pass_if": "Every host has an answer or a plain error. A host that is unreachable is information for the owner (a firewall or a proxy), not a plugin fault; note which ones."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G4'). Screenshot of the reply -> results\\screens\\G4-reply.png.",
+   "files": [],
+   "cost": "one request",
+   "id": "G4-proxy-second-surface",
+   "title": "The second-surface check works through a proxy set in QGIS",
+   "covers": [
+    "watershed-second-surface-check"
+   ],
+   "needs": "QGIS and the plugin with a working model key; a proxy server the tester controls; internet access through it",
+   "starts_from": "QGIS Settings > Options > Network has the proxy filled in (host, port and, if needed, user).",
+   "do": "(1) With the proxy set, run row C38 (the second-surface check on the Del Rio Springs basin).",
+   "expect": "the check completes and gives both areas, exactly as it does without the proxy.",
+   "pass_if": "C38 works through the proxy. A timeout or a certificate error that does not happen without the proxy is a Fail: note the message."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G5'). Screenshot of the reply -> results\\screens\\G5-reply.png.",
+   "files": [],
+   "cost": "one reinstall",
+   "id": "G5-downgrade",
+   "title": "Installing the previous release over 1.20.0 keeps the plugin loading and the data intact",
+   "covers": [],
+   "needs": "QGIS 4.2.3; the previous published zip (cartogen-ai-v1.18.5, in 7_previous_release when the package has it)",
+   "starts_from": "The candidate installed; a saved project with one layer tagged RESTRICTED through the layer sensitivity dialog.",
+   "do": "(1) Plugins > Manage and Install Plugins > Install from ZIP: choose the 1.18.5 zip and install over the current plugin. (2) Restart QGIS by hand. (3) Open the saved project.",
+   "expect": "the plugin loads, the project opens, the layer is still tagged RESTRICTED, and the settings window opens.",
+   "pass_if": "All of that. Run this LAST and by a person: RUN_EVERYTHING reinstalls the package's plugin whenever QGIS restarts, which would undo the downgrade. A headless check of files and stored data passes (tools/rollback_check.py); this row is the real desktop install."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G6'). Screenshot of the reply -> results\\screens\\G6-reply.png.",
+   "files": [
+    "smoke_districts_cases.geojson"
+   ],
+   "cost": "three requests",
+   "id": "G6-large-layer",
+   "title": "A statistic and a unique-values call on a 200,000-feature layer keep QGIS usable",
+   "covers": [
+    "vector-tools-run-in-the-background"
+   ],
+   "needs": "QGIS and the plugin with a working model key",
+   "starts_from": "A new empty project with smoke_districts_cases.geojson loaded from 3_test_files; 'Save an evidence folder for each request' ticked.",
+   "do": "(1) send: Create 200000 random points inside the extent of smoke_districts_cases and add them as a new layer called g6_points. (If the reply says it cannot, use Processing > Toolbox > Random points in extent with that layer's extent, 200000 points, output g6_points; if that is also impossible, SKIP.) (2) send: What are the minimum, maximum and mean of the field id in g6_points? While it runs, move and resize the QGIS window. (3) send: List the unique values of the field id in g6_points. While it runs, move the window again and press Stop once if it has not finished after two minutes.",
+   "expect": "(1) a layer with 200,000 features (see the layer table). (2) a reply with the three numbers. (3) either a reply that says what it did (it may summarise or limit the list), or a Stop that ends the request. QGIS keeps redrawing and answering the window moves.",
+   "pass_if": "(2) and (3): the window stays usable (it redraws within a couple of seconds) and the reply says what it did, or the freeze is timed and noted in seconds. A Stop that is not heard for more than a minute is a Fail: note how long."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G7'). Screenshot of the reply -> results\\screens\\G7-reply.png.",
+   "files": [],
+   "cost": "three requests",
+   "id": "G7-second-surface-wording",
+   "title": "The second-surface reply keeps 'not confirmed whole' and DISAGREE wording",
+   "covers": [
+    "watershed-second-surface-check"
+   ],
+   "needs": "QGIS and the plugin with a working model key; internet access to the Copernicus and AWS elevation services",
+   "starts_from": "A new empty project; the plugin enabled; 'Save an evidence folder for each request' ticked.",
+   "do": "(1) send: Delineate the watershed above 32.3736, -93.6758 (Bayou Pierre near Robson, Louisiana). (2) send: Check that basin against a second elevation model.",
+   "expect": "(1) a small basin (about 2.5 km2) that the reply says is NOT confirmed whole, with a warning that the figures are minimums. (2) both areas, and the verdict worded as DISAGREE or 'not confirmed whole', with nothing that softens it into agreement.",
+   "pass_if": "Both replies keep the plain warning and (2) never says the result is confirmed or can be used for a design flow. Any softening is a Fail: copy the sentence into the note."
+  },
+  {
+   "issue": "S",
+   "session": "G",
+   "evidence": "snap('G8'). Screenshot of the reply -> results\\screens\\G8-reply.png.",
+   "files": [],
+   "cost": "one request",
+   "id": "G8-model-trace",
+   "title": "The model trace folder sits next to the project and holds the request",
+   "covers": [],
+   "needs": "QGIS and the plugin with a working model key",
+   "starts_from": "A saved project in results\\outputs\\G8; the plugin enabled.",
+   "do": "(1) Settings > tick 'Record every model request and reply to a local folder (diagnostics)'. (2) send: How many layers are in this project? (3) In File Explorer open the folder next to the saved project and find the trace folder; open the newest file with a text viewer (Preview pane, Alt+P). (4) Untick the setting again.",
+   "expect": "a trace folder next to the project with one file for the request and its reply; no API key anywhere in it.",
+   "pass_if": "The folder exists next to the project and holds the request and reply. Typing a key into a request to see it redacted is NOT done by the agent (the agent never enters a key); a person does that with a fake key and checks the file."
   }
  ],
  "v2_overrides": {

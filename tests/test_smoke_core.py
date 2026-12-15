@@ -76,7 +76,7 @@ class TestRowsFile(unittest.TestCase):
         for r in rows:
             self.assertTrue(r["steps"] and r["checks"], r["id"])
             for s in r["steps"]:
-                self.assertIn(s["do"], ("load", "load_raster", "tag", "tool", "validate_workflow", "check_workflow_output", "mcp_probe", "mcp_call"))
+                self.assertIn(s["do"], ("load", "load_raster", "tag", "tool", "validate_workflow", "check_workflow_output", "mcp_probe", "mcp_call", "reach_hosts"))
                 if s["do"] in ("load", "load_raster", "validate_workflow"):
                     self.assertIn(s["file"], fx.FILES)
             for c in r["checks"]:
@@ -114,3 +114,38 @@ class TestRowsFile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestReachHosts(unittest.TestCase):
+    """Row H25 (audit 2026-12-09, G3): the host table. The network call is injected, so this runs anywhere."""
+
+    def test_an_answer_of_any_kind_counts_and_a_failure_is_recorded_plainly(self):
+        def fetch(host):
+            if host == "down.example":
+                raise OSError("no route to host")
+            return 404 if host == "gone.example" else 200
+        out = core.reach_hosts(["up.example", "gone.example", "down.example", "up.example"], fetch)
+        self.assertEqual(out["count"], 3, "a host named twice is listed once")
+        self.assertEqual(out["answered"], 2)
+        self.assertEqual(out["unreachable"], ["down.example"])
+        self.assertTrue(out["complete"])
+        down = next(row for row in out["hosts"] if row["host"] == "down.example")
+        self.assertIn("OSError: no route to host", down["error"])
+        self.assertEqual(down["status"], "")
+
+    def test_an_empty_list_is_complete_and_empty(self):
+        out = core.reach_hosts([], lambda host: 200)
+        self.assertEqual((out["count"], out["answered"], out["unreachable"], out["complete"]), (0, 0, [], True))
+
+    def test_the_committed_row_names_the_catalogue_size_and_a_real_full_smoke_row(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        row = next(r for r in json.loads((root / "docs/AGENT_RUN_ROWS.json").read_text(encoding="utf-8"))["rows"] if r["id"] == "H25-host-reach")
+        full = {r["id"] for r in json.loads((root / "docs/FULL_SMOKE_ROWS.json").read_text(encoding="utf-8"))["rows"]}
+        self.assertIn(row["covers_row"], full)
+        catalogue = json.loads((root / "src/cartogen_ai/core/agent/data_sources.json").read_text(encoding="utf-8"))["sources"]
+        hosts = {h for s in catalogue for h in s.get("hosts", [])} | set(row["steps"][0]["extra"])
+        floor = next(c["value"] for c in row["checks"] if c["path"] == "count")
+        self.assertLessEqual(floor, len(hosts), "the row's host-count floor must not exceed what the catalogue provides")
+

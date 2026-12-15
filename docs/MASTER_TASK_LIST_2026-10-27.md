@@ -698,3 +698,4 @@ Newest last. One line per status change; written by `tools/master_list.py set`.
 - 2026-12-11: DEF-32 In progress -> Closed. hand-verified on Windows QGIS 4.2.3 by the computer-use agent, rc13/rc14 runs 2026-12-11 (release tracker M-DEF-32)
 - 2026-12-11: DEF-33 In progress -> Closed. hand-verified on Windows QGIS 4.2.3 by the computer-use agent, rc13/rc14 runs 2026-12-11 (release tracker M-DEF-33)
 - 2026-12-11: DEF-35 In progress -> Closed. hand-verified on Windows QGIS 4.2.3 by the computer-use agent, rc13/rc14 runs 2026-12-11 (release tracker M-DEF-35)
+- 2026-12-15: LR-19 In progress -> In progress. 2026-12-15: the rc14 computer-use package puts the seven rows first (tools/smoke_cards.py RUN_FIRST) and adds the audit checks G1 to G8 (docs/LIVE_TEST_RC14_2026-12-15.md). Not yet run on Windows; W12 is a human row.

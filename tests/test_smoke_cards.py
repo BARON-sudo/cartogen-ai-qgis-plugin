@@ -626,3 +626,31 @@ class TestReportWithoutTheDock(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self._row(tmp, "outputs/D5-task-grid")
             self.assertEqual(self._judge(tmp, dock_shown=True)[0][0], "UNSUPPORTED")       # no window.png / layers.json
+
+
+class TestRunOrder(unittest.TestCase):
+    """LR-19: the seven rows the 2026-11-20 run did not reach come first; G rows come last; nothing is dropped or repeated."""
+
+    def test_the_unreached_rows_come_first_in_their_stated_order_and_every_card_survives(self):
+        cards = [{"id": i} for i in ("A1", "R1-H1-persona-panel", "B1", "W5-hdx-ranked", "D1-fetch-live", "G6-large-layer")]
+        out = [c["id"] for c in sc.order_cards(cards)]
+        self.assertEqual(out[:3], ["R1-H1-persona-panel", "W5-hdx-ranked", "D1-fetch-live"])
+        self.assertEqual(out[3:], ["A1", "B1", "G6-large-layer"], "the others keep their order, so a G row stays after the sessions before it")
+        self.assertEqual(sorted(out), sorted(c["id"] for c in cards))
+
+    def test_a_named_row_that_is_not_in_the_package_is_ignored(self):
+        self.assertEqual([c["id"] for c in sc.order_cards([{"id": "A1"}, {"id": "B1"}])], ["A1", "B1"])
+
+    def test_in_the_built_package_the_seven_rows_lead_and_all_g_rows_are_present(self):
+        doc = full.load()
+        cards = sc.make_cards(full.all_rows(doc))
+        ids = [c["id"] for c in cards]
+        self.assertEqual(ids[:len(sc.RUN_FIRST)], list(sc.RUN_FIRST))
+        for g in ("G2-osm-fallback-race", "G3-host-reach", "G4-proxy-second-surface", "G5-downgrade", "G6-large-layer", "G7-second-surface-wording", "G8-model-trace"):
+            self.assertIn(g, ids)
+        by_id = {c["id"]: c for c in cards}
+        for human in ("G2-osm-fallback-race", "G3-host-reach", "G4-proxy-second-surface", "G5-downgrade"):
+            self.assertFalse(by_id[human]["can_run"], human)
+        for agent in ("G6-large-layer", "G7-second-surface-wording", "G8-model-trace"):
+            self.assertTrue(by_id[agent]["can_run"], agent)
+

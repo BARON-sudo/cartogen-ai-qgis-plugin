@@ -25,6 +25,10 @@ HUMAN_IDS = {
     "W8-export": "the file checks are now run by the program as row H24 (preview first, file accepted, steps in order, no leak); asking a real model for the export in the chat is left to a person",
     "C12-run-processing-model": "it asks you to BUILD two models in the Graphical Modeler (dragging steps and wiring them), which is not something a click-by-click agent can do reliably; a person builds them in about ten minutes",
     "W12-guide": "it needs a second person who has not seen the guide, and a stopwatch: there is no such reader in an agent run",
+    "G2-osm-fallback-race": "it needs Overpass blocked on the network and a layer removed at the right moment, which an agent cannot arrange on purpose; a person does it (it is a smoke check, not proof)",
+    "G3-host-reach": "it is run by the program as row H25 (each data host answers or the failure is plain); the table is in results\\evidence\\H25-host-reach\\hosts.csv",
+    "G4-proxy-second-surface": "it needs a proxy server the tester controls and the QGIS network settings changed to use it; a person does it",
+    "G5-downgrade": "installing the previous release replaces the build under test, and RUN_EVERYTHING reinstalls the package's plugin whenever QGIS restarts, which would undo it; a person does it last (a headless check of files and stored data is tools/rollback_check.py)",
     "W10-import-bad": "its terminal command is now run by the program as row H21 (the validator's six refusal sentences); only clicking each file in the Open workflow dialog is left to a person",
 }
 SLOW = re.compile(r"overpass|osm|download|geofabrik|worldpop|stac|sentinel|isochrone|service area|large|mirror", re.I)
@@ -117,8 +121,21 @@ def _apply_append(row_id, key, text):
     return fill_paths(str(text or "") + APPEND.get(row_id, {}).get(key, "")).strip()
 
 
+# The seven rows the 2026-11-20 live run did not reach (master list LR-19: R1-H1, W1, W2, W3, W5, W12, D1). They run FIRST in the next run, so a session that ends early has still done
+# the rows nobody has seen; W12 is a human row and is only listed (the program writes it as SKIP). The rest keep the order of their sessions A to G.
+RUN_FIRST = ("R1-H1-persona-panel", "W1-gate-on", "W2-gate-fetch", "W3-provenance", "W5-hdx-ranked", "W12-guide", "D1-fetch-live")
+
+
+def order_cards(cards, first=RUN_FIRST):
+    """The cards of `first` (those that exist), in that order, then every other card in its original order. Pure; never drops or repeats a card."""
+    by_id = {c["id"]: c for c in cards}
+    head = [by_id[i] for i in first if i in by_id]
+    taken = {c["id"] for c in head}
+    return head + [c for c in cards if c["id"] not in taken]
+
+
 def make_cards(rows, machine_rows=None):
-    """One card per row, in running order. machine_rows maps a hand row id to the ids of the agent-run rows that already check its numbers. Pure."""
+    """One card per row, in running order (see order_cards). machine_rows maps a hand row id to the ids of the agent-run rows that already check its numbers. Pure."""
     machine_rows = machine_rows or {}
     cards = []
     for row in rows:
@@ -133,7 +150,7 @@ def make_cards(rows, machine_rows=None):
             "pass_if": _apply_append(row["id"], "pass_if", clean(row.get("pass_if", ""))), "also_capture": clean(row.get("evidence", "")), "files": list(row.get("files", [])),
             "machine_checked_by": machine_rows.get(row["id"], []),
         })
-    return cards
+    return order_cards(cards)
 
 
 _BROWSER = re.compile(r"\bbrowser\b|chrome|firefox|\bedge\b|web page|HDX page", re.I)

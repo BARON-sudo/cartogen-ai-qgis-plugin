@@ -229,6 +229,35 @@ def check_written_workflow(results, step):
     return {**report, "leaks": [kind for kind, _snippet in leaks], "leak_count": len(leaks)}
 
 
+def _catalogue_hosts():
+    from cartogen_ai.core import agent
+    path = Path(agent.__file__).parent / "data_sources.json"
+    return sorted({host for source in json.loads(path.read_text(encoding="utf-8"))["sources"] for host in source.get("hosts", [])})
+
+
+def _fetch_status(host, timeout=15):
+    """HTTPS GET of the front page with the system proxy settings; any HTTP answer, error codes included, counts as 'answered'. No key, no cookie, no body kept."""
+    import urllib.error
+    import urllib.request
+    request = urllib.request.Request(f"https://{host}/", headers={"User-Agent": "cartogen-ai-smoke/host-check"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - a fixed https URL built from the catalogue
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def reach_hosts_step(step, folder):
+    """Row H25 (G3): every host in the plugin's data-source catalogue plus the step's extras, answered or not, written to hosts.csv next to the row's evidence."""
+    import csv
+    result = core.reach_hosts(_catalogue_hosts() + list(step.get("extra") or []), _fetch_status)
+    with open(Path(folder) / "hosts.csv", "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, ["host", "status", "error"])
+        writer.writeheader()
+        writer.writerows(result["hosts"])
+    return {k: result[k] for k in ("count", "answered", "unreachable", "complete")}
+
+
 def run_row(row, inputs_dir, registry, out_dir):
     from qgis.core import QgsProject, QgsVectorLayer
     QgsProject.instance().clear()
@@ -268,6 +297,8 @@ def run_row(row, inputs_dir, registry, out_dir):
                 result = mcp_probe_step(step, folder / "mcp_probe")
             elif kind == "mcp_call":
                 result = mcp_call_step(step)
+            elif kind == "reach_hosts":
+                result = reach_hosts_step(step, folder)
             else:
                 raise RuntimeError(f"unknown step kind {kind!r}")
             results.append(result)

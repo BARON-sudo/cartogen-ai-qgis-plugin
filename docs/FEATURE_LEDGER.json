@@ -3922,6 +3922,28 @@
     "hand_row": null
   },
   {
+    "id": "vector-tools-run-in-the-background",
+    "feature": "The vector tools that call Processing (dissolve, buffer, spatial join, clip, simplify and the other tools that share vector_tools._run_and_add) run native algorithms through the background runner, so QGIS keeps redrawing and Stop works: on 239,379 real Census block groups the longest freeze fell from 37.2 s (dissolve) and 32.8 s (buffer) to 0.1 s, and Stop ended each run in 3 to 4 s with nothing added. A background task that ends without reporting (QGIS gives no signal for it: a raster given to a vector algorithm, voronoi on an empty layer) no longer hangs the runner: after two ticks at an end state it makes the plain call, which raises the algorithm's own message",
+    "issues": [],
+    "since": "1.20.0-rc12",
+    "sources": [
+      "src/cartogen_ai/core/agent/tools/vector_tools.py",
+      "src/cartogen_ai/core/_background_processing.py"
+    ],
+    "guards": [
+      "tests/test_vector_responsive_run.py::TestRouting::test_a_native_algorithm_on_the_gui_thread_goes_through_the_background_runner",
+      "tests/test_vector_responsive_run.py::TestRouting::test_a_python_implemented_algorithm_stays_synchronous",
+      "tests/test_vector_responsive_run.py::TestRouting::test_off_the_gui_thread_it_is_exactly_processing_run",
+      "tests/test_vector_responsive_run.py::TestStop::test_stop_in_the_shared_runner_returns_a_cancelled_result_and_adds_nothing",
+      "tests/test_vector_responsive_run_live.py::TestResponsiveVectorRun::test_a_normal_run_goes_through_the_background_runner_and_adds_the_layer",
+      "tests/test_vector_responsive_run_live.py::TestResponsiveVectorRun::test_a_task_that_ends_without_reporting_does_not_hang_and_gives_the_plain_result",
+      "tests/test_vector_responsive_run_live.py::TestResponsiveVectorRun::test_bad_input_ends_at_once_with_the_algorithms_own_message_instead_of_waiting",
+      "tests/test_vector_responsive_run_live.py::TestResponsiveVectorRun::test_stop_ends_the_run_and_adds_nothing"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen) on 239,379 real polygons (docs/validation/aud21_responsiveness_2026-12-09.json): longest UI freeze dissolve 37.2 s to 0.11 s, buffer 32.8 s to 0.10 s; Stop ended dissolve in 3.6 s, buffer in 3.0 s and a self spatial join in 3.3 s with nothing added. Not seen on a Windows desktop; smoke row G6 is the hand check. About 14 other tools share the helper and were not individually re-timed.",
+    "hand_row": "G6-large-layer"
+  },
+  {
     "id": "slope-result-styled-under-vectors",
     "feature": "slope_analysis adds its raster in an ordered opaque ramp (output_style 'surface') under the vector layers instead of QGIS's raw grey stretch on top of them; the numbers are unchanged",
     "issues": [],
