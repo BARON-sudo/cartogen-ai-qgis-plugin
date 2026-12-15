@@ -3886,6 +3886,54 @@
     "hand_row": "E6-terrain-flood-engineering"
   },
   {
+    "id": "gdacs-reply-says-it-cannot-filter-by-period",
+    "feature": "fetch_gdacs_disaster_alerts returns a period_note: the tool has no period filter (GDACS's list is its current alert list), so the reply says that and gives the dates the alerts really cover, instead of leaving the model to present them as the period asked for. rc14 live run, row D1: 'GDACS alerts for France last week' came back described as a year range",
+    "issues": [],
+    "since": "1.20.0-rc15",
+    "sources": [
+      "src/cartogen_ai/core/agent/tools/hazard_monitoring_tools.py"
+    ],
+    "guards": [
+      "tests/test_hazard_monitoring_tools.py::TestGdacsPeriodNote::test_the_note_gives_the_dates_the_alerts_really_cover_and_says_the_period_could_not_be_applied",
+      "tests/test_hazard_monitoring_tools.py::TestGdacsPeriodNote::test_no_dates_means_no_note_and_a_missing_end_date_still_gives_one"
+    ],
+    "hand_verified": "CI only: the note's wording and dates are checked offline. Whether the model repeats it is the hand check, row D1 step 2. Not run on Windows.",
+    "hand_row": "D1-fetch-live"
+  },
+  {
+    "id": "obfuscation-radius-is-jitter",
+    "feature": "obfuscate_sensitive_points accepts the everyday name 'radius' (also 'random', 'grid', 'admin') for its methods, and its reply carries method_description in words ('each point was moved to a random place within 500 (layer units) of where it was: the radius method (jitter)'). rc14 live run, row E2: the card and the people who use it say 'the radius method', the tool called it jitter",
+    "issues": [],
+    "since": "1.20.0-rc15",
+    "sources": [
+      "src/cartogen_ai/core/agent/tools/vector_tools.py"
+    ],
+    "guards": [
+      "tests/test_obfuscate_sensitive_points.py::TestMethodNames::test_everyday_names_map_to_the_tools_own_methods_and_others_pass_through",
+      "tests/test_obfuscate_sensitive_points.py::TestMethodNames::test_the_description_says_what_each_method_did"
+    ],
+    "hand_verified": "CI only: the name mapping and the description are checked offline. Row E2 step 1 asks for the radius method by name. Not run on Windows.",
+    "hand_row": "E2-obfuscate"
+  },
+  {
+    "id": "chat-user-message-source-logged",
+    "feature": "Every 'You' bubble in the chat logs where its text came from (typed, a staged starter, refinement card, chat link or chip, a queued job, a restored conversation, an automatic continuation), as a label and a length, never the text, so a message the tester did not remember typing can be traced from the log. rc14 live run, row B4: an unexplained 'You' message asking for print_map appeared and the model acted on it",
+    "issues": [],
+    "since": "1.20.0-rc15",
+    "sources": [
+      "src/cartogen_ai/core/ui/chat_tab_widget.py",
+      "src/cartogen_ai/core/ui/reply_vocab.py"
+    ],
+    "guards": [
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_each_way_text_reaches_the_model_without_being_typed_has_its_own_label",
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_staged_text_counts_only_when_exactly_that_text_is_sent",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_a_message_the_person_types_is_logged_as_typed_with_its_length_and_no_text",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_text_staged_from_a_prompt_link_is_logged_as_that_link_only_if_sent_unchanged"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen). It records where a message came from; it does not itself find the B4 message. Row B4 reads the CartogenAI log.",
+    "hand_row": "B4-long-request"
+  },
+  {
     "id": "task-grid-refusal-asks-first",
     "feature": "When generate_mapping_task_grid refuses a grid that is too large, the refusal tells the assistant to say so, offer the suggested size (or the part-at-a-time way) and wait for the person's answer, and not to re-run the tool with another size itself. rc14 live run, row D5: a 1 km grid over smoke_big_area was refused with 'Use a larger cell_size_m: 4 km ...' and the model made the 4,000 m grid (3,080 cells) at once, so the person never saw the refusal or chose the size",
     "issues": [],

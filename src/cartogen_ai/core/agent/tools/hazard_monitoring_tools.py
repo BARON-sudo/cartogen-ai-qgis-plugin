@@ -625,12 +625,26 @@ def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange
     return {"success": True, "bbox": bbox, "min_alert_level": min_alert_level, "country": country, "alerts": alerts}
 
 
+def gdacs_period_note(alerts):
+    """rc14 live run, row D1 (2026-12-15): "show GDACS alerts for France last week" came back described as a year range. The tool has no period filter (GDACS's list is its
+    current alert list, filtered here only by area, country and level), so the reply must say so and give the dates the alerts really cover, instead of letting the model
+    present them as the period that was asked for. None when no alert carries a date. Pure."""
+    starts = sorted(str(a.get("from_date") or "")[:10] for a in alerts if a.get("from_date"))
+    ends = sorted(str(a.get("to_date") or "")[:10] for a in alerts if a.get("to_date"))
+    if not starts and not ends:
+        return None
+    first = (starts or ends)[0]
+    last = (ends or starts)[-1]
+    return (f"This tool cannot filter by period: it returns GDACS's current alert list, and the alerts shown are dated {first} to {last}. If the user asked for a period such as "
+            "'last week', say that it could not be applied and report these dates, not the requested period.")
+
+
 def add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name="GDACS Disaster Alerts"):
     """Main-thread phase: builds/updates the point layer from already-fetched alerts."""
     if "error" in fetch_result:
         return fetch_result
     if not QGIS_AVAILABLE:
-        return {"success": True, "alert_count": len(fetch_result.get("alerts", []))}
+        return {"success": True, "alert_count": len(fetch_result.get("alerts", [])), "period_note": gdacs_period_note(fetch_result.get("alerts", []))}
 
     created = False
     layer = _find_layer_by_name(layer_name)
@@ -678,6 +692,7 @@ def add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name="
     return {
         "success": True, "layer_name": layer_name, "alert_count": added,
         "alerts": fetch_result.get("alerts", []),
+        "period_note": gdacs_period_note(fetch_result.get("alerts", [])),
         "message": f"'{layer_name}' now has {added} disaster alert(s) and is live on the map. "
                     "Report this success plainly.",
     }

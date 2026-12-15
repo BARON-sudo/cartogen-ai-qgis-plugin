@@ -11,7 +11,7 @@ import statistics
 import unittest
 
 from cartogen_ai.core.agent.tools.vector_tools import (
-    _uniform_disk_offset, _grid_snap, obfuscate_sensitive_points,
+    _uniform_disk_offset, _grid_snap, normalise_obfuscation_method, obfuscate_sensitive_points, obfuscation_description,
 )
 
 
@@ -99,3 +99,20 @@ class TestObfuscateSensitivePointsTool(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMethodNames(unittest.TestCase):
+    """rc14 live run, row E2: people (and the card) say 'the radius method'; the tool calls it 'jitter'. Both work, and the reply says in words what was done."""
+
+    def test_everyday_names_map_to_the_tools_own_methods_and_others_pass_through(self):
+        for given, want in (("radius", "jitter"), ("Radius", "jitter"), ("random", "jitter"), (" jitter ", "jitter"), ("grid", "grid_snap"),
+                            ("grid-snap", "grid_snap"), ("admin", "admin_unit_snap"), ("admin unit", "admin_unit_snap"), ("nonsense", "nonsense")):
+            self.assertEqual(normalise_obfuscation_method(given), want, given)
+        self.assertEqual(normalise_obfuscation_method(None), "")
+
+    def test_the_description_says_what_each_method_did(self):
+        self.assertIn("random place within 500 (layer units)", obfuscation_description("jitter", radius=500))
+        self.assertIn("'radius' method", obfuscation_description("jitter", radius=500))
+        self.assertIn("2000-unit grid cell", obfuscation_description("grid_snap", cell_size=2000))
+        self.assertIn("'smoke_admin'", obfuscation_description("admin_unit_snap", admin_layer_name="smoke_admin"))
+

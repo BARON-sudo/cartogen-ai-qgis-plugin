@@ -472,3 +472,25 @@ class TestGenerateSituationDashboardDegradesWithoutQgis(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGdacsPeriodNote(unittest.TestCase):
+    """rc14 live run, row D1: a request for 'last week' was answered with a year range because the tool cannot filter by period and said nothing about it."""
+
+    def test_the_note_gives_the_dates_the_alerts_really_cover_and_says_the_period_could_not_be_applied(self):
+        alerts = [{"from_date": "2025-03-01T00:00:00", "to_date": "2025-03-09T00:00:00"}, {"from_date": "2024-11-20T00:00:00", "to_date": "2024-12-02T00:00:00"}]
+        note = hz.gdacs_period_note(alerts)
+        self.assertIn("2024-11-20 to 2025-03-09", note)
+        self.assertIn("cannot filter by period", note)
+        self.assertIn("last week", note)
+
+    def test_no_dates_means_no_note_and_a_missing_end_date_still_gives_one(self):
+        self.assertIsNone(hz.gdacs_period_note([]))
+        self.assertIsNone(hz.gdacs_period_note([{"from_date": "", "to_date": ""}]))
+        self.assertIn("2025-01-05 to 2025-01-05", hz.gdacs_period_note([{"from_date": "2025-01-05T10:00:00"}]))
+
+    def test_the_offline_reply_carries_the_note_too(self):
+        out = hz.add_gdacs_disaster_alerts_layer_main_thread_phase({"alerts": [{"from_date": "2025-02-01", "to_date": "2025-02-03"}]})
+        if out.get("success"):
+            self.assertIn("2025-02-01 to 2025-02-03", out.get("period_note") or "")
+

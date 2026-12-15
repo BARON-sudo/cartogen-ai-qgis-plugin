@@ -2726,6 +2726,26 @@ def _obfuscated_point(pt, method, radius, cell_size, rng, admin):
     return _admin_unit_centroid(QgsGeometry.fromPointXY(pt), index, admin_features_by_id, to_admin, to_layer)
 
 
+# rc14 live run, row E2 (2026-12-15): the card and the people who use this say "the radius method"; the tool's name for it is 'jitter', so a request for 'radius' was refused or
+# the reply named a method the person never asked for. The everyday names are accepted and the reply says in words what was done.
+_OBFUSCATION_ALIASES = {"radius": "jitter", "random": "jitter", "displace": "jitter", "grid": "grid_snap", "admin": "admin_unit_snap", "admin_unit": "admin_unit_snap"}
+
+
+def normalise_obfuscation_method(method):
+    """The tool's own method name for what was asked ('radius' is 'jitter'); anything else is returned unchanged for the caller to refuse. Pure."""
+    name = str(method or "").strip().lower().replace(" ", "_").replace("-", "_")
+    return _OBFUSCATION_ALIASES.get(name, name)
+
+
+def obfuscation_description(method, radius=None, cell_size=None, admin_layer_name=None):
+    """One plain sentence saying what the method did, for the reply and any report. Pure."""
+    if method == "jitter":
+        return f"each point was moved to a random place within {radius:g} (layer units) of where it was: the 'radius' method (jitter)"
+    if method == "grid_snap":
+        return f"every point was moved to the centre of its {cell_size:g}-unit grid cell, so points in one cell now coincide"
+    return f"every point was moved to the centre of the area of '{admin_layer_name}' that it lies in"
+
+
 @register_tool(
     "obfuscate_sensitive_points",
     "Displace or aggregate sensitive point locations (e.g. GBV survivors, individual IDP "
@@ -2762,9 +2782,9 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
 
-    method = (method or "").lower()
+    method = normalise_obfuscation_method(method)
     if method not in ("jitter", "grid_snap", "admin_unit_snap"):
-        return {"error": "method must be one of: 'jitter', 'grid_snap', 'admin_unit_snap'."}
+        return {"error": "method must be one of: 'jitter' (also called 'radius'), 'grid_snap', 'admin_unit_snap'."}
 
     layer = _find_layer_by_name(layer_name)
     if layer is None:
@@ -2835,6 +2855,7 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
         result["admin_layer_name"] = admin_layer_name
         if unmatched_count:
             result["unmatched_points_skipped"] = unmatched_count
+    result["method_description"] = obfuscation_description(method, radius, cell_size, admin_layer_name)
     return result
 
 
