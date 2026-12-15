@@ -1885,7 +1885,7 @@
    "covers": [],
    "needs": "internet access from the tester machine",
    "starts_from": "Nothing; the program checks the hosts.",
-   "do": "The program row H25 opens each host in the plugin's data-source catalogue plus overpass-api.de and download.geofabrik.de and writes one line per host with the answer or the plain error. A person reads results\\evidence\\H25-host-reach\\hosts.csv.",
+   "do": "The program row H25 opens each host in the plugin's data-source catalogue plus overpass-api.de and download.geofabrik.de and writes one line per host with the answer or the plain error. A person reads the hosts.csv file that row H25 writes next to its result.",
    "expect": "each host has an HTTP answer or a plain error line; hosts that are blocked on this network are listed, not hidden.",
    "pass_if": "Every host has an answer or a plain error. A host that is unreachable is information for the owner (a firewall or a proxy), not a plugin fault; note which ones."
   },

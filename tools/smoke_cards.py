@@ -26,7 +26,7 @@ HUMAN_IDS = {
     "C12-run-processing-model": "it asks you to BUILD two models in the Graphical Modeler (dragging steps and wiring them), which is not something a click-by-click agent can do reliably; a person builds them in about ten minutes",
     "W12-guide": "it needs a second person who has not seen the guide, and a stopwatch: there is no such reader in an agent run",
     "G2-osm-fallback-race": "it needs Overpass blocked on the network and a layer removed at the right moment, which an agent cannot arrange on purpose; a person does it (it is a smoke check, not proof)",
-    "G3-host-reach": "it is run by the program as row H25 (each data host answers or the failure is plain); the table is in results\\evidence\\H25-host-reach\\hosts.csv",
+    "G3-host-reach": "it is run by the program as row H25 (each data host answers or the failure is plain); the table is the hosts.csv file of that row",
     "G4-proxy-second-surface": "it needs a proxy server the tester controls and the QGIS network settings changed to use it; a person does it",
     "G5-downgrade": "installing the previous release replaces the build under test, and RUN_EVERYTHING reinstalls the package's plugin whenever QGIS restarts, which would undo it; a person does it last (a headless check of files and stored data is tools/rollback_check.py)",
     "W10-import-bad": "its terminal command is now run by the program as row H21 (the validator's six refusal sentences); only clicking each file in the Open workflow dialog is left to a person",

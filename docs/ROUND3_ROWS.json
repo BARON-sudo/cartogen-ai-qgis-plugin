@@ -86,6 +86,13 @@
   "C38-second-surface": "1 feature(s) never seen live (watershed-second-surface-check). Added 2026-12-06; not yet run.",
   "C39-national-streams": "1 feature(s) never seen live (national-stream-network). Added 2026-12-07; not yet run.",
   "C40-dem-responsive": "1 feature(s) never seen live (fetch-dem-off-gui-thread). Added 2026-12-09; not yet run.",
-  "C41-audit-safety": "1 feature(s) never seen live (audit-2026-12-10-safety-fixes). Added 2026-12-10 (audit AUD-25, AUD-27, AUD-28); not yet run."
+  "C41-audit-safety": "1 feature(s) never seen live (audit-2026-12-10-safety-fixes). Added 2026-12-10 (audit AUD-25, AUD-27, AUD-28); not yet run.",
+  "G2-osm-fallback-race": "1 feature(s) never seen live (osm-network-phase-thread-safety). Added 2026-12-15 (audit check G2, AUD-02); a person's row; not yet run.",
+  "G3-host-reach": "Audit check G3 (AUD-04): every data host answers or fails plainly; run by the program as row H25 in the computer-use package. Added 2026-12-15; not yet run.",
+  "G4-proxy-second-surface": "Audit check G4 (AUD-05): the second-surface check through a QGIS proxy; a person's row. Added 2026-12-15; not yet run.",
+  "G5-downgrade": "Audit check G5 (AUD-13): 1.18.5 installed over 1.20.0, run last by a person. Added 2026-12-15; not yet run.",
+  "G6-large-layer": "1 feature(s) never seen live (vector-tools-run-in-the-background). Added 2026-12-15 (audit check G6, AUD-21); not yet run.",
+  "G7-second-surface-wording": "Audit check G7 (AUD-15): the second-surface reply keeps its not-confirmed-whole wording. Added 2026-12-15; not yet run.",
+  "G8-model-trace": "Audit check G8 (AUD-14): the model trace folder next to the project. Added 2026-12-15; not yet run."
  }
 }
