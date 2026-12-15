@@ -255,11 +255,12 @@
     "settings-api-provider-test-button",
     "cli-account-safeguards",
     "typed-key-works-when-the-auth-store-cannot-read-it-back",
-    "overpass-backup-servers-switch-in-settings"
+    "overpass-backup-servers-switch-in-settings",
+    "dock-header-shrinks-to-fit"
    ],
    "needs": "QGIS only; no key needed (a bad key is part of the row)",
    "starts_from": "QGIS with the plugin installed, any project",
-   "do": "1. Open Cartogen AI > Settings. Read the section headings and open and close the two groups. 2. Plugins > Cartogen AI > Connections... : look at every page (OpenRouter, Gemini, OpenAI, Claude, Ollama, the CLI heading, NASA FIRMS). 3. On OpenRouter and Gemini press Test three times: with no key typed, with the text 'bad-key', and (if you have one) with a good key. 4. Press Use this connection, OK, then check the model dropdown in the panel shows the connection. 5. Find the experimental CLI providers heading: they must be off until you tick the consent box; tick it, close and reopen Connections, check the tick stayed.",
+   "do": "1. Open Cartogen AI > Settings. Read the section headings and open and close the two groups. 2. Plugins > Cartogen AI > Connections... : look at every page (OpenRouter, Gemini, OpenAI, Claude, Ollama, the CLI heading, NASA FIRMS). 3. On OpenRouter and Gemini press Test three times: with no key typed, with the text 'bad-key', and (if you have one) with a good key. 4. Press Use this connection, OK, then check the model dropdown in the panel shows the connection. 5. Find the experimental CLI providers heading: they must be off until you tick the consent box; tick it, close and reopen Connections, check the tick stayed. Then make the Cartogen AI panel as narrow as it goes (drag its side): the Memory, Sensitivity and Settings buttons must all stay on the screen (icons only), and Settings must still open.",
    "expect": "Settings groups its settings by purpose (privacy, connection, export ... as the headings say) and opens and closes; Connections has its own window with one page per provider; Test says in plain words what is wrong with no key and with a bad key (no crash, no stack trace) and succeeds with a good key; the CLI providers sit under their own heading, off until consent, and the tick survives reopening.",
    "evidence": "Screenshots into results\\screens\\: A2-settings.png, A2-connections.png, A2-test-bad-key.png, A2-cli-heading.png. Then snap('A2').",
    "files": [],
@@ -1343,7 +1344,8 @@
    "covers": [
     "task-grid-aoi-where",
     "task-grid-cell-size-suggestion",
-    "geojson-auto-name-safe"
+    "geojson-auto-name-safe",
+    "task-grid-refusal-asks-first"
    ],
    "needs": "person and a real model",
    "starts_from": "A new project with 3_test_files\\smoke_big_area.geojson (about 220 km by 220 km) and smoke_data.gpkg|smoke_admin loaded; a fresh chat (see EVIDENCE_HOWTO.txt, 'Fresh chat'), 'Save an evidence folder for each request' ticked in Settings; SAVE the project into results\\outputs\\D5-task-grid\\ before the first request (the plugin writes its evidence folder next to a saved project; an unsaved project leaves none)",

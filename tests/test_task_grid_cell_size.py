@@ -98,3 +98,17 @@ class TestRefusalText(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRefusalWaitsForThePerson(unittest.TestCase):
+    """rc14 live run, D5: the refusal named a size and the model made that grid at once. Both refusal builders now tell the assistant to ask first."""
+
+    def test_both_refusals_tell_the_assistant_to_ask_and_not_to_retry_with_another_size(self):
+        too_many_cells = tg.too_many_cells_message(1000, 3080, 160000, 120000)
+        too_many_tasks = tg.too_many_tasks_result(1000, 12000)["error"]
+        for text in (too_many_cells, too_many_tasks):
+            self.assertIn("No grid was made", text)
+            self.assertIn("larger cell_size_m", text)
+            self.assertIn("wait for their answer", text)
+            self.assertIn("do not run this tool again with a different size yourself", text)
+

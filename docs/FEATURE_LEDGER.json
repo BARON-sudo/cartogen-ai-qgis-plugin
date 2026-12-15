@@ -3886,6 +3886,37 @@
     "hand_row": "E6-terrain-flood-engineering"
   },
   {
+    "id": "task-grid-refusal-asks-first",
+    "feature": "When generate_mapping_task_grid refuses a grid that is too large, the refusal tells the assistant to say so, offer the suggested size (or the part-at-a-time way) and wait for the person's answer, and not to re-run the tool with another size itself. rc14 live run, row D5: a 1 km grid over smoke_big_area was refused with 'Use a larger cell_size_m: 4 km ...' and the model made the 4,000 m grid (3,080 cells) at once, so the person never saw the refusal or chose the size",
+    "issues": [],
+    "since": "1.20.0-rc15",
+    "sources": [
+      "src/cartogen_ai/core/agent/tools/task_grid_tools.py"
+    ],
+    "guards": [
+      "tests/test_task_grid_cell_size.py::TestRefusalWaitsForThePerson::test_both_refusals_tell_the_assistant_to_ask_and_not_to_retry_with_another_size"
+    ],
+    "hand_verified": "CI only; the wording is checked offline. Whether a model obeys it is the hand check: row D5 step 1 must end with the refusal shown to the person and no grid made. Not run on Windows.",
+    "hand_row": "D5-task-grid"
+  },
+  {
+    "id": "dock-header-shrinks-to-fit",
+    "feature": "The dock's header row (title, provider selector, Memory, Sensitivity, Settings) can shrink: below the width its labels need, the three buttons show icons only (the label stays as a tooltip) and the selector gives up spare width, so the dock's minimum width falls from about 605 px to about 330 px and Settings stays on the screen. rc14 live run (G7, G8, V2): the panel was wider than the screen and Settings and Stop were off the right edge",
+    "issues": [],
+    "since": "1.20.0-rc15",
+    "sources": [
+      "src/cartogen_ai/core/ui/dock_widget.py"
+    ],
+    "guards": [
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_the_dock_can_be_made_narrow_enough_for_a_small_screen",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_below_the_width_the_labels_need_the_buttons_show_icons_only_and_keep_their_label_as_a_tooltip",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_every_header_button_is_inside_the_dock_at_the_narrowest_width",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_when_the_dock_is_wide_again_the_labels_come_back"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): minimum width, icon-only mode and the buttons inside the dock. Not seen on a Windows desktop at a real screen size or display scale; row A2 step 1 is the hand check.",
+    "hand_row": "A2-settings-connections"
+  },
+  {
     "id": "watershed-outlet-confluence-check",
     "feature": "delineate_watershed says when its outlet sits on, just above or just below a confluence, with the basin areas on each side, instead of quoting one number: on the real Wadi Musa - Petra catchment the snapped outlet drains 101.88 km2 while the main stem 30 m above it drains 78.68 km2 (a tributary of 23.2 km2 joins between), and the reply now says so. Only branches carrying a real share of the basin count; single hillside cells are not tributaries",
     "issues": [],

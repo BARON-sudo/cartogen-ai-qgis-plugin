@@ -94,6 +94,10 @@ def suggest_size_from_count(cell_size_m, task_count, limit=MAX_TASKS):
 
 
 _PART_AT_A_TIME = "Or make the grid for part of the area at a time (aoi_where picks which features of the area layer to use)."
+# rc14 live run, row D5 (2026-12-15): a 1 km grid over smoke_big_area was refused with "Use a larger cell_size_m: 4 km ...", the model took that as an order and
+# immediately made a 4,000 m grid, so the person was never told that their size had been refused and never chose the new one. The refusal is now addressed to the
+# assistant as well as the person: say it, offer the size, and wait.
+_ASK_FIRST = " Tell the user that no grid was made and why, offer that size (or the part-at-a-time way), and wait for their answer: do not run this tool again with a different size yourself."
 
 
 def too_many_cells_message(cell_size_m, needed, width_m, height_m):
@@ -101,9 +105,9 @@ def too_many_cells_message(cell_size_m, needed, width_m, height_m):
     size, cells = suggest_cell_size(width_m, height_m, cell_size_m)
     head = f"A {size_text(cell_size_m)} grid over this area needs about {needed:,} cells, far above the {MAX_TASKS:,} task limit. No grid was made. "
     if size is None:
-        return head + "Use a larger cell_size_m. " + _PART_AT_A_TIME
+        return head + "Use a larger cell_size_m. " + _PART_AT_A_TIME + _ASK_FIRST
     return (head + f"Use a larger cell_size_m: {size_text(size)} gives at most about {cells:,} cells (fewer once the grid is cut to the area's outline). "
-            + _PART_AT_A_TIME)
+            + _PART_AT_A_TIME + _ASK_FIRST)
 
 
 def refusal_result(cell_size_m, needed, width_m, height_m):
@@ -120,8 +124,8 @@ def too_many_tasks_result(cell_size_m, task_count):
     size, about = suggest_size_from_count(cell_size_m, task_count)
     head = f"This would create {task_count:,} tasks, above the limit of {MAX_TASKS:,}. No grid was made. "
     if size is None:
-        return {"error": head + "Use a larger cell_size_m. " + _PART_AT_A_TIME}
-    return {"error": head + f"Use a larger cell_size_m: {size_text(size)} would give about {about:,} tasks. " + _PART_AT_A_TIME,
+        return {"error": head + "Use a larger cell_size_m. " + _PART_AT_A_TIME + _ASK_FIRST}
+    return {"error": head + f"Use a larger cell_size_m: {size_text(size)} would give about {about:,} tasks. " + _PART_AT_A_TIME + _ASK_FIRST,
             "suggested_cell_size_m": size, "suggested_cells": about}
 
 
