@@ -521,9 +521,15 @@ class _CliClient(BaseAiProvider):
     default_exe = ""
     default_model_name = ""
     not_signed_in_hint = ""
+    # The environment variable that moves this CLI's login and settings folder (PLAN-088: a second account of the same CLI is a second
+    # folder). Claude Code documents CLAUDE_CONFIG_DIR and Codex documents CODEX_HOME. "" = no documented switch, so `profile_dir` is refused.
+    profile_env_var = ""
 
-    def __init__(self, executable=None, model=None, status_callback=None, timeout=DEFAULT_TIMEOUT_SECONDS, cancel_event=None):
+    def __init__(self, executable=None, model=None, status_callback=None, timeout=DEFAULT_TIMEOUT_SECONDS, cancel_event=None, profile_dir=None):
         self.executable = executable or self.default_exe
+        if profile_dir and not self.profile_env_var:
+            raise CliBridgeError(f"{self.label} has no documented way to use a second account folder.")
+        self.profile_dir = os.path.expanduser(str(profile_dir)) if profile_dir else None
         self.model = model
         self.timeout = timeout
         self.cancel_event = cancel_event if cancel_event is not None else _AgentStop()
@@ -540,6 +546,13 @@ class _CliClient(BaseAiProvider):
 
     flag_table: tuple[cli_flags.Flag, ...] = ()       # cli_flags.CLAUDE_FLAGS or CODEX_FLAGS, set by a subclass
 
+    def _child_env(self):
+        """The scrubbed environment, plus this account's own login folder when one is set."""
+        env = scrubbed_environment()
+        if self.profile_dir:
+            env[self.profile_env_var] = self.profile_dir
+        return env
+
     def _run_with_flag_fallback(self, exe, make_argv, stdin_text, workdir):
         """run_cli, plus the one thing PLAN-053 stage 2 adds: when the CLI itself says it does not know a flag, a DROPPABLE one is left out and the run
         repeated (the user is told what that means, and the choice is remembered for this program file); a REQUIRED one stops the run with a plain
@@ -548,7 +561,7 @@ class _CliClient(BaseAiProvider):
         key = _flag_key(exe)
         skipped = set(_FLAG_SKIPS.get(key, ()))
         for _attempt in range(MAX_FLAG_DROPS + 1):
-            code, out, err = run_cli(make_argv(skipped), stdin_text, timeout=self.timeout, cancel_event=self.cancel_event, cwd=workdir)
+            code, out, err = run_cli(make_argv(skipped), stdin_text, timeout=self.timeout, cancel_event=self.cancel_event, cwd=workdir, env=self._child_env())
             if code == 0 or out.strip():
                 return code, out, err
             droppable, required, notes = cli_flags.sort_rejected(self.flag_table, cli_flags.rejected_flags(err))
@@ -608,6 +621,7 @@ class ClaudeCliClient(_CliClient):
     log_name = "claude_cli"
     default_exe = "claude"
     default_model_name = "claude-cli"
+    profile_env_var = "CLAUDE_CONFIG_DIR"
     flag_table = cli_flags.CLAUDE_FLAGS
 
     def _invoke(self, exe, system_text, prompt, workdir):
@@ -689,6 +703,7 @@ class CodexCliClient(_CliClient):
     log_name = "codex_cli"
     default_exe = "codex"
     default_model_name = "codex-cli"
+    profile_env_var = "CODEX_HOME"
     flag_table = cli_flags.CODEX_FLAGS
 
     def _invoke(self, exe, system_text, prompt, workdir):
