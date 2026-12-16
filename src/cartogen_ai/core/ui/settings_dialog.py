@@ -538,6 +538,10 @@ QPushButton#settingsCancelButton {{
         from .onboarding_dialog import OnboardingDialog
         dialog = OnboardingDialog(self)
         dialog.exec()
+        # Smoke run 2026-12-15, row R1 step 6: after Save in the onboarding window, Settings still showed the old persona, and pressing OK here would have written
+        # that stale choice over the new one (accept() stores this picker's value). The onboarding window saves the persona itself, so re-read it into this picker.
+        from ..personas.selection import read_selection
+        self.persona_picker.set_selection(*read_selection(self.settings))
 
     def _int_setting(self, key, default, low, high):
         """An int setting clamped to [low, high]; the default when unset or unreadable."""

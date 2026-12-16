@@ -72,6 +72,28 @@ class TestPersonaPickerLive(unittest.TestCase):
         reopened = CartogenAiSettingsDialog()
         self.assertEqual(reopened.persona_picker.selection(), ("engineering", "utilities"))
 
+    def test_a_persona_saved_in_the_onboarding_window_is_not_overwritten_when_settings_is_closed_with_ok(self):
+        """Smoke run 2026-12-15 row R1: Settings kept its old picker value after the onboarding window saved a new persona, and OK stored the old one back."""
+        from cartogen_ai.core.ui.onboarding_dialog import OnboardingDialog
+        from cartogen_ai.core.ui.settings_dialog import CartogenAiSettingsDialog
+        settings = QgsSettings()
+        from cartogen_ai.core.personas.selection import write_selection
+        write_selection(settings, "urban_planning", "")
+        dialog = CartogenAiSettingsDialog()
+        self.assertEqual(dialog.persona_picker.selection(), ("urban_planning", ""))
+
+        def fake_exec(onboarding):
+            onboarding.persona_picker.set_selection("transport", "")
+            onboarding._on_save()
+            return 1
+        original = OnboardingDialog.exec
+        OnboardingDialog.exec = fake_exec
+        self.addCleanup(setattr, OnboardingDialog, "exec", original)
+        dialog._open_onboarding_profile()
+        self.assertEqual(dialog.persona_picker.selection(), ("transport", ""))
+        dialog.accept()
+        self.assertEqual(QgsSettings().value("cartogen_ai/persona_primary"), "transport")
+
     def test_an_old_stored_choice_becomes_the_primary_persona_on_the_first_read(self):
         from cartogen_ai.core.services.prompt_refiner import get_persona_selection, get_user_profile
         settings = QgsSettings()
