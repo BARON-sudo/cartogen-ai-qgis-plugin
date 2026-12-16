@@ -161,6 +161,13 @@ class CartogenAi:
         self.iface.addPluginToMenu(self.menu, connections_action)
         self.actions.append(connections_action)
 
+        # Smoke run 2026-12-15 (rows G8, A2, W13): the dock is wider than a small screen and its Settings button sits off the right edge, with no way to reach it; the
+        # cards also already told the tester to use Plugins > Cartogen AI > Settings, which did not exist. Same pattern as Connections above.
+        settings_action = QAction(self.tr("Settings..."), self.iface.mainWindow())
+        settings_action.triggered.connect(self.show_settings)
+        self.iface.addPluginToMenu(self.menu, settings_action)
+        self.actions.append(settings_action)
+
         help_action = QAction(self.tr("Help"), self.iface.mainWindow())
         help_action.triggered.connect(self.show_help)
         self.iface.addPluginToMenu(self.menu, help_action)
@@ -423,6 +430,14 @@ class CartogenAi:
                 f"Failed to open panel: {e}",
             )
             return False, False
+
+    def show_settings(self):
+        ok, _just_created = self._ensure_dock()
+        if not ok:
+            return
+        self.dock_widget.show()
+        self.dock_widget.raise_()
+        self.dock_widget.open_settings()
 
     def show_connections(self):
         ok, _just_created = self._ensure_dock()
