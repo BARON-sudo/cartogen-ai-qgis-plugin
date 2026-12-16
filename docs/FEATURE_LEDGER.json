@@ -4754,8 +4754,6 @@
     "hand_row": "none: a property of the test package"
   },
   {
-  },
-  {
     "id": "smoke-report-likely-cause",
     "feature": "The computer-use smoke report has a 'Why rows did not pass' section that groups every Partial or Fail row by the outside cause its own note names (service down, not saved, screen, card, contaminated, other program, model wording), with every FAIL also listed under 'to read', so a developer opens the rows that may be plugin faults first",
     "issues": [],
