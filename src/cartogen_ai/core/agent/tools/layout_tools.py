@@ -688,6 +688,20 @@ def _prepare_template(template, body_text, zoom_to_layer, key_figures, sources):
     return template, body_text, zoom_to_layer, sitrep_args, sitrep_warning
 
 
+def _canvas_free_map_crs(target_layer):
+    """The CRS the layout's main map uses when there is no canvas: the project's, else (a project built headless has none until someone sets one, where the
+    QGIS window gives it the first layer's) the CRS of the target or first ticked layer. Without any the map's units are unknown and the scale bar came out
+    millions of mm wide (live CI, 2026-12-16). Never changes the project: an earlier version did and leaked a CRS into the next test."""
+    project = QgsProject.instance()
+    if project.crs().isValid():
+        return project.crs()
+    if target_layer is not None:
+        layers = [target_layer]
+    else:
+        layers = [n.layer() for n in project.layerTreeRoot().findLayers() if n.isVisible() and n.layer() is not None]
+    return next((lyr.crs() for lyr in layers if lyr.crs().isValid()), project.crs())
+
+
 def _canvas_free_map_extent(target_layer):
     """The extent for the layout's main map when there is no map canvas (QGIS run headless, iface is None): the target layer, or else every project layer
     that is ticked, in the project CRS, padded like the canvas path. None when there is nothing to frame (no layers), which keeps the old behaviour.
@@ -697,12 +711,12 @@ def _canvas_free_map_extent(target_layer):
     so this is not what a hand tester sees; it is what a headless check, a script or a test sees, and it made the headless pages useless as a check."""
     try:
         project = QgsProject.instance()
-        crs = project.crs()
         if target_layer is not None:
             layers = [target_layer]
         else:
             root = project.layerTreeRoot()
             layers = [n.layer() for n in root.findLayers() if n.isVisible() and n.layer() is not None]
+        crs = _canvas_free_map_crs(target_layer)
         box = QgsRectangle()
         for layer in layers:
             extent = layer.extent()
@@ -940,6 +954,8 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         # seen in exported layouts). Giving the item a nonzero placeholder
         # rect before setExtent() is the documented PyQGIS cookbook order.
         map_item.setRect(20, 20, 20, 20)
+        if not canvas and not project.crs().isValid():
+            map_item.setCrs(_canvas_free_map_crs(target_layer))      # before setExtent: the extent is in this CRS
         if map_extent is not None:
             map_item.setExtent(map_extent)
         elif canvas:
