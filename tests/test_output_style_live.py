@@ -416,7 +416,11 @@ class TestPrintLayoutStyling(unittest.TestCase):
         _, layout, _ = self._layout()
         grid = layout.itemById("MAP_MAIN").grids().grid(0)
         self.assertIsNotNone(grid)
-        self.assertEqual(grid.annotationPrecision(), 0)
+        # Whole numbers while the interval is whole; since 2026-12-16 a tight frame (interval under 1) gets the decimals that keep its lines different, never the old
+        # 3-decimal tail: this frame is headless now, so it is framed on the layer rather than left on a default extent.
+        from cartogen_ai.core.agent.tools.layout_tools import annotation_decimals
+        self.assertEqual(grid.annotationPrecision(), annotation_decimals(grid.intervalX()))
+        self.assertLessEqual(grid.annotationPrecision(), 2)
         self.assertLessEqual(grid.annotationTextFormat().size(), 7)
 
     def test_access_map_template_fits_the_reach_layer_and_orders_the_legend(self):

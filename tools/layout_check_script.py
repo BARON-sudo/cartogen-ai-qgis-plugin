@@ -71,6 +71,7 @@ def run(output_dir=None, quiet=False):  # noqa: C901 -- one flat list of indepen
     def reset_project():
         QgsProject.instance().clear()
         QgsProject.instance().setFileName(os.path.join(out, "layout_check.qgz"))     # so project-relative folders (profiles) resolve here
+        QgsProject.instance().setEllipsoid("EPSG:7030")                              # clear() leaves "NONE"; a QGIS project starts on WGS 84 and a lat/long scale bar measures on it
         QgsProject.instance().setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))     # clear() leaves none; the 2026-11-04 pages read "CRS unknown" and the maps were blank
 
     def frame_view():
@@ -90,11 +91,8 @@ def run(output_dir=None, quiet=False):  # noqa: C901 -- one flat list of indepen
                 QCoreApplication.processEvents()
 
     def map_shows_layers(res):
-        """True/False: does the layout's main map intersect the layers it should show; None when there is no canvas to follow (headless)."""
+        """True/False: does the layout's main map intersect the layers it should show. Headless too: since 2026-12-16 the tool frames the ticked layers when there is no canvas."""
         with contextlib.suppress(Exception):
-            from qgis.utils import iface
-            if iface is None:
-                return None
             map_item = layout_of(res).itemById("MAP_MAIN")
             box = QgsRectangle()
             for layer in QgsProject.instance().mapLayers().values():
@@ -179,7 +177,7 @@ def run(output_dir=None, quiet=False):  # noqa: C901 -- one flat list of indepen
                     ok = ok and "more layer" in title
                 shows = map_shows_layers(res)
                 leg = layout_of(res).itemById("LEGEND")
-                ok = ok and shows is not False                       # None = no canvas to follow (headless): not measurable, not a failure
+                ok = ok and shows is not False                       # headless is measurable now (the tool frames the ticked layers without a canvas); None only if the item cannot be read
                 return ok, {"legend_check": check, "legend_title": title, "listed": len(res.get("legend_layers", [])),
                             "map_shows_the_layers": shows, "legend_filtered_by_map": leg.legendFilterByMapEnabled()}, [pdf]
             record(f"L1-{size}", f"legend fits its frame ({size} {orientation}, 7 layers x 14 classes)",
