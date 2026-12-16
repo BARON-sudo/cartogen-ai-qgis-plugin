@@ -324,6 +324,7 @@ class TestOverpassResilience(unittest.TestCase):
         self.assertTrue(res.get("retryable_later"))
         self.assertIn("Don't call ingest_osm_features again in this turn", res["error"])
         self.assertIn("geocoding", res["error"])
+        self.assertIn("do not state a feature count", res["error"])      # smoke run 2026-12-15 row B2: a count was quoted after an Overpass 502
 
     def test_a_mirror_answers_when_the_main_server_is_overloaded(self):
         """DEF-7: two failures on the main server (two attempts when the backups are on), then the first mirror succeeds."""
