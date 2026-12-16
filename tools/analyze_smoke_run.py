@@ -13,6 +13,7 @@ Per row it reports: the agent's claim (RESULTS_GUI.csv), the program's own verdi
   MACHINE       a row of the headless runner: PASS / FAIL / ERROR from its own checks"""
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -106,6 +107,56 @@ def judge(card, claim, ev, dock_shown=True):
     return ("UNSUPPORTED", "; ".join(problems)) if problems else ("VERIFIED", "evidence present")
 
 
+# Why a row ended Partial or Fail, read from the agent's own note. Each pattern comes from a real note of the 2026-12-15 run (see tests/test_smoke_cards.py::TestLikelyCause), so the report
+# can say "11 of 24 non-passes were not the plugin" before anyone opens a single row. First match wins: the ORDER is the order of how cheaply the cause is removed.
+CAUSES = (
+    ("service down", re.compile(r"HTTP 50\d|Bad Gateway|usage limit|rate limit|timed out|non-JSON|Overpass (?:HTTP|overload|mirror)|overpass_mirror_failed", re.I),
+     "an outside service failed or limited the run (Overpass, HDX, the model provider): rerun that row alone later; do not read it as a plugin result"),
+    ("not saved", re.compile(r"not saved|was not saved|unsaved project|no evidence folder", re.I),
+     "the project was never saved, so there is no plugin record: the card must say save first (now on every model row)"),
+    ("screen", re.compile(r"off the (?:right )?edge|wider than the screen|clipped|off screen|off the visible|below the visible area", re.I),
+     "the panel or the page did not fit the screen, so the agent could not see or press something"),
+    ("card", re.compile(r"\bcard\b[^.]{0,40}\b(?:needs|names|expects|allows?|requires?|wording|asked|says|rule)|deviates from expect", re.I),
+     "the card asked for something the screen or the data does not give: fix the card"),
+    ("contaminated", re.compile(r"CONTAMINATED|stray|already existed|collid|duplicate|earlier (?:pass|run|row|export)|left in place", re.I),
+     "an earlier row or a repeated click changed the starting state"),
+    ("other program", re.compile(r"not opened in|no CAD|no PDF viewer|Excel not|no text editor|browser (?:not used|steps not done)|HDX page was not opened", re.I),
+     "the step needs a program the agent cannot use: a person, or a headless check"),
+    ("model wording", re.compile(r"model choice|reply has no|not from a tool result|reply (?:also )?(?:gives|says|claims)|answered, not refused", re.I),
+     "the tool did its job; the model's reply wording differs: judge by the tool record, not one reply"),
+)
+
+
+def likely_causes(status, note):
+    """The names of every known outside cause the agent's note matches, in CAUSES order; ['to read'] when none matches or the row FAILED; [] for a pass, a skip by the program or no line. Pure.
+
+    A FAIL is always also 'to read': a real plugin failure can sit beside an incidental mention of a duplicate layer or a slow service (row E3 of the 2026-12-15 run said 'duplicate
+    layers were added by repeated Add clicks' and still showed a real layout defect), so a cause tag never hides a FAIL. 'to read' is the list a developer opens first."""
+    status = str(status or "").upper()
+    note = str(note or "")
+    if status in ("", "PASS") or (status == "SKIP" and note.lower().startswith(("human row", "needs a second", "it needs"))):
+        return []
+    found = [name for name, pattern, _sentence in CAUSES if pattern.search(note)]
+    if status == "FAIL" or not found:
+        found.append("to read")
+    return found
+
+
+def triage_section(rows):
+    """Markdown for the 'why rows did not pass' section from [(row, status, note)]. Pure."""
+    groups = {}
+    for row, status, note in rows:
+        for cause in likely_causes(status, note):
+            groups.setdefault(cause, []).append(row)
+    if not groups:
+        return ""
+    sentences = {name: sentence for name, _p, sentence in CAUSES}
+    sentences["to read"] = "a FAIL, or no known outside cause matched the note: read these first, they may be the plugin"
+    lines = ["## Why rows did not pass (from the agent's own notes: a guide, not a verdict)\n", "| likely cause | rows | what it means |", "|---|---|---|"]
+    lines.extend(f"| {cause} | {len(groups[cause])}: {', '.join(groups[cause])} | {sentences[cause]} |" for cause in [c[0] for c in CAUSES] + ["to read"] if cause in groups)
+    return "\n".join(lines) + "\n"
+
+
 def written_by(claim):
     """'dock' when the line carries the timings only the card dock writes (started, finished, seconds), else 'typed'. Pure.
 
@@ -133,7 +184,7 @@ def build_report(results, cards, agent_rows=()):
     shown = start_log.is_file() and "watcher running" in start_log.read_text(encoding="utf-8", errors="replace")
     lines += ["## Evidence watcher start-up\n", ("The evidence watcher reported that it was running (results/watcher.log)." if shown else
               "WARNING: the evidence watcher never reported that it was running (no results/watcher.log line 'watcher running'). Every result below was then written without its evidence: read watcher.log and watcher_errors.txt first."), ""]
-    table, counts, writers = [], {}, {}
+    table, counts, writers, not_passed = [], {}, {}, []
     for card in cards:
         ev = evidence_for(results, card["id"])
         trust, why = judge(card, gui.get(card["id"]), ev, dock_shown=shown)
@@ -141,6 +192,7 @@ def build_report(results, cards, agent_rows=()):
         claim = gui.get(card["id"], {})
         writer = written_by(claim)
         writers[writer] = writers.get(writer, 0) + 1
+        not_passed.append((card["id"], claim.get("status", ""), claim.get("note", "")))
         table.append(f"| {card['id']} | {claim.get('status', '')} | {writer} | {trust} | {claim.get('seconds', '')} | {', '.join(sorted(set(ev['tools']))[:6])} | {why} |")
     machine_lines = [f"| {rid} | {r['status']} | {r['covers_row']} |" for rid, r in machine.items()]
     mc = {}
@@ -150,6 +202,7 @@ def build_report(results, cards, agent_rows=()):
               "Result lines written by the agent: " + str(writers.get("typed", 0) + writers.get("dock", 0)) + " (each is only as trustworthy as the evidence the watcher and the plugin recorded for it: see the trust column)",
               "Program-checked rows: " + (", ".join(f"{k}: {v}" for k, v in sorted(mc.items())) or "none run"), "",
               "A claimed PASS counts only when its trust is VERIFIED. UNSUPPORTED means the agent said PASS but the program's own evidence is missing: treat as not run.\n",
+              triage_section(not_passed),
               "## Computer-use rows\n", "| row | claim | written by | trust | seconds | tools called | reason |", "|---|---|---|---|---|---|---|", *table, "",
               "## Program-checked rows\n", "| row | status | covers hand row |", "|---|---|---|", *machine_lines, ""]
     slow = sorted((float(c.get("seconds") or 0), r) for r, c in gui.items())[-5:]

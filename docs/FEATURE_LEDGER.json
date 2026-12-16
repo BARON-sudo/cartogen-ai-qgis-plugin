@@ -4735,6 +4735,22 @@
     ],
     "hand_verified": "not verified: offline test only (a gate that cannot run is hard to cause in a real QGIS session)",
     "hand_row": "none: the failure needs QGIS to fail reading its own project, which a person cannot cause on purpose"
+  },
+  {
+    "id": "smoke-report-likely-cause",
+    "feature": "The computer-use smoke report has a 'Why rows did not pass' section that groups every Partial or Fail row by the outside cause its own note names (service down, not saved, screen, card, contaminated, other program, model wording), with every FAIL also listed under 'to read', so a developer opens the rows that may be plugin faults first",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "tools/analyze_smoke_run.py"
+    ],
+    "guards": [
+      "tests/test_smoke_cards.py::TestLikelyCause::test_the_real_notes_of_the_run_get_the_cause_a_person_would_give_them",
+      "tests/test_smoke_cards.py::TestLikelyCause::test_a_fail_is_always_to_read_even_when_an_outside_cause_is_mentioned",
+      "tests/test_smoke_cards.py::TestLikelyCause::test_the_report_carries_the_section"
+    ],
+    "hand_verified": "CI only: the patterns are taken from the real notes of the 2026-12-15 run and applied to those notes; it is a guide from free text, not a verdict.",
+    "hand_row": "none: a property of the test package"
   }
 ]
 }
