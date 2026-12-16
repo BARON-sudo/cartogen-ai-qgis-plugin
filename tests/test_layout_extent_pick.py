@@ -58,3 +58,10 @@ class TestTheSmokeDataExtents(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAnnotationDecimals(unittest.TestCase):
+    def test_decimals_follow_the_interval(self):
+        from cartogen_ai.core.agent.tools.layout_tools import annotation_decimals
+        self.assertEqual([annotation_decimals(x) for x in (5, 1, 0.5, 0.2, 0.05, 0.02, 0.001)], [0, 0, 1, 1, 2, 2, 3])
+        self.assertEqual([annotation_decimals(x) for x in (0, -1, float("nan"), float("inf"), None)], [0, 0, 0, 0, 0])

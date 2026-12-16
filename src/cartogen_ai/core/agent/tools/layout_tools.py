@@ -169,6 +169,9 @@ def _fit_scalebar_labels(scalebar, map_item, bar_width_mm):
         unit, per_segment, segments = plan
         from qgis.core import Qgis
         scalebar.setUnits(Qgis.DistanceUnit.Kilometers if unit == "km" else Qgis.DistanceUnit.Meters)
+        # setUnits does not touch the printed unit text: applyDefaultSize(km) had set "km", so a bar of 200 m steps read "0 200 400 600 800 km"
+        # (found 2026-12-16 in a headless render at 1:21,000; the same happens in the QGIS window whenever the plan picks metres).
+        scalebar.setUnitLabel(unit)
         scalebar.setUnitsPerSegment(per_segment)
         scalebar.setNumberOfSegments(segments)
         scalebar.setNumberOfSegmentsLeft(0)
@@ -244,6 +247,14 @@ def _soften_graticule(grid):
         from qgis.PyQt.QtGui import QColor
         fmt.setColor(QColor(90, 90, 90))
         grid.setAnnotationTextFormat(fmt)
+
+
+def annotation_decimals(interval):
+    """Decimals the graticule annotations need so neighbouring lines do not print the same number: 0 for an interval of 1 or more, 1 for 0.5, 2 for 0.05.
+    Found 2026-12-16 in a render of one point (0.02-degree frame): the fixed 0 decimals printed "44 44 44" on all three lines. Pure."""
+    if not (isinstance(interval, (int, float)) and math.isfinite(interval)) or interval <= 0 or interval >= 1:
+        return 0
+    return min(8, math.ceil(-math.log10(interval) - 1e-9))
 
 
 def _nice_interval(raw):
@@ -416,6 +427,8 @@ def _add_graticule(map_item):
         grid.setAnnotationEnabled(True)
         map_item.grids().addGrid(grid)
         _soften_graticule(grid)
+        with contextlib.suppress(Exception):
+            grid.setAnnotationPrecision(annotation_decimals(interval))
     except Exception as e:
         grid_warning = f"Could not add a coordinate graticule to this layout: {e}"
     return grid_warning
@@ -675,6 +688,39 @@ def _prepare_template(template, body_text, zoom_to_layer, key_figures, sources):
     return template, body_text, zoom_to_layer, sitrep_args, sitrep_warning
 
 
+def _canvas_free_map_extent(target_layer):
+    """The extent for the layout's main map when there is no map canvas (QGIS run headless, iface is None): the target layer, or else every project layer
+    that is ticked, in the project CRS, padded like the canvas path. None when there is nothing to frame (no layers), which keeps the old behaviour.
+
+    Why (audit of 2026-12-16, headless render of layout_check_script.py in real QGIS 4.2.2): with no canvas nothing ever called setExtent, so the main
+    map kept its default extent and every page came out with an empty map frame and "Scale unavailable". A person in the QGIS window always has a canvas,
+    so this is not what a hand tester sees; it is what a headless check, a script or a test sees, and it made the headless pages useless as a check."""
+    try:
+        project = QgsProject.instance()
+        crs = project.crs()
+        if target_layer is not None:
+            layers = [target_layer]
+        else:
+            root = project.layerTreeRoot()
+            layers = [n.layer() for n in root.findLayers() if n.isVisible() and n.layer() is not None]
+        box = QgsRectangle()
+        for layer in layers:
+            extent = layer.extent()
+            if extent.isNull():
+                continue
+            if crs.isValid() and layer.crs().isValid() and layer.crs() != crs:
+                extent = QgsCoordinateTransform(layer.crs(), crs, project).transformBoundingBox(extent)
+            box.combineExtentWith(extent)
+        if box.isNull():
+            return None
+        b = (box.xMinimum(), box.yMinimum(), box.xMaximum(), box.yMaximum())
+        padded = padded_extent_bounds(*b, crs.isGeographic() if crs.isValid() else True)
+        return QgsRectangle(*padded)
+    except Exception as exc:    # a layout must still be made if the extent cannot be judged
+        log_event("swallowed_exception", tag="Tools", tool="_canvas_free_map_extent", error_class=type(exc).__name__, error=True)
+        return None
+
+
 def _layout_map_extent(target_layer, canvas):
     """(the extent the layout's main map shows, None), or (None, the error reply) when the target layer cannot be transformed. With a target layer the
     canvas is zoomed to its padded extent; otherwise the extent is picked from the canvas, the project and the visible layers. Split out of
@@ -694,6 +740,8 @@ def _layout_map_extent(target_layer, canvas):
                 map_extent = QgsRectangle(*_padded)
         canvas.setExtent(map_extent)
         canvas.refresh()
+    if map_extent is None and not canvas:
+        map_extent = _canvas_free_map_extent(target_layer)
     if map_extent is None and canvas:
         with contextlib.suppress(Exception):    # a layout must still be made if the extent cannot be judged
             c = canvas.extent()

@@ -4772,6 +4772,24 @@
     ],
     "hand_verified": "not verified: offline tests with fakes only; never run against the real API, a real desktop or a Windows QGIS",
     "hand_row": "none: this is test tooling; its proof is a real two-row trial (docs/AUTOPILOT.md)"
+  },
+  {
+    "id": "layout-renders-headless-and-labels-right",
+    "feature": "create_print_layout with no map canvas (QGIS run headless) frames the target layer or the ticked layers, so the page has a map and a scale; the scale bar's printed unit matches the unit it measures in (a bar of metres no longer reads km); the graticule prints enough decimals that neighbouring lines differ on a tight frame",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "src/cartogen_ai/core/agent/tools/layout_tools.py",
+      "tools/layout_check_script.py",
+      "docs/plans/PLAN-087-headless-layout-render.md"
+    ],
+    "guards": [
+      "tests/test_layout_headless_frame_live.py::TestHeadlessLayoutFrame::test_without_a_canvas_the_map_frames_the_ticked_layers_and_has_a_scale",
+      "tests/test_layout_headless_frame_live.py::TestHeadlessLayoutFrame::test_the_scale_bar_text_says_the_unit_it_measures_in",
+      "tests/test_layout_headless_frame_live.py::TestHeadlessLayoutFrame::test_a_tight_frame_prints_the_decimals_its_graticule_lines_need",
+      "tests/test_layout_extent_pick.py::TestAnnotationDecimals::test_decimals_follow_the_interval"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): pages rendered and read as PNG. Not seen in a Windows QGIS window with a canvas; the scale-bar text and graticule decimals apply there too."
   }
 ]
 }

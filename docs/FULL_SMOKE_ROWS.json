@@ -192,7 +192,8 @@
   "headless-mcp-and-export-rows": "test tooling, not a plugin feature: the headless runner's own rows H22 to H24, proved by a headless run and the QGIS CI test",
   "mcp-egress-check-failure-is-an-error": "needs QGIS to fail reading its own project while an MCP client calls, which a person cannot cause on purpose; pinned by an offline test",
   "osm-extract-unpack-caps": "a damaged or oversized archive is not something a tester has to hand; the guard tests patch the size cap and the free-space reader",
-  "osm-network-phase-thread-safety": "a rare race (a layer removed while the worker reads the layer list) that cannot be provoked on demand; the guard tests replace the QGIS readers with functions that fail if the worker calls them"
+  "layout-renders-headless-and-labels-right": "proved in real QGIS in CI by the live layout tests; a hand run adds nothing the page-image check in layout_check_script.py does not already read",
+      "osm-network-phase-thread-safety": "a rare race (a layer removed while the worker reads the layer list) that cannot be provoked on demand; the guard tests replace the QGIS readers with functions that fail if the worker calls them"
  },
  "rows": [
   {
