@@ -6,11 +6,30 @@ Safe to run again (it never rewrites a result line). Usage:  python prepare_run.
 import csv
 import json
 import os
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import smoke_cards as cards_mod  # noqa: E402
+
+
+def make_row_copies(package_dir, cards):
+    """A private copy of 3_test_files for every runnable card that uses it: results/work/<row>/3_test_files. Never overwrites a copy that exists (a re-run keeps what a row did), and
+    never copies an evidence folder an earlier run left inside the files. Returns the row ids copied. Plain files only, so it is cheap (about 2 MB a row)."""
+    source = os.path.join(package_dir, "3_test_files")
+    made = []
+    if not os.path.isdir(source):
+        return made
+    for card in cards:
+        if not card.get("can_run") or not cards_mod.uses_test_files(card):
+            continue
+        target = os.path.join(package_dir, "results", "work", card["id"], "3_test_files")
+        if os.path.isdir(target):
+            continue
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("cartogen_evidence"))
+        made.append(card["id"])
+    return made
 
 
 def prepare(package_dir):
@@ -23,12 +42,13 @@ def prepare(package_dir):
     filled = os.path.join(package_dir, "CARDS_FILLED.md")
     with open(filled, "w", encoding="utf-8") as fh:
         fh.write(text.replace("<PACKAGE>", package_dir))
+    copied = make_row_copies(package_dir, cards)
     recorded = cards_mod.record_human_rows(results, cards)
     csv_path = os.path.join(results, "RESULTS_GUI.csv")
     if not os.path.isfile(csv_path):                                    # a package with no human rows still gets its header, so the agent only ever appends
         with open(csv_path, "w", encoding="utf-8", newline="") as fh:
             csv.DictWriter(fh, cards_mod.RESULT_FIELDS).writeheader()
-    cards_mod.start_log(results, f"prepare_run: CARDS_FILLED.md written ({len(cards)} cards), {len(recorded)} human rows recorded as SKIP")
+    cards_mod.start_log(results, f"prepare_run: CARDS_FILLED.md written ({len(cards)} cards), {len(recorded)} human rows recorded as SKIP, {len(copied)} private file copies made")
     return filled, recorded
 
 

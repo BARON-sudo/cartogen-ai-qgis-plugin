@@ -4735,6 +4735,27 @@
     ],
     "hand_verified": "not verified: offline test only (a gate that cannot run is hard to cause in a real QGIS session)",
     "hand_row": "none: the failure needs QGIS to fail reading its own project, which a person cannot cause on purpose"
+  },
+  {
+    "id": "smoke-evidence-unsaved-project-and-private-files",
+    "feature": "The computer-use smoke package collects the plugin's evidence folder for a row run in an UNSAVED project (the plugin writes it under the QGIS profile then), and gives every row its own private copy of 3_test_files (results/work/<row>/3_test_files, made by prepare_run before the run) that its card points at; every model row's card says to save the project first",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "tools/collect_evidence.py",
+      "tools/prepare_run.py",
+      "tools/smoke_cards.py",
+      "tools/analyze_smoke_run.py"
+    ],
+    "guards": [
+      "tests/test_collect_evidence_roots.py::TestEvidenceRoots::test_an_unsaved_project_also_reads_the_profile_folder_the_plugin_falls_back_to",
+      "tests/test_collect_evidence_roots.py::TestUnsavedProjectEvidenceIsCollected::test_the_folder_the_plugin_writes_for_an_unsaved_project_is_copied_by_the_collector",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_the_card_points_at_the_rows_own_copy_and_never_at_the_shared_folder",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_prepare_run_copies_the_files_once_and_never_overwrites_a_rows_work",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_every_model_row_says_to_save_the_project_first"
+    ],
+    "hand_verified": "The collector half is run in real QGIS 4.2.2 (CI image, Linux): the folder the plugin writes for an unsaved project is the one the collector copies. Not run on the Windows machine with the Claude app: the next computer-use run is the check (rows V6, V7, V8, G6, G7 should then have a plugin tool record).",
+    "hand_row": "none: a property of the test package, not of the plugin"
   }
 ]
 }

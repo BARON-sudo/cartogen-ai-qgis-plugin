@@ -60,7 +60,7 @@ def evidence_for(results, row_id):
             for path in folder.rglob("*"):
                 if path.name in ("observations.txt", "result.txt") and path.stat().st_size > 0:
                     found["notes"] = True
-                elif path.name == "steps.jsonl" and sub == "work":
+                elif path.name == "steps.jsonl" and sub == "work" and folder.name != row_id:
                     found["unattributed"] = True       # a work copy of 3_test_files also holds the evidence of earlier rows (E5_copy held a dissolve_layer call E5 never makes): cannot be counted for THIS row
                 elif path.name == "steps.jsonl":
                     found["plugin_evidence"] = True
