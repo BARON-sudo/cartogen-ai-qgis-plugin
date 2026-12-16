@@ -71,3 +71,24 @@ class TestPreviewFreshness(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestUserMessageSource(unittest.TestCase):
+    """rc14 live run, row B4: the log now says where a "You" message came from (a label only, never the text)."""
+
+    def test_each_way_text_reaches_the_model_without_being_typed_has_its_own_label(self):
+        self.assertEqual(rv.user_message_source("hello"), "typed")
+        self.assertEqual(rv.user_message_source("hello", restored=True), "restored_history")
+        self.assertEqual(rv.user_message_source(rv.CONTINUATION_MARKER + " The step `x` finished"), "continuation_after_confirm")
+        self.assertEqual(rv.user_message_source("job two", job_running=True), "job_queue")
+        self.assertEqual(rv.user_message_source("Map the clinics", staged=("starter", "Map the clinics")), "staged_starter")
+
+    def test_staged_text_counts_only_when_exactly_that_text_is_sent(self):
+        self.assertEqual(rv.user_message_source("Map the clinics in Aden", staged=("starter", "Map the clinics")), "typed",
+                         "the person edited the staged text, so it is theirs")
+        self.assertEqual(rv.user_message_source("  Map the clinics ", staged=("starter", "Map the clinics")), "staged_starter")
+
+    def test_restored_wins_over_everything_and_empty_text_is_typed(self):
+        self.assertEqual(rv.user_message_source(rv.CONTINUATION_MARKER, restored=True, job_running=True, staged=("starter", "x")), "restored_history")
+        self.assertEqual(rv.user_message_source(None), "typed")
+

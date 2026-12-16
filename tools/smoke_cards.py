@@ -207,13 +207,13 @@ def helps(card):
     if re.search(r"fresh chat|new chat", body, re.I):
         out.append("FRESH CHAT: click the New chat button in the chat's message row (next to the layer-context button); it empties the conversation and the model's memory. "
                    "Opening a different project (File > New or the row's project file) also starts a fresh chat. If the old conversation is still on screen after that, say so in the note and carry on.")
-    if re.search(r"save the project", body, re.I):
-        out.append(f"SAVE FIRST: File > Save As into <PACKAGE>\\results\\outputs\\{card['id']}\\ BEFORE the first request; the plugin writes its evidence next to a saved project (an unsaved project leaves none).")
+    if re.search(r"save the project", body, re.I) or card.get("model_needed"):
+        out.append(f"SAVE FIRST: File > Save As into <PACKAGE>\\results\\outputs\\{card['id']}\\ BEFORE the first request; the plugin writes its evidence next to a saved project (an unsaved project leaves none: "
+                   "rows V6, V7, V8, G6 and G7 of the 2026-12-15 run had no record for that reason).")
     if re.search(r"a copy of", str(card.get("starts_from", "")), re.I):
         out.append(f"COPY: you do not need to copy files. Open the project, then File > Save As into <PACKAGE>\\results\\outputs\\{card['id']}\\ before you change anything, so the original in 3_test_files is never altered.")
     if card.get("id") in WRITES_SOURCE_FILE:
-        out.append("WORK ON A COPY: this row's tools change the data file they load (a new field, a changed value). In File Explorer copy the whole 3_test_files folder to "
-                   f"<PACKAGE>\\results\\work\\{card['id']}_copy (click the folder, Ctrl+C, Ctrl+V, rename the copy) and load every file from THAT copy, never from 3_test_files. "
+        out.append(f"WORK ON A COPY ({card['id']}): this row's tools change the data file they load (a new field, a changed value). Your files are already a private copy (see YOUR FILES), so change them freely. "
                    "The 2026-11-20 run changed smoke_data.gpkg in 3_test_files during C7 and D2 and had to restore it.")
     if re.search(r"iface\.add|\bfrom cartogen_ai\b|QgsSettings\(\)", body):
         out.append("CONSOLE: this row gives you exact lines to type in Plugins > Python Console. Type ONLY those lines, character for character (the package folder path is already filled in), press Enter once per line and read the output. Never type any other command there.")
@@ -224,8 +224,31 @@ def helps(card):
     return out
 
 
+def row_files_dir(row_id):
+    """Where a row's own copy of the test files lives (made by tools/prepare_run.py before the run). Pure."""
+    return f"<PACKAGE>\\results\\work\\{row_id}\\3_test_files"
+
+
+def uses_test_files(card):
+    return "3_test_files" in " ".join(str(card.get(k, "")) for k in ("starts_from", "do", "expect", "pass_if", "also_capture"))
+
+
 def card_text(card):
-    """The text of one card (CARDS.md holds every card in this form). Pure."""
+    """The text of one card (CARDS.md holds every card in this form). Pure.
+
+    Every file path to 3_test_files is pointed at the row's OWN copy, so the shared fixtures are never touched and one row cannot see another's leftovers. Why (2026-12-15 run): rows
+    were contaminated by earlier ones (duplicate layers from repeated Adds, exports of an earlier row, an old evidence folder inside the files), a copy the agent made by hand
+    could not be deleted or collided with an earlier copy's name (E4), and some rows altered the shared fixtures (C7, D2 on 2026-11-20)."""
+    text = _card_text(card)
+    if card.get("can_run") and uses_test_files(card):
+        mine = row_files_dir(card["id"])
+        text = text.replace("<PACKAGE>\\3_test_files", mine)
+        text += (f"\n\nYOUR FILES: every test file for this row is in {mine} (a private copy made before the run: change it freely; other rows never see it). "
+                 "Load files only from there, never from 3_test_files.")
+    return text
+
+
+def _card_text(card):
     lines = [f"ROW {card['id']}  -  {card['title']}", ""]
     if not card["can_run"]:
         return "\n".join([*lines, f"NOT FOR THIS AGENT: {card['why_not']}. Write SKIP with the note 'human row' (the program has already written that line)."])

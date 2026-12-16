@@ -1,0 +1,24 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "smoke_route"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      44.18,
+      15.35
+     ],
+     [
+      44.22,
+      15.39
+     ]
+    ]
+   }
+  }
+ ]
+}

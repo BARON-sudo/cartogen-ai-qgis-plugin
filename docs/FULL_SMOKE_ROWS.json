@@ -151,6 +151,9 @@
   }
  },
  "not_hand_testable": {
+    "smoke-card-drift-guard": "a comparison of the test cards with the plugin source and fixtures; it runs in CI and there is nothing for a person to look at on a screen",
+    "smoke-report-likely-cause": "a section of the smoke report built from the agent\u0027s own notes; it runs in CI and there is nothing for a person to look at on a screen",
+    "smoke-evidence-unsaved-project-and-private-files": "a property of the test package itself (where its evidence and its file copies go), not of the plugin: the collector half runs in real QGIS in CI and the next computer-use run shows it in the report; there is nothing for a person to do at the screen",
   "watershed-unreliable-and-main-stem": "validated headlessly in real QGIS on the 36 US gauges and checked against the basin outlines USGS publishes (docs/validation/HYDROLOGY_PORTABILITY_2026-12-04.md, 2026-12-09 sections); the new status and field are text and numbers in the reply that a script compares with published areas, so a person at the screen adds nothing the study does not already show",
   "watershed-growing-window": "validated headlessly in real QGIS against six USGS gauges (docs/validation/HYDROLOGY_PORTABILITY_2026-12-04.md); the reply is text and numbers a script checks against published areas, so a person at the screen adds nothing the study does not already show",
   "tool-choice-benchmark": "a scoring definition and a report generator over saved result files; nothing runs inside QGIS and a test compares the committed table with the files",
@@ -257,7 +260,8 @@
     "settings-api-provider-test-button",
     "cli-account-safeguards",
     "typed-key-works-when-the-auth-store-cannot-read-it-back",
-    "overpass-backup-servers-switch-in-settings"
+    "overpass-backup-servers-switch-in-settings",
+    "dock-header-shrinks-to-fit"
    ],
    "needs": "QGIS only; no key needed (a bad key is part of the row)",
    "starts_from": "QGIS with the plugin installed, any project",
@@ -462,7 +466,8 @@
     "turn-wrap-up-answer-round",
     "heldout-long-request-replay",
     "find-tools-synonyms",
-    "empty-extract-points-at-the-wrong-field"
+    "empty-extract-points-at-the-wrong-field",
+    "chat-user-message-source-logged"
    ],
    "needs": "person, a real model and internet (Overpass)",
    "starts_from": "A new empty project; a fresh chat (see EVIDENCE_HOWTO.txt, 'Fresh chat'), 'Save an evidence folder for each request' ticked in Settings; SAVE the project into results\\outputs\\B4-long-request\\ before the first request (the plugin writes its evidence folder next to a saved project; an unsaved project leaves none)",
