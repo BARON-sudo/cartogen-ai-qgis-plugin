@@ -33,6 +33,7 @@ from ...infrastructure.providers import (
 )
 from ...infrastructure.providers.base import DEFAULT_MAX_TOKENS
 from ...infrastructure.providers.cli_bridge import AgyCliClient, ClaudeCliClient, CodexCliClient
+from ...infrastructure.providers.router import EmptyRouterClient, build_router
 from ...infrastructure.providers.cartogen import FALLBACK_MODELS as CARTOGEN_FALLBACK_MODELS
 from ..model_selector import AUTO_SENTINEL, classify_complexity, is_cheap_tier, pick_model_for_complexity
 from .tool_dispatcher import ToolDispatcher
@@ -56,7 +57,7 @@ from . import onboarding_profile
 from ..logger import log_event
 from ...infrastructure.settings_keys import (
     SETTINGS_PROVIDER, normalize_provider, SETTINGS_GEMINI_MODEL, SETTINGS_OLLAMA_MODEL,
-    CLI_PROVIDERS, cli_path_setting_key, SETTINGS_CLAUDE_CLI_MODEL, SETTINGS_CODEX_CLI_MODEL, SETTINGS_AGY_CLI_MODEL,
+    CLI_PROVIDERS, ROUTER_PROVIDER, cli_path_setting_key, SETTINGS_CLAUDE_CLI_MODEL, SETTINGS_CODEX_CLI_MODEL, SETTINGS_AGY_CLI_MODEL,
     SETTINGS_OPENAI_MODEL, SETTINGS_CLAUDE_MODEL, SETTINGS_CARTOGEN_MODEL,
     SETTINGS_CARTOGEN_GATEWAY_URL, SETTINGS_OPENROUTER_MODEL,
     SETTINGS_PROJECT_INSPECTOR_ENABLED,
@@ -294,6 +295,18 @@ class CartogenAi:
                 return safe_starting_model
             return raw or safe_starting_model
 
+        cli_classes = {
+            "claude_cli": (ClaudeCliClient, SETTINGS_CLAUDE_CLI_MODEL),
+            "codex_cli": (CodexCliClient, SETTINGS_CODEX_CLI_MODEL),
+            "agy_cli": (AgyCliClient, SETTINGS_AGY_CLI_MODEL),
+        }
+
+        def make_cli_client(name, profile_dir=None):
+            cli_class, cli_model_key = cli_classes[name]
+            cli_model = settings.value(cli_model_key, AUTO_SENTINEL)
+            return cli_class(executable=settings.value(cli_path_setting_key(name), "") or None,
+                             model=None if cli_model in (None, "", AUTO_SENTINEL) else str(cli_model), profile_dir=profile_dir)
+
         if provider_name == "gemini":
             gemini_model = resolve_model(SETTINGS_GEMINI_MODEL, "gemini-flash-latest")
             self.client = GeminiClient(api_key=key, model=gemini_model)
@@ -314,14 +327,13 @@ class CartogenAi:
             # routing (the CLI picks its own default when no model is named), and the executable path is a plain setting, not a
             # credential. The client has no base_url, so the egress gate treats it as a non-local provider, which is correct: the
             # prompt leaves the machine through the vendor's service.
-            cli_class, cli_model_key = {
-                "claude_cli": (ClaudeCliClient, SETTINGS_CLAUDE_CLI_MODEL),
-                "codex_cli": (CodexCliClient, SETTINGS_CODEX_CLI_MODEL),
-                "agy_cli": (AgyCliClient, SETTINGS_AGY_CLI_MODEL),
-            }[provider_name]
-            cli_model = settings.value(cli_model_key, AUTO_SENTINEL)
-            self.client = cli_class(executable=settings.value(cli_path_setting_key(provider_name), "") or None,
-                                    model=None if cli_model in (None, "", AUTO_SENTINEL) else str(cli_model))
+            self.client = make_cli_client(provider_name)
+        elif provider_name == ROUTER_PROVIDER:
+            # PLAN-088: several CLI backends in one chat. The backend list is the router's own "program" setting.
+            try:
+                self.client = build_router(settings.value(cli_path_setting_key(ROUTER_PROVIDER), "") or "", make_cli_client)
+            except ValueError:
+                self.client = EmptyRouterClient()
         elif provider_name == "cartogen":
             cartogen_model = resolve_model(SETTINGS_CARTOGEN_MODEL, CARTOGEN_FALLBACK_MODELS[0])
             # No gateway is deployed anywhere this repo can reach yet (see

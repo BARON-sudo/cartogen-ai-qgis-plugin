@@ -4880,6 +4880,24 @@
       "tests/test_layout_extent_pick.py::TestAnnotationDecimals::test_decimals_follow_the_interval"
     ],
     "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): pages rendered and read as PNG. Not seen in a Windows QGIS window with a canvas; the scale-bar text and graticule decimals apply there too."
-  }
+  },
+ {
+  "id": "cli-router",
+  "feature": "Two or more CLI backends (and second accounts of one CLI) serve one chat through a router that routes by task, priority, measured speed and load, and fails over on limit, sign-in, timeout or crash (PLAN-088)",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/infrastructure/providers/router.py",
+   "src/cartogen_ai/infrastructure/providers/cli_bridge.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py"
+  ],
+  "guards": [
+   "tests/test_cli_router.py::TestRouting::test_complex_goes_by_priority_not_speed",
+   "tests/test_cli_router.py::TestFailover::test_quota_fails_over_with_the_same_history_and_cools_down",
+   "tests/test_cli_router.py::TestSpecAndProfiles::test_profile_dir_sets_only_that_clis_variable"
+  ],
+  "hand_verified": "not verified: offline tests with fake backends only; no real CLI, login or second account was run.",
+  "hand_row": "none: needs two signed-in accounts, which CI and the cloud sandbox do not have; the routing logic itself is covered offline"
+ }
 ]
 }

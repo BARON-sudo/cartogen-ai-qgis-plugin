@@ -15,7 +15,7 @@ except ImportError:
 
 from ..core.logger import log_event, log_warning
 from .settings_keys import (
-    SETTINGS_PROVIDER, SETTINGS_API_KEY, normalize_provider, CLI_PROVIDERS, fallback_credential_key, auth_id_setting_key,
+    SETTINGS_PROVIDER, SETTINGS_API_KEY, normalize_provider, CLI_PROVIDERS, ROUTER_PROVIDER, fallback_credential_key, auth_id_setting_key,
 )
 
 
@@ -379,7 +379,7 @@ class CredentialManager:
             settings = QgsSettings()
             if provider is None:
                 provider = normalize_provider(settings.value(SETTINGS_PROVIDER, "openrouter"))
-            if provider == "ollama" or provider in CLI_PROVIDERS:
+            if provider == "ollama" or provider in CLI_PROVIDERS or provider == ROUTER_PROVIDER:
                 return None  # no key to be missing: an endpoint URL with a default, or a local CLI on its own login
             if CredentialManager.get_credential(provider):
                 return None
