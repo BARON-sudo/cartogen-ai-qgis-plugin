@@ -660,7 +660,9 @@ def ingest_osm_features_network_phase(
                 f"{_OVERPASS_RETRIES + 1} times with waits in between. Don't call ingest_osm_features "
                 "again in this turn, and don't try to rebuild the data another way (e.g. geocoding "
                 "places one by one). Tell the user the OSM download is temporarily unavailable and "
-                "suggest trying again in a few minutes, or loading their own layer instead."
+                "suggest trying again in a few minutes, or loading their own layer instead. "
+                # Smoke run 2026-12-15, row B2 prompt 6: after an Overpass 502 the reply still said "64 features". Nothing was loaded, so no count exists to quote.
+                "No features were loaded: do not state a feature count or describe the layer as mapped."
             ), "retryable_later": True}
         return {"error": f"Overpass API request failed: {fetch_error}"}
 
