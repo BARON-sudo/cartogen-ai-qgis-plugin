@@ -100,12 +100,70 @@ APPEND = {
                "Scroll the mouse wheel only over empty space (over a number box it changes the number: a scroll once changed Max tool-call rounds from 49 to 44). "
                "At the end type the same console line once more so the persona is back to the default."),
         "pass_if": " All six steps as Expect. Settings you changed during the row are put back at the end.",
+        "expect": (" CORRECTED 2026-12-16: since 2026-12-04 (owner rule 'no missing features') the panel no longer shows a 'Not built yet' heading or 'due in R2': in step (2) look for the persona's title, "
+                   "'Available (checked by automatic tests)', 'Data it can read:' and the closing 'Every tool stays available' line instead, and do not mark the missing 'Not built yet' as a fail. In step (4) the "
+                   "Defense / Intelligence panel carries 'Not built as written ...' and the sentence 'Classified or restricted data must never be used with this plugin.' under 'The assistant will'. "
+                   "In step (6) the persona you picked in the onboarding window must still be there when you reopen Settings after Save and continue (fixed 2026-12-16, PR 819)."),
+    },
+    # 2026-12-16: card and harness corrections from the 2026-12-15 computer-use run (rows that came out Partial or Fail for a reason that was the card, the sample data or the harness, not the plugin).
+    "D5-task-grid": {
+        "expect": (" CORRECTED 2026-12-16: in (3) the GeoJSON is named after the layer (mapping_tasks_district_1.geojson); the word 'auto' asks for a safe unique name and is not used literally, so do not fail the row for that. "
+                   "The reply should name the system temp folder; if it does not, say so in the note and keep the row Partial rather than Fail."),
+    },
+    "E2-obfuscate": {
+        "expect": (" CORRECTED 2026-12-16: the tool calls the radius method 'jitter'; since 2026-12-16 its result says 'radius method: each point moved by a random offset within the stated radius (also called jitter)'. "
+                   "Either wording is a match. A side check that failed must be named in the answer; if the reply hides one, write that in the note."),
+    },
+    "E1-protection-lineage": {
+        "do": (" TWO RENAMES ARE TWO REQUESTS (2026-12-16: one message with both renames only executed the first, so area_x never existed and steps 3 and 4 could not be judged): send step (3) as two "
+               "messages, 'rename zones_buf to area_x', confirm its card, then 'rename smoke_zones to area_src', confirm its card."),
+    },
+    "E4-exports": {
+        "do": (" FOLDER NAME (2026-12-16): the work copy folder 3_test_files_copy may already exist and cannot be deleted by the agent: copy 3_test_files to a NEW folder name such as 3_test_files_E4_<time> and use that. "
+               "The DXF, Excel and PDF files cannot be opened here (no CAD viewer, Excel or PDF reader): check the file exists, its size and its header, say that, and keep those steps Partial."),
+    },
+    "B6-mesh-to-raster": {
+        "do": (" SAMPLE DATA (2026-12-16): smoke_mesh has no CRS, so the extent tool refuses it and a model that guesses a CRS is wrong. Before sending, right-click smoke_mesh > Layer CRS (or Layer > Set CRS) and set "
+               "EPSG:32636 (the CRS of the other smoke layers). Tell the assistant the CRS only if it asks."),
+    },
+    "B5-chat-formatting": {
+        "do": (" LAYERS FIRST (2026-12-16): the project must contain smoke_points and smoke_hubs before step 1 (the run found neither, so the table had no real content). Add smoke_points from 3_test_files\\smoke_data.gpkg and "
+               "smoke_hubs from the same file (or write in the note which layers you used instead). Ask 'list the layers in this project' only as a spare: it is answered locally and is not in the chat export."),
+    },
+    "B4-long-request": {
+        "do": (" CLEAN CHAT (2026-12-16): do not type anything or click in the chat while a request runs. In the 2026-12-15 run an unexplained 'You' bubble asking to call print_map appeared during request 1 and spoiled the row; "
+               "if any message appears that you did not type, write CONTAMINATED in the note, press New chat and rerun request 1 once."),
+    },
+    "B2-routing-places-data": {
+        "do": (" LIVE SERVICES (2026-12-16): prompts 6 and 7 need Overpass and prompt 8 needs an HDX link that downloads; if the service answers with a 502/overload, that is an outside failure: write what the reply said, "
+               "and the row is Partial, not Fail. The browser steps cannot be done by the agent: write 'browser steps not done'."),
+    },
+    "D1-fetch-live": {
+        "do": (" SAVE PATH (2026-12-16): save the project with the full path <PACKAGE>\\results\\outputs\\D1-fetch-live\\smoke_start.qgz, with the backslash before the file name (one run saved 'D1-fetch-livesmoke_start.qgz'). "
+               "Step (2): since 2026-12-16 the GDACS tool has a days window, so 'last week' must show only alerts from the last 7 days."),
+    },
+    "V6-charts": {
+        "do": " SAVE FIRST (2026-12-16): save the project to <PACKAGE>\\results\\outputs\\V6-charts\\v6.qgz before sending, otherwise the watcher writes no evidence folder and the row cannot be Verified.",
+    },
+    "V8-raster": {
+        "do": " SAVE FIRST (2026-12-16): save the project to <PACKAGE>\\results\\outputs\\V8-raster\\v8.qgz before sending, otherwise the watcher writes no evidence folder and the row cannot be Verified.",
+    },
+    "V2-stop": {
+        "do": (" STOP OFF SCREEN (2026-12-16): if the panel is wider than the screen and the Stop button is out of view, undock the panel (the float button at its top right) and drag its left edge in, or press the Escape key "
+               "with the chat box focused. If Stop still cannot be reached, write SKIP with 'Stop control off screen'. The Task Manager shortcut needs a permission the agent does not have: skip the memory reading and say so."),
+    },
+    "W9-import-good": {
+        "expect": (" CORRECTED 2026-12-16: the provenance record shows the workflow file's fingerprint and the feature-count check; layers.txt and layer_properties.json are NOT produced by this tool "
+                   "(the lineage is in steps.jsonl and summary.md of the evidence folder), so do not require them."),
     },
     "C1-load-and-scripts": {"do": " For step 6 you cannot use a browser or switch the internet off: confirm the dashboard HTML file exists (File Explorer) and write its name; then read the first lines of the file with your file tools and look for the sentence that says it needs an internet connection."},
     "C16-charts-and-file-info": {"do": " You cannot open a browser: for (1) and (2) check that the reply gives the path of a .html file and that the file exists in File Explorer; the chart picture itself is not checked (Partial at best for that part)."},
     "C8-table-and-map-display": {"do": " For (5) the browser opens by itself: you may only look at it. If it comes to the front, click the QGIS button on the taskbar. For (6) the plugin must refuse; you do not open Notepad."},
-    "W5-hdx-ranked": {"do": " You cannot use a browser: do not open the HDX page. Write the first result's title and its HDX link from the reply in the note."},
-    "W13-environment": {"do": " You cannot use a text editor: skip the paste. Instead press Copy in the Settings Diagnostics section and say in the note that the paste was not checked."},
+    "W5-hdx-ranked": {"do": " You cannot use a browser: do not open the HDX page. Write the first result's title and its HDX link from the reply in the note.",
+                      "pass_if": " The HDX-page checks (licence, last-modified date, country) need a browser: without one the row is Partial at best, never Fail."},
+    "W13-environment": {"do": (" You cannot use a text editor: skip the paste. Instead press Copy in the Settings Diagnostics section and say in the note that the paste was not checked."
+                               " CLEAN LOG (2026-12-16): the 'no red line' check is only meaningful in a fresh QGIS session. Restart QGIS before this row, or clear the CartogenAI log tab first (right-click > Clear), and ignore red lines "
+               "from earlier rows (the bad-key test in A2 and a failed zoom in D1 caused the two found). Settings is reachable from Plugins > Cartogen AI > Settings... (new 2026-12-16).")},
     "C23-cluster-scan": {"do": " Skip step 5 (SaTScan is another program): write 'SaTScan comparison not done' in the note; steps 1 to 4 decide the row."},
     "C13-processing-batch": {"do": " For step (4) use the raster 3_test_files\\smoke_dem.tif."},
     "C10-raster-inspection": {"do": " The DEM is 3_test_files\\smoke_dem.tif and the classified (land-cover) raster is 3_test_files\\smoke_worldcover.asc."},
@@ -129,7 +187,7 @@ def make_cards(rows, machine_rows=None):
             "model_needed": bool(re.search(r"model|key", _NO.sub("", needs), re.I)), "internet_needed": bool(re.search(r"internet|network", _NO.sub("", needs), re.I)),
             "can_run": not human, "why_not": HUMAN_IDS.get(row["id"], "needs a second program or a fluent reader a computer-use agent does not have") if human else "",
             "slow": bool(SLOW.search(" ".join([needs, str(row.get("do", ""))]))),
-            "starts_from": clean(row.get("starts_from", "")), "do": _apply_append(row["id"], "do", fill_paths(DO_OVERRIDES.get(row["id"]) or clean(row.get("do", "")))), "expect": clean(row.get("expect", "")),
+            "starts_from": clean(row.get("starts_from", "")), "do": _apply_append(row["id"], "do", fill_paths(DO_OVERRIDES.get(row["id"]) or clean(row.get("do", "")))), "expect": _apply_append(row["id"], "expect", clean(row.get("expect", ""))),
             "pass_if": _apply_append(row["id"], "pass_if", clean(row.get("pass_if", ""))), "also_capture": clean(row.get("evidence", "")), "files": list(row.get("files", [])),
             "machine_checked_by": machine_rows.get(row["id"], []),
         })

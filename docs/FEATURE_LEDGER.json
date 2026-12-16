@@ -4751,6 +4751,43 @@
     ],
     "hand_verified": "CI only: the patterns are taken from the real notes of the 2026-12-15 run and applied to those notes; it is a guide from free text, not a verdict.",
     "hand_row": "none: a property of the test package"
+  },
+  {
+    "id": "autopilot-live-hand-test",
+    "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: Claude Haiku 5.5 through the computer toolset (computer_toolset_20260801) or the Codex / Gemini CLI as the tester, harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
+    "issues": [],
+    "since": "1.20.0",
+    "sources": [
+      "tools/run_autopilot.py",
+      "tools/autopilot/__init__.py",
+      "tools/autopilot/failures.py",
+      "tools/autopilot/state.py",
+      "tools/autopilot/consent.py",
+      "tools/autopilot/qgis_ctl.py",
+      "tools/autopilot/contamination.py",
+      "tools/autopilot/agent_tools.py",
+      "tools/autopilot/desktop.py",
+      "tools/autopilot/drivers.py",
+      "tools/autopilot/prompt.py",
+      "tools/autopilot/runner.py",
+      "tools/autopilot/report.py",
+      "docs/autopilot_playbook.json",
+      "docs/AUTOPILOT_PLAYBOOK.md",
+      "docs/AUTOPILOT.md",
+      "docs/plans/PLAN-085-autopilot-live-hand-test.md",
+      "tests/test_autopilot.py"
+    ],
+    "guards": [
+      "tests/test_autopilot.py::TestFailures::test_decide",
+      "tests/test_autopilot.py::TestFailures::test_every_kind_has_a_policy_and_a_playbook_entry",
+      "tests/test_autopilot.py::TestRunner::test_usage_limit_fails_over_to_the_next_provider_and_holds_the_first_out",
+      "tests/test_autopilot.py::TestRunner::test_missing_evidence_triggers_one_clean_retry_and_is_never_upgraded",
+      "tests/test_autopilot.py::TestRunner::test_qgis_crash_restarts_cleanly_and_the_row_is_run_again",
+      "tests/test_autopilot.py::TestConsent::test_guard_allows_package_blocks_outside_secrets_and_symlink_escape",
+      "tests/test_autopilot.py::TestHaikuDriver::test_happy_path_uses_the_toolset_and_echoes_toolset_name"
+    ],
+    "hand_verified": "not verified: offline tests with fakes only; never run against the real API, a real desktop or a Windows QGIS",
+    "hand_row": "none: this is test tooling; its proof is a real two-row trial (docs/AUTOPILOT.md)"
   }
 ]
 }
