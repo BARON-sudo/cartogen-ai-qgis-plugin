@@ -1,0 +1,120 @@
+{
+ "type": "FeatureCollection",
+ "name": "smoke",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::32636"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "R1",
+    "cases": 10,
+    "population": 1000,
+    "expected": 8.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3537000.0
+      ],
+      [
+       776000.0,
+       3537000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       775000.0,
+       3538000.0
+      ],
+      [
+       775000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "R2",
+    "cases": 20,
+    "population": 2000,
+    "expected": 25.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3537000.0
+      ],
+      [
+       777000.0,
+       3537000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "R3",
+    "cases": 30,
+    "population": 3000,
+    "expected": 30.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3537000.0
+      ],
+      [
+       778000.0,
+       3537000.0
+      ],
+      [
+       778000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -179,15 +179,29 @@ def _plugin_version():
     return "unknown (metadata.txt not found above the package)"
 
 
+def evidence_roots(project_file, profile_dir, walked):
+    """Every folder a plugin evidence folder can be in. Pure.
+
+    The plugin writes cartogen_evidence/<stamp>_<n> next to the saved project, and, while the project has never been saved, under the QGIS profile (resolve_output_path falls
+    back to <profile>/cartogen_ai/exports). Only the first was read here, so a row run in an unsaved project left no evidence: rows V6, V8, V7, G6 and G7 of the 2026-12-15 run
+    were all 'no plugin tool call recorded' for that reason alone (V7 and G6 became UNSUPPORTED)."""
+    roots = {os.path.join(os.path.dirname(project_file or ""), "cartogen_evidence")}
+    if profile_dir:
+        roots.add(os.path.join(profile_dir, "cartogen_ai", "exports", "cartogen_evidence"))
+    roots.update(walked)
+    return roots
+
+
 def _copy_plugin_evidence(out):
     """Copies plugin evidence folders newer than the previous snap and lists the tools they called."""
-    from qgis.core import QgsProject
-    roots = {os.path.join(os.path.dirname(QgsProject.instance().fileName() or ""), "cartogen_evidence")}
+    from qgis.core import QgsApplication, QgsProject
+    walked = []
     for base, dirs, _files in os.walk(_STATE["out"]):
         if "evidence" in os.path.relpath(base, _STATE["out"]).split(os.sep)[:1]:
             dirs[:] = []
             continue
-        roots.update(os.path.join(base, d) for d in dirs if d == "cartogen_evidence")
+        walked.extend(os.path.join(base, d) for d in dirs if d == "cartogen_evidence")
+    roots = evidence_roots(QgsProject.instance().fileName(), QgsApplication.qgisSettingsDirPath(), walked)
     tools = []
     for root in sorted(r for r in roots if os.path.isdir(r)):
         for name in sorted(os.listdir(root)):
