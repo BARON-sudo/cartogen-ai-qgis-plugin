@@ -151,6 +151,7 @@
   }
  },
  "not_hand_testable": {
+    "smoke-report-likely-cause": "a section of the smoke report built from the agent\u0027s own notes; it runs in CI and there is nothing for a person to look at on a screen",
     "smoke-evidence-unsaved-project-and-private-files": "a property of the test package itself (where its evidence and its file copies go), not of the plugin: the collector half runs in real QGIS in CI and the next computer-use run shows it in the report; there is nothing for a person to do at the screen",
   "watershed-unreliable-and-main-stem": "validated headlessly in real QGIS on the 36 US gauges and checked against the basin outlines USGS publishes (docs/validation/HYDROLOGY_PORTABILITY_2026-12-04.md, 2026-12-09 sections); the new status and field are text and numbers in the reply that a script compares with published areas, so a person at the screen adds nothing the study does not already show",
   "watershed-growing-window": "validated headlessly in real QGIS against six USGS gauges (docs/validation/HYDROLOGY_PORTABILITY_2026-12-04.md); the reply is text and numbers a script checks against published areas, so a person at the screen adds nothing the study does not already show",

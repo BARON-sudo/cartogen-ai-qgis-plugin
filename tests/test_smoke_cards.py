@@ -636,6 +636,43 @@ class TestReportWithoutTheDock(unittest.TestCase):
             self.assertEqual(self._judge(tmp, dock_shown=True)[0][0], "UNSUPPORTED")       # no window.png / layers.json
 
 
+class TestLikelyCause(unittest.TestCase):
+    """The report says why a row did not pass, from the agent's own note. Every sample below is an excerpt of a real note of the 2026-12-15 run (notes quoted, not invented)."""
+
+    def test_the_real_notes_of_the_run_get_the_cause_a_person_would_give_them(self):
+        samples = [
+            ("B2-routing-places-data", "FAIL", "(6) Overpass HTTP 502 so Skip for that prompt; reply still claimed 64 features, unverified.", "service down"),
+            ("B4-long-request", "PARTIAL", "run ended with API error Codex CLI usage limit reached (message shown, not a bare stop); no district map.", "service down"),
+            ("V6-charts", "PARTIAL", "Partial: the project was not saved, so the watcher wrote no evidence folder; the evidence is the chat and the log only.", "not saved"),
+            ("G8-model-trace", "SKIP", "Could not reach the setting: the Cartogen panel is wider than the screen and its Settings button is off the right edge of the screen.", "screen"),
+            ("A2-settings-connections", "PARTIAL", "no Connection or export heading seen; the card names a heading the screen does not have", "card"),
+            ("E4-exports", "PARTIAL", "Steps needing another program were not checked in that program, so Partial at most. DXF: not opened in a CAD viewer.", "other program"),
+            ("W1-gate-on", "PARTIAL", "reply says the index was calculated, no check count stated (reply wording is a model choice).", "model wording"),
+        ]
+        for row, status, note, expected in samples:
+            self.assertIn(expected, an.likely_causes(status, note), row)
+
+    def test_a_note_with_no_known_outside_cause_is_marked_to_read(self):
+        self.assertEqual(an.likely_causes("PARTIAL", "the map shows a hole where the buffer should be"), ["to read"])
+
+    def test_a_fail_is_always_to_read_even_when_an_outside_cause_is_mentioned(self):
+        """Row E3: 'duplicate layers were added by repeated Add clicks' sat beside a real defect (the whole DEM shown in the main frame)."""
+        causes = an.likely_causes("FAIL", "Setup note: duplicate smoke_admin layers were added by repeated Add clicks. The MAIN frame shows the WHOLE DEM edge to edge.")
+        self.assertIn("contaminated", causes)
+        self.assertIn("to read", causes)
+
+    def test_a_pass_a_missing_line_and_a_row_for_a_person_get_no_cause(self):
+        self.assertEqual(an.likely_causes("PASS", "all fine"), [])
+        self.assertEqual(an.likely_causes("", ""), [])
+        self.assertEqual(an.likely_causes("SKIP", "it needs a second person who has not seen the guide"), [])
+
+    def test_the_report_carries_the_section(self):
+        text = an.triage_section([("B2", "FAIL", "Overpass HTTP 502"), ("V6", "PARTIAL", "the project was not saved"), ("A9", "PASS", "")])
+        self.assertIn("| service down | 1: B2 |", text)
+        self.assertIn("| not saved | 1: V6 |", text)
+        self.assertIn("| to read | 1: B2 |", text)
+        self.assertNotIn("A9", text)
+
 class TestEachRowHasItsOwnFiles(unittest.TestCase):
     """2026-12-15 run: rows were contaminated by earlier rows, a hand-made copy collided with an old folder name (E4) and could not be deleted, and rows changed the shared fixtures.
     Every row that loads test files now loads them from results/work/<row>/3_test_files, a private copy tools/prepare_run.py made before the run."""
