@@ -6,6 +6,15 @@ from tests.test_network_units_live import QGIS_LIVE_AVAILABLE, _boot
 
 if QGIS_LIVE_AVAILABLE:
     from qgis.core import QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer
+    from qgis.gui import QgsMapCanvas
+
+
+class _FakeIface:
+    def __init__(self, canvas):
+        self._canvas = canvas
+
+    def mapCanvas(self):
+        return self._canvas
 
 
 @unittest.skipUnless(QGIS_LIVE_AVAILABLE, "needs real qgis.core bindings")
@@ -28,7 +37,16 @@ class TestScalebarFitsItsFrame(unittest.TestCase):
         layer.dataProvider().addFeatures([feature])
         layer.updateExtents()
         QgsProject.instance().addMapLayer(layer)
-        from cartogen_ai.core.agent.tools.layout_tools import create_print_layout
+        # Without a canvas the layout's map keeps no extent and reports scale -inf (the first CI run of this test showed it), so a real QgsMapCanvas stands in for iface.
+        from cartogen_ai.core.agent.tools import layout_tools
+        canvas = QgsMapCanvas()
+        canvas.setDestinationCrs(layer.crs())
+        canvas.setLayers([layer])
+        canvas.zoomToFullExtent()
+        original = layout_tools.iface
+        layout_tools.iface = _FakeIface(canvas)
+        self.addCleanup(setattr, layout_tools, "iface", original)
+        create_print_layout = layout_tools.create_print_layout
         res = create_print_layout("Scale bar test", confirmed=True, body_text="Finding", zoom_to_layer="area")
         self.assertTrue(res.get("success"), res)
         return QgsProject.instance().layoutManager().layoutByName(res["layout_name"])
