@@ -200,7 +200,7 @@ def get_layer_extent(layer_name):
     if rect is None or rect.isNull() or rect.isEmpty():
         return {"error": f"{label} has no extent (it may be empty)."}
     if not crs.isValid():
-        return {"error": f"{label} has no valid CRS, so its extent cannot be expressed in degrees."}
+        return {"error": f"{label} has no valid CRS, so its extent cannot be expressed in degrees. Ask the user which CRS it uses (or to set it in the layer's properties); do not guess one."}
     try:
         wgs = _Xf(crs, _Crs("EPSG:4326"), QgsProject.instance()).transformBoundingBox(rect)
     except Exception as e:
