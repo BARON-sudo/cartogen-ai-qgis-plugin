@@ -1,6 +1,7 @@
 """PLAN-023 R1-2 and R1-3 in real QGIS (CI live job; written without a QGIS install, so CI's first run is its first execution): the persona picker with its two dropdowns and readiness panel, the Settings
 window and the onboarding dialog that embed it, and the migration of a stored old choice through the real QgsSettings."""
 import unittest
+import unittest.mock
 
 try:
     from qgis.core import QgsSettings
@@ -84,7 +85,9 @@ class TestPersonaPickerLive(unittest.TestCase):
 
         def fake_exec(onboarding):
             onboarding.persona_picker.set_selection("transport", "")
-            onboarding._on_save()
+            # save_onboarding_profile writes the real profile file, which would leak the role into later tests (it made the onboarding-suggestion test below see 'humanitarian').
+            with unittest.mock.patch("cartogen_ai.core.ui.onboarding_dialog.op.save_onboarding_profile"):
+                onboarding._on_save()
             return 1
         original = OnboardingDialog.exec
         OnboardingDialog.exec = fake_exec
