@@ -3,7 +3,7 @@
 The owner runs `python tools/run_autopilot.py grant` once. That writes results/AUTOPILOT_CONSENT.json naming exactly what the agent may touch: the package (test) folder for reading and
 writing, the installed QGIS for reading and starting, and the QGIS profile folder for the harness's own settings snapshot. The runner refuses to start without a current grant for THIS
 package folder. Every file or program the model asks the harness for goes through PathGuard; the screen and keyboard are not covered by it (they are the point of computer use), which is
-why the model is also told, in its prompt, what is off limits, and why `desktop.py` can block typing of key-like strings.
+why the model is also told, in its prompt, what is off limits, and why fs_write refuses key-like text and transcripts are redacted (looks_like_secret).
 
 Pure apart from reading the grant and resolving paths."""
 import fnmatch
@@ -91,5 +91,5 @@ KEY_LIKE = ("sk-ant-", "AIza", "sk-or-", "ghp_", "github_pat_", "-----BEGIN", "A
 
 
 def looks_like_secret(text):
-    """True when text to be typed on the keyboard looks like a key. The agent is told never to type one; this is the second lock. Pure."""
+    """True when text looks like a key. The tester is told never to handle one; this is the second lock (fs_write refuses it, saved transcripts are redacted). Pure."""
     return any(k in (text or "") for k in KEY_LIKE)

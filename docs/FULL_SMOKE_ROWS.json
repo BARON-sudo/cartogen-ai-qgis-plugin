@@ -257,7 +257,8 @@
     "settings-api-provider-test-button",
     "cli-account-safeguards",
     "typed-key-works-when-the-auth-store-cannot-read-it-back",
-    "overpass-backup-servers-switch-in-settings"
+    "overpass-backup-servers-switch-in-settings",
+    "dock-header-shrinks-to-fit"
    ],
    "needs": "QGIS only; no key needed (a bad key is part of the row)",
    "starts_from": "QGIS with the plugin installed, any project",
@@ -462,7 +463,8 @@
     "turn-wrap-up-answer-round",
     "heldout-long-request-replay",
     "find-tools-synonyms",
-    "empty-extract-points-at-the-wrong-field"
+    "empty-extract-points-at-the-wrong-field",
+    "chat-user-message-source-logged"
    ],
    "needs": "person, a real model and internet (Overpass)",
    "starts_from": "A new empty project; a fresh chat (see EVIDENCE_HOWTO.txt, 'Fresh chat'), 'Save an evidence folder for each request' ticked in Settings; SAVE the project into results\\outputs\\B4-long-request\\ before the first request (the plugin writes its evidence folder next to a saved project; an unsaved project leaves none)",
