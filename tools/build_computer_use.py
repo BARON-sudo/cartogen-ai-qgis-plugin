@@ -187,6 +187,26 @@ echo.
 echo Finished. Open results\\REPORT.md.
 """
 
+AUTOPILOT_SETUP = """@echo off
+rem One-time setup for the autopilot (no person at the PC afterwards): a private Python environment with the three packages it needs. Needs Python 3.10+ ("py" launcher) and internet.
+setlocal
+cd /d "%~dp0"
+py -3 -m venv .autopilot_venv || (echo Python 3.10+ with the py launcher is needed & exit /b 2)
+".autopilot_venv\\Scripts\\python.exe" -m pip install --upgrade pip anthropic pyautogui pillow
+echo.
+echo Now: set ANTHROPIC_API_KEY in YOUR OWN shell (setx ANTHROPIC_API_KEY your-key, then open a new window), then run AUTOPILOT.bat selftest --ping
+"""
+
+AUTOPILOT = """@echo off
+rem The autopilot. First time:  AUTOPILOT_SETUP.bat, then  AUTOPILOT.bat selftest --ping ,  AUTOPILOT.bat grant --yes ,  AUTOPILOT.bat run --only A1-layout-script,A2-settings-connections  (a two-row trial), then  AUTOPILOT.bat run
+rem Other commands: status, playbook. Exit code 0 ok, 1 untrusted rows, 3 needs the owner, 75 parked for a quota (run the same command again later).
+setlocal
+set PKG=%~dp0
+set PKG=%PKG:~0,-1%
+if not exist "%PKG%\\.autopilot_venv\\Scripts\\python.exe" (echo Run AUTOPILOT_SETUP.bat first & exit /b 2)
+"%PKG%\\.autopilot_venv\\Scripts\\python.exe" "%PKG%\\tools\\run_autopilot.py" --package "%PKG%" %*
+"""
+
 ANALYZE = """@echo off
 rem Writes results\\REPORT.md. Uses QGIS's own Python (PY.bat), so no separate Python install is needed.
 call "%~dp0PY.bat" "%~dp0tools\\analyze_smoke_run.py" "%~dp0results" "%~dp0cards.json"
@@ -244,11 +264,16 @@ def build(plugin_zip, out_dir):
             z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=PROMPT))
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards) + "\n")
-            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING)):
+            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT_SETUP.bat", AUTOPILOT_SETUP), ("AUTOPILOT.bat", AUTOPILOT)):
                 z.writestr(f"{top}/{name}", text.replace("\n", "\r\n"))
             for t in TOOLS:
                 z.write(HERE / t, f"{top}/tools/{t}")
             z.write(REPO / "tests" / "fixtures" / "routing_requests.json", f"{top}/tools/routing_requests.json")      # request_costs.py judges the first tool of each C26 request against it
+            z.write(HERE / "run_autopilot.py", f"{top}/tools/run_autopilot.py")                  # PLAN-085: the no-person runner
+            for p in sorted((HERE / "autopilot").glob("*.py")):
+                z.write(p, f"{top}/tools/autopilot/{p.name}")
+            z.write(REPO / "docs" / "autopilot_playbook.json", f"{top}/docs/autopilot_playbook.json")
+            z.write(REPO / "docs" / "AUTOPILOT_PLAYBOOK.md", f"{top}/AUTOPILOT_PLAYBOOK.md")
             for t in SIX_TOOLS:
                 z.write(HERE / t, f"{top}/6_tools/{t}")
             z.write(HERE / "layout_check_script.py", f"{top}/2_layout_check/layout_check_script.py")
