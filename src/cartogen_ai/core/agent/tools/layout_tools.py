@@ -134,6 +134,46 @@ def pick_layout_extent(canvas, full, vectors, share=0.5, margin=0.05):
     return vectors[0] - pad_x, vectors[1] - pad_y, vectors[2] + pad_x, vectors[3] + pad_y
 
 
+_SCALEBAR_LABEL_MM = 14.0     # room one label needs: up to six characters of the small scale-bar font, with a gap
+_NICE_STEPS = (1, 2, 5)
+
+
+def scalebar_plan(scale, bar_width_mm, max_segments=4):
+    """(unit, units_per_segment, segments) for a scale bar that fits `bar_width_mm` at 1:`scale` with every label clear of its neighbours, or None when the scale is not usable. Pure.
+
+    Smoke run 2026-12-15, row A1: scale-bar labels ran together on four exported pages ("500,000,0001,000,000,000 km") although applyDefaultSize() was called, so the
+    default is not trusted here: the segment length is derived from the real scale and the bar's width, in metres under 1 km and in km above, rounded to 1, 2 or 5."""
+    try:
+        scale, bar_width_mm = float(scale), float(bar_width_mm)
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(scale) and math.isfinite(bar_width_mm)) or scale <= 0 or bar_width_mm <= 0 or scale > 1e9:
+        return None
+    segments = max(1, min(max_segments, int(bar_width_mm // _SCALEBAR_LABEL_MM)))
+    ground_m = bar_width_mm / 1000.0 * scale             # metres the whole bar covers
+    per_segment_m = ground_m / segments
+    unit, divisor = ("km", 1000.0) if per_segment_m >= 1000.0 else ("m", 1.0)
+    per_segment = per_segment_m / divisor
+    magnitude = 10 ** math.floor(math.log10(per_segment))
+    nice = max((step * magnitude for step in _NICE_STEPS if step * magnitude <= per_segment), default=magnitude)
+    return unit, nice, segments
+
+
+def _fit_scalebar_labels(scalebar, map_item, bar_width_mm):
+    """Apply scalebar_plan to a layout scale bar; leaves the QGIS default when the map's scale cannot be read. Never raises (a layout must still be made).
+    Not run in a real QGIS session from the sandbox: CI's live job is its first execution."""
+    with contextlib.suppress(Exception):
+        plan = scalebar_plan(map_item.scale(), bar_width_mm)
+        if plan is None:
+            return
+        unit, per_segment, segments = plan
+        from qgis.core import Qgis
+        scalebar.setUnits(Qgis.DistanceUnit.Kilometers if unit == "km" else Qgis.DistanceUnit.Meters)
+        scalebar.setUnitsPerSegment(per_segment)
+        scalebar.setNumberOfSegments(segments)
+        scalebar.setNumberOfSegmentsLeft(0)
+
+
 def _visible_vector_bounds(canvas):
     """Union of the extents of the checked vector layers with features, in the canvas CRS, as a bounds tuple (None when there is none)."""
     boxes = []
@@ -911,6 +951,7 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         scalebar.setId("SCALEBAR")
         scalebar.attemptMove(QgsLayoutPoint(map_x, scalebar_y, LAYOUT_MM))
         scalebar.attemptResize(QgsLayoutSize(min(90, map_w - 15), scalebar_h, LAYOUT_MM))
+        _fit_scalebar_labels(scalebar, map_item, min(90, map_w - 15))
 
         # CRS/datum + textual representative-fraction scale ("1:N") -- ISO 19115/OCHA
         # cartographic metadata the exported layout previously had no way to show, sitting
