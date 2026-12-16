@@ -158,6 +158,7 @@
   "population-raster-unit-values-check": "a threshold rule on a raster's largest value, covered by unit tests; no smoke fixture holds a density raster yet, so a hand run waits for one (listed in docs/STAGE2_HAND_CHECKS_2026-12-03.md)",
   "agent-run-smoke": "test tooling, not a plugin feature: it has its own dry run (RUN.bat dry in its README) and a QGIS CI test; running it inside the hand package would test the tester",
   "computer-use-smoke": "test tooling, not a plugin feature: it has its own dry run (RUN_HEADLESS.bat dry, then the first card) and a QGIS CI test of the dock; running it inside the hand package would test the tester",
+  "autopilot-live-hand-test": "test tooling, not a plugin feature: it runs the hand rows itself and is proved by its own offline tests and a real two-row trial (docs/AUTOPILOT.md); running it inside the hand package would test the tester",
   "persona-pack": "data files and a checker with no screen of their own yet; the picker and readiness panel (R1-3) get hand rows R1-H1 to R1-H3",
   "pyqgis-call-arity-ratchet": "an offline check of the source code against a saved list of QGIS 4.2 argument counts; there is nothing to run in QGIS, and a test plants wrong calls to prove it fails",
   "processing-review-decisions": "a decision record (28 algorithms reviewed and declined with reasons); there is nothing to run, a test compares the table with the coverage matrix in CI",
