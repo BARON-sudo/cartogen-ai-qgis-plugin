@@ -155,6 +155,9 @@ class ChatTabWidget(QWidget):
         self._job_queue = None
         self._awaiting_job_queue_reply = False
         self._job_queue_running = False
+        # Where text put into the input box came from when the person did not type it (a starter, a refinement card, a chat link or chip): (source, text). Read once, when that
+        # text is sent, so the log says where a "You" message came from (rc14 live run, row B4: a "You" message nobody remembered typing).
+        self._staged = None
         # Files the user attached since the last send. attach_file() still
         # analyses each one immediately (unchanged); this list is what lets the
         # NEXT message know those files exist, so a sitrep PDF or a damage
@@ -654,6 +657,9 @@ class ChatTabWidget(QWidget):
         # Table-based alignment, not a floated div -- Qt's rich-text engine
         # supports table cell alignment reliably; float-based layout is flaky.
         if role == "user":
+            staged, self._staged = getattr(self, "_staged", None), None
+            log_event("chat_user_message", tag="ChatTabWidget", chars=len(text or ""), restored=bool(restore_ts),
+                      source=reply_vocab.user_message_source(text, restored=bool(restore_ts), job_running=bool(getattr(self, "_job_queue_running", False)), staged=staged))
             body = escape_plain_text(text)
             label, align = "You", "right"
             bg = colors["user_bg"]
@@ -849,7 +855,7 @@ class ChatTabWidget(QWidget):
                 q = QUrlQuery(url)
                 prompt_text = q.queryItemValue("text") or urllib.parse.unquote(url.query())
             if prompt_text:
-                self.input_edit.setPlainText(prompt_text)
+                self._stage_prompt("prompt_link", prompt_text)
                 from qgis.PyQt.QtGui import QTextCursor
                 cursor = self.input_edit.textCursor()
                 cursor.movePosition(QTextCursor.MoveOperation.End)
@@ -946,7 +952,7 @@ class ChatTabWidget(QWidget):
             # replaced by spaces, so it could never be true: a link to an expired action (its id is "act_" plus 8 hex digits, see ChatActionRegistry.register) put
             # the text "act 1a2b3c4d" in the user's input box instead of saying the action is no longer available. The id itself is what carries the prefix.
             if clean_text and not act_id.startswith("act_"):
-                self.input_edit.setPlainText(clean_text)
+                self._stage_prompt("action_chip", clean_text)
                 from qgis.PyQt.QtGui import QTextCursor
                 cursor = self.input_edit.textCursor()
                 cursor.movePosition(QTextCursor.MoveOperation.End)
@@ -1042,6 +1048,11 @@ class ChatTabWidget(QWidget):
             err = res.get("error", "Export failed")
             self._dock.receiveMessageSignal.emit("ai", f"❌ **Export Error:** {err}")
 
+    def _stage_prompt(self, source, text):
+        """Puts `text` in the input box (never sends it) and remembers where it came from, so the "You" message that follows can say so in the log."""
+        self._staged = (source, text)
+        self.input_edit.setPlainText(text)
+
     def _on_starter_prompt_clicked(self, url):
         """A cartogen://starter/{index} link, from the welcome message's example-prompt list
         (_populate_initial_chat) -- fills the input box with that example rather than sending
@@ -1055,7 +1066,7 @@ class ChatTabWidget(QWidget):
             return
         if not (0 <= index < len(self._starter_prompts)):
             return
-        self.input_edit.setPlainText(self._starter_prompts[index])
+        self._stage_prompt("starter", self._starter_prompts[index])
         self.input_edit.setFocus()
 
     def _say_request_in_flight(self):
@@ -1777,7 +1788,7 @@ class ChatTabWidget(QWidget):
             return
         refined_prompt = cards[index].get("refined_prompt", "")
         if refined_prompt:
-            self.input_edit.setPlainText(refined_prompt)
+            self._stage_prompt("refinement_card", refined_prompt)
             self.input_edit.setFocus()
 
     def _with_map_request(self, text, already_echoed=False):

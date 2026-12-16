@@ -4737,6 +4737,41 @@
     "hand_row": "none: the failure needs QGIS to fail reading its own project, which a person cannot cause on purpose"
   },
   {
+    "id": "chat-user-message-source-logged",
+    "feature": "Every 'You' bubble in the chat logs where its text came from (typed, a staged starter, refinement card, chat link or chip, a queued job, a restored conversation, an automatic continuation), as a label and a length, never the text, so a message the tester did not remember typing can be traced from the log. rc14 live run, row B4: an unexplained 'You' message asking for print_map appeared and the model acted on it",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "src/cartogen_ai/core/ui/chat_tab_widget.py",
+      "src/cartogen_ai/core/ui/reply_vocab.py"
+    ],
+    "guards": [
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_each_way_text_reaches_the_model_without_being_typed_has_its_own_label",
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_staged_text_counts_only_when_exactly_that_text_is_sent",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_a_message_the_person_types_is_logged_as_typed_with_its_length_and_no_text",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_text_staged_from_a_prompt_link_is_logged_as_that_link_only_if_sent_unchanged"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen). It records where a message came from; it does not itself find the B4 message. Row B4 reads the CartogenAI log.",
+    "hand_row": "B4-long-request"
+  },
+  {
+    "id": "dock-header-shrinks-to-fit",
+    "feature": "The dock's header row (title, provider selector, Memory, Sensitivity, Settings) can shrink: below the width its labels need, the three buttons show icons only (the label stays as a tooltip) and the selector gives up spare width, so the dock's minimum width falls from about 605 px to about 330 px and Settings stays on the screen. rc14 live run (G7, G8, V2): the panel was wider than the screen and Settings and Stop were off the right edge",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "src/cartogen_ai/core/ui/dock_widget.py"
+    ],
+    "guards": [
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_the_dock_can_be_made_narrow_enough_for_a_small_screen",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_below_the_width_the_labels_need_the_buttons_show_icons_only_and_keep_their_label_as_a_tooltip",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_every_header_button_is_inside_the_dock_at_the_narrowest_width",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_when_the_dock_is_wide_again_the_labels_come_back"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): minimum width, icon-only mode and the buttons inside the dock. Not seen on a Windows desktop at a real screen size or display scale; row A2 step 1 is the hand check.",
+    "hand_row": "A2-settings-connections"
+  },
+  {
     "id": "autopilot-live-hand-test",
     "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: the Codex or Gemini CLI as the only tester (a watchdog around each CLI process: QGIS crash, idle, timeout, live usage limit, early stop after the result line), harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
     "issues": [],
