@@ -4737,6 +4737,23 @@
     "hand_row": "none: the failure needs QGIS to fail reading its own project, which a person cannot cause on purpose"
   },
   {
+    "id": "smoke-card-drift-guard",
+    "feature": "A smoke-run card cannot quote text, name a tool, field, file or layer that the plugin source, the tool registry or the shipped fixtures no longer have: tools/smoke_card_drift.py compares every card against them and tests/test_smoke_card_drift.py fails on anything new against a recorded baseline (phrases the model says or the tester types are in the baseline)",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "tools/smoke_card_drift.py",
+      "tools/smoke_cards.py"
+    ],
+    "guards": [
+      "tests/test_smoke_card_drift.py::TestCardsMatchTheCode::test_no_card_quotes_text_that_is_not_in_the_plugin_or_names_something_that_does_not_exist",
+      "tests/test_smoke_card_drift.py::TestCardsMatchTheCode::test_the_check_notices_a_made_up_phrase",
+      "tests/test_smoke_card_drift.py::TestCardsMatchTheCode::test_the_baseline_only_lists_things_that_still_exist"
+    ],
+    "hand_verified": "CI only: pure file comparison, nothing to see on a screen. It cannot see text a screen builds at run time (headings that appear only for some personas), so a card about such text still needs the live check.",
+    "hand_row": "none: a property of the test package"
+  },
+  {
     "id": "smoke-report-likely-cause",
     "feature": "The computer-use smoke report has a 'Why rows did not pass' section that groups every Partial or Fail row by the outside cause its own note names (service down, not saved, screen, card, contaminated, other program, model wording), with every FAIL also listed under 'to read', so a developer opens the rows that may be plugin faults first",
     "issues": [],
