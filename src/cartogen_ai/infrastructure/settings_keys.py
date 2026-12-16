@@ -21,6 +21,11 @@ DEFAULT_PROVIDER = "openrouter"
 # ENABLED_PROVIDERS: they appear (Settings, and in normalize_provider below) only when the user switches on
 # SETTINGS_EXPERIMENTAL_CLI, which is off by default.
 CLI_PROVIDERS = ("claude_cli", "codex_cli", "agy_cli")
+# PLAN-088: "router_cli" routes one chat across several of the CLIs above. It is not in CLI_PROVIDERS because it has no page in the
+# connections dialog yet (held for the next release, see the plan); it is reachable only by saving the provider setting by hand, and
+# only while the experimental-CLI switch is on. Its one setting (cli_path_setting_key("router_cli")) lists the backends, e.g.
+# `claude_cli; claude_cli@~/.claude-b; codex_cli`; see providers/router.py parse_backend_spec.
+ROUTER_PROVIDER = "router_cli"
 SETTINGS_EXPERIMENTAL_CLI = "cartogen_ai/experimental_cli_providers"
 SETTINGS_CLAUDE_CLI_MODEL = "cartogen_ai/claude_cli_model"
 SETTINGS_CODEX_CLI_MODEL = "cartogen_ai/codex_cli_model"
@@ -49,7 +54,7 @@ def normalize_provider(value):
     count as enabled only while their opt-in switch is on."""
     if value in ENABLED_PROVIDERS:
         return value
-    if value in CLI_PROVIDERS and cli_providers_enabled():
+    if (value in CLI_PROVIDERS or value == ROUTER_PROVIDER) and cli_providers_enabled():
         return value
     return DEFAULT_PROVIDER
 

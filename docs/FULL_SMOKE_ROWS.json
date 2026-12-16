@@ -151,6 +151,7 @@
   }
  },
  "not_hand_testable": {
+    "cli-router": "routing, cool-down and failover are decided by plain logic and are fully covered by offline tests with fake backends; the part only a person with two signed-in accounts can see (that two login folders stay separate) is not something this smoke run can set up",
     "smoke-card-drift-guard": "a comparison of the test cards with the plugin source and fixtures; it runs in CI and there is nothing for a person to look at on a screen",
     "smoke-report-likely-cause": "a section of the smoke report built from the agent\u0027s own notes; it runs in CI and there is nothing for a person to look at on a screen",
     "smoke-evidence-unsaved-project-and-private-files": "a property of the test package itself (where its evidence and its file copies go), not of the plugin: the collector half runs in real QGIS in CI and the next computer-use run shows it in the report; there is nothing for a person to do at the screen",
