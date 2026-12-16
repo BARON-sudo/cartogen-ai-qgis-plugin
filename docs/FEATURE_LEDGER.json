@@ -4880,6 +4880,26 @@
       "tests/test_layout_extent_pick.py::TestAnnotationDecimals::test_decimals_follow_the_interval"
     ],
     "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): pages rendered and read as PNG. Not seen in a Windows QGIS window with a canvas; the scale-bar text and graticule decimals apply there too."
+  },
+  {
+    "id": "ci-live-counts-as-verified-for-tool-rows",
+    "feature": "The smoke report counts a row that checks a TOOL as verified (CI-VERIFIED) when real-QGIS tests that CI runs back every ledger entry the row covers and the row needs no internet; rows about the model's choices or how a page looks, and rows that compare with another program, are not counted; a row the agent saw FAIL or PARTIAL stays a failure",
+    "issues": [],
+    "since": "1.20.0-rc18",
+    "sources": [
+      "docs/FULL_SMOKE_ROWS.json",
+      "tools/build_full_smoke.py",
+      "tools/smoke_cards.py",
+      "tools/analyze_smoke_run.py",
+      "docs/plans/PLAN-088-ci-live-counts-as-verified.md"
+    ],
+    "guards": [
+      "tests/test_ci_live_evidence.py::TestWhichRowsCount::test_every_listed_row_is_backed_by_a_real_qgis_test_and_needs_no_internet",
+      "tests/test_ci_live_evidence.py::TestWhichRowsCount::test_the_rows_about_the_model_or_a_look_or_another_program_are_not_listed",
+      "tests/test_ci_live_evidence.py::TestTheReport::test_a_failure_someone_saw_outranks_ci",
+      "tests/test_ci_live_evidence.py::TestTheReport::test_a_tool_row_nobody_ran_is_ci_verified"
+    ],
+    "hand_verified": "CI only: a rule over files and the report text; nothing to see on a screen. The choice of which rows are tool rows is a judgement in docs/FULL_SMOKE_ROWS.json (ci_tool_rows) for the owner to change."
   }
 ]
 }

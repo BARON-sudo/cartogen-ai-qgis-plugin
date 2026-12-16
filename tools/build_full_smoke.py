@@ -75,6 +75,34 @@ def localize_row(row):
     return out
 
 
+_INTERNET = re.compile(r"internet|network", re.I)
+
+
+def ci_live_tests_for(row, doc, features):
+    """The real-QGIS test files (tests/test_*_live.py, run in CI) that back a row that Alaa's decision of 2026-12-16 lets count as verified, else []. Pure.
+
+    The decision: a row that checks a TOOL may count as verified by the live tests CI runs in real QGIS; a row about the model's choices or about how a page looks may not.
+    The rows allowed are listed by hand in FULL_SMOKE_ROWS.json ("ci_tool_rows", with the reason each is a tool row); this adds the proof: every ledger entry the row covers
+    must have at least one *_live.py guard, and the row must not need the internet (CI cannot vouch for a real service)."""
+    if row["id"] not in doc.get("ci_tool_rows", {}):
+        return []
+    by_id = {f["id"]: f for f in features}
+    tests = set()
+    for entry_id in row["covers"]:
+        live = [g.split("::")[0] for g in by_id.get(entry_id, {}).get("guards", []) if g.split("::")[0].endswith("_live.py")]
+        if not live or _INTERNET.search(str(row.get("needs", ""))):
+            return []
+        tests.update(live)
+    return sorted(tests)
+
+
+def ci_problems(rows, doc):
+    """[sentence] for every row listed in ci_tool_rows that cannot be backed (unknown id, a covered entry with no live test, or a row that needs the internet). Pure."""
+    problems = [f"{i}: listed in ci_tool_rows but there is no such row" for i in doc.get("ci_tool_rows", {}) if i not in {r["id"] for r in rows}]
+    problems += [f"{r['id']}: listed in ci_tool_rows but not every ledger entry it covers has a real-QGIS (_live.py) guard, or it needs the internet" for r in rows if r["id"] in doc.get("ci_tool_rows", {}) and not r.get("ci_live_tests")]
+    return problems
+
+
 def all_rows(doc=None):
     """The combined rows in running order: session A to F; inside a session the new rows first, then the v2 rows. Each has session and covers. Pure."""
     doc = doc or load()
@@ -87,7 +115,19 @@ def all_rows(doc=None):
         for field, added in (doc.get("v2_overrides", {}).get(row["id"]) or {}).items():           # text APPENDED to a v2 row's field; the v2 rows file stays as it was
             merged[field] = str(merged.get(field, "")) + added
         combined.append((extra["session"], 1, index, merged))
-    return [localize_row(row) for _s, _k, _i, row in sorted(combined, key=lambda item: item[:3])]
+    features = json.loads(LEDGER.read_text(encoding="utf-8"))["features"]
+    rows = [localize_row(row) for _s, _k, _i, row in sorted(combined, key=lambda item: item[:3])]
+    for row in rows:
+        row["ci_live_tests"] = ci_live_tests_for(row, doc, features)
+    return rows
+
+
+def ledger_ci_verified(rows):
+    """The ledger entry ids covered ONLY by rows that CI's real-QGIS tests back (see ci_live_tests_for): the part of 'not verified by hand' that is verified by CI under Alaa's decision. Pure."""
+    covered_by_ci, covered_otherwise = set(), set()
+    for row in rows:
+        (covered_by_ci if row.get("ci_live_tests") else covered_otherwise).update(row["covers"])
+    return sorted(covered_by_ci - covered_otherwise)
 
 
 def ledger_not_verified():
