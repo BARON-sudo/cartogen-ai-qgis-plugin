@@ -26,3 +26,4 @@ Each pull request is independent and reverts alone. The smoke-package changes to
 
 ## Status log
 - 2026-12-16: PR 825 built. Both live test modules pass in real QGIS 4.2.2 (Docker, offscreen). NOT seen on a Windows desktop at a real screen size.
+- 2026-12-16: PRs 826 (evidence for unsaved projects, private file copies), 827 (card drift guard) and 828 (report cause section) opened; action list written in docs/HAND_TEST_ROOT_CAUSES_2026-12-16.md. All CI-only for the Windows side.
