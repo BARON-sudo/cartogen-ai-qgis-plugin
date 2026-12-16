@@ -24,7 +24,7 @@ Reading the notes, most Partial and Fail rows were not plugin bugs. Running a ro
 5. **Each row runs on its own copy, in a saved project.** Both are now automatic.
 
 ## Not done, and why
-- The 39 unreached rows: 31 are guarded by real-QGIS tests in CI. Whether CI-live evidence should count as "verified" in the ledger is a policy change (the working agreement says nothing closes without a hand-verified pass or an owner decision), so it is yours to decide. Recommended: yes for tool-level rows, no for rows about a model's choice or how something looks.
+- The 39 unreached rows: 31 are guarded by real-QGIS tests in CI. Whether CI-live evidence should count as "verified" in the ledger is a policy change (the working agreement says nothing closes without a hand-verified pass or an owner decision), so it was the owner's call. **Decided by Alaa, 2026-12-16: yes for rows that check a tool, no for rows about the model's choices or how a page looks.** Applying it to the ledger and the report is a follow-up change; until then those rows keep their current status.
 - Rows that need a model (about 25 of them) cannot run headless here: no model key in the cloud session.
 - Windows and the Claude app: everything above is checked on Linux QGIS 4.2.2 (Docker) and offline; the next computer-use run is the check.
 
