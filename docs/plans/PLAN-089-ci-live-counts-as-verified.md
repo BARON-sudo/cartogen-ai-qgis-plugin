@@ -1,4 +1,4 @@
-# PLAN-088: CI-live evidence counts as verified for rows that check a tool
+# PLAN-089: CI-live evidence counts as verified for rows that check a tool
 
 Status: in progress
 

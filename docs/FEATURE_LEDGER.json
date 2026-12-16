@@ -4891,7 +4891,7 @@
       "tools/build_full_smoke.py",
       "tools/smoke_cards.py",
       "tools/analyze_smoke_run.py",
-      "docs/plans/PLAN-088-ci-live-counts-as-verified.md"
+      "docs/plans/PLAN-089-ci-live-counts-as-verified.md"
     ],
     "guards": [
       "tests/test_ci_live_evidence.py::TestWhichRowsCount::test_every_listed_row_is_backed_by_a_real_qgis_test_and_needs_no_internet",
@@ -4900,9 +4900,7 @@
       "tests/test_ci_live_evidence.py::TestTheReport::test_a_tool_row_nobody_ran_is_ci_verified"
     ],
     "hand_verified": "CI only: a rule over files and the report text; nothing to see on a screen. The choice of which rows are tool rows is a judgement in docs/FULL_SMOKE_ROWS.json (ci_tool_rows) for the owner to change."
-  }
   },
-  {
  {
   "id": "cli-router",
   "feature": "Two or more CLI backends (and second accounts of one CLI) serve one chat through a router that routes by task, priority, measured speed and load, and fails over on limit, sign-in, timeout or crash (PLAN-088)",
