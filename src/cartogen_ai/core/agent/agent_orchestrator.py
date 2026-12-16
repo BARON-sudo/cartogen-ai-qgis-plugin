@@ -295,6 +295,18 @@ class CartogenAi:
                 return safe_starting_model
             return raw or safe_starting_model
 
+        cli_classes = {
+            "claude_cli": (ClaudeCliClient, SETTINGS_CLAUDE_CLI_MODEL),
+            "codex_cli": (CodexCliClient, SETTINGS_CODEX_CLI_MODEL),
+            "agy_cli": (AgyCliClient, SETTINGS_AGY_CLI_MODEL),
+        }
+
+        def make_cli_client(name, profile_dir=None):
+            cli_class, cli_model_key = cli_classes[name]
+            cli_model = settings.value(cli_model_key, AUTO_SENTINEL)
+            return cli_class(executable=settings.value(cli_path_setting_key(name), "") or None,
+                             model=None if cli_model in (None, "", AUTO_SENTINEL) else str(cli_model), profile_dir=profile_dir)
+
         if provider_name == "gemini":
             gemini_model = resolve_model(SETTINGS_GEMINI_MODEL, "gemini-flash-latest")
             self.client = GeminiClient(api_key=key, model=gemini_model)
@@ -310,31 +322,18 @@ class CartogenAi:
         elif provider_name == "claude":
             claude_model = resolve_model(SETTINGS_CLAUDE_MODEL, "claude-opus-5")
             self.client = ClaudeClient(api_key=key, model=claude_model)
-        elif provider_name in CLI_PROVIDERS or provider_name == ROUTER_PROVIDER:
+        elif provider_name in CLI_PROVIDERS:
             # Experimental CLI bridge (PLAN-038): the model is a locally installed vendor CLI on the user's own login. No auto
             # routing (the CLI picks its own default when no model is named), and the executable path is a plain setting, not a
             # credential. The client has no base_url, so the egress gate treats it as a non-local provider, which is correct: the
             # prompt leaves the machine through the vendor's service.
-            cli_classes = {
-                "claude_cli": (ClaudeCliClient, SETTINGS_CLAUDE_CLI_MODEL),
-                "codex_cli": (CodexCliClient, SETTINGS_CODEX_CLI_MODEL),
-                "agy_cli": (AgyCliClient, SETTINGS_AGY_CLI_MODEL),
-            }
-
-            def make_cli_client(name, profile_dir=None):
-                cli_class, cli_model_key = cli_classes[name]
-                cli_model = settings.value(cli_model_key, AUTO_SENTINEL)
-                return cli_class(executable=settings.value(cli_path_setting_key(name), "") or None,
-                                 model=None if cli_model in (None, "", AUTO_SENTINEL) else str(cli_model), profile_dir=profile_dir)
-
-            if provider_name == ROUTER_PROVIDER:
-                # PLAN-088: several CLI backends in one chat. The backend list is the router's own "program" setting.
-                try:
-                    self.client = build_router(settings.value(cli_path_setting_key(ROUTER_PROVIDER), "") or "", make_cli_client)
-                except ValueError:
-                    self.client = EmptyRouterClient()
-            else:
-                self.client = make_cli_client(provider_name)
+            self.client = make_cli_client(provider_name)
+        elif provider_name == ROUTER_PROVIDER:
+            # PLAN-088: several CLI backends in one chat. The backend list is the router's own "program" setting.
+            try:
+                self.client = build_router(settings.value(cli_path_setting_key(ROUTER_PROVIDER), "") or "", make_cli_client)
+            except ValueError:
+                self.client = EmptyRouterClient()
         elif provider_name == "cartogen":
             cartogen_model = resolve_model(SETTINGS_CARTOGEN_MODEL, CARTOGEN_FALLBACK_MODELS[0])
             # No gateway is deployed anywhere this repo can reach yet (see
