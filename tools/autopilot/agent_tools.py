@@ -1,8 +1,8 @@
-"""The harness tools the tester model may call besides the screen: read the card, read and write files in the granted folder, make the row's private copy of the test files, check or restart
-QGIS, and record the result.
+"""The harness tools the tester (the Codex or Gemini CLI) may run besides using the screen: read the card, read and write files in the granted folder, make the row's private copy of the test
+files, check or restart QGIS, and record the result. The CLI runs them as `python tools/run_autopilot.py tool <name> --json '{...}'`.
 
-Why they exist: the Claude app only lets an agent click in a terminal or a file manager, and the earlier runs lost rows to that (typing blocked, CSV lines mistyped, copies that collided).
-Here the harness does those jobs itself, behind PathGuard, and the model asks for them by name. The model never writes RESULTS_GUI.csv: record_result does, with the real timings, so a
+Why they exist: an agent that clicks in a terminal or a file manager lost rows in the earlier runs (typing blocked, CSV lines mistyped, copies that collided).
+Here the harness does those jobs itself, behind PathGuard, and the tester asks for them by name. The model never writes RESULTS_GUI.csv: record_result does, with the real timings, so a
 malformed line is impossible and a PASS without notes is refused. Pure apart from files; QGIS control is injected."""
 import json
 import os
@@ -11,25 +11,25 @@ import time
 
 import smoke_cards
 
-from .consent import PathGuard
+from .consent import PathGuard, looks_like_secret
 
 MAX_READ = 60_000
 
 
-def tool_specs():
-    """Anthropic tool definitions (custom tools). Kept next to the code that runs them."""
-    def obj(props, req):
-        return {"type": "object", "properties": props, "required": req, "additionalProperties": False}
-    s = {"type": "string"}
-    return [
-        {"name": "read_card", "description": "The card for the row you are testing: what to do, what counts as PASS. Read it first.", "input_schema": obj({}, [])},
-        {"name": "fs_read", "description": "Read a text file inside the package folder (or the installed QGIS folder, read only). Large files are cut.", "input_schema": obj({"path": s}, ["path"])},
-        {"name": "fs_write", "description": "Write or append a text file inside the package folder. Never use it for RESULTS_GUI.csv: use record_result.", "input_schema": obj({"path": s, "content": s, "append": {"type": "boolean"}}, ["path", "content"])},
-        {"name": "fs_list", "description": "List a folder inside the package folder.", "input_schema": obj({"path": s}, ["path"])},
-        {"name": "make_work_copy", "description": "Make this row's own copy of 3_test_files in results/work/<row>_copy and return its path. Do it when the card says to work on a copy. Never edit the original.", "input_schema": obj({}, [])},
-        {"name": "qgis", "description": "Check or repair QGIS. action: status (running? any crash window, frozen window, off-screen window), bring_onscreen (move off-screen windows to the middle of the screen), restart (close QGIS and open it again with the plugin and the evidence watcher; the open row's work is lost).", "input_schema": obj({"action": {"type": "string", "enum": ["status", "bring_onscreen", "restart"]}}, ["action"])},
-        {"name": "record_result", "description": "Record the verdict for this row. status PASS, PARTIAL, FAIL or SKIP. observations: what you did and saw, one plain line each, and what you could not do. note: one line. Call it exactly once, when the row is finished or cannot be done. A PASS needs observations that say what you saw on screen.", "input_schema": obj({"status": {"type": "string", "enum": list(smoke_cards.STATUSES)}, "note": s, "observations": s}, ["status", "note", "observations"])},
-    ]
+TOOL_HELP = {
+    "read_card": "{} the card again (it is already in your prompt)",
+    "fs_read": '{"path": "..."} read a text file inside the package folder (or the installed QGIS folder, read only); large files are cut',
+    "fs_write": '{"path": "...", "content": "...", "append": false} write a text file inside the package folder; never for RESULTS_GUI.csv, use record_result',
+    "fs_list": '{"path": "..."} list a folder inside the package folder',
+    "make_work_copy": "{} make this row's own copy of 3_test_files in results/work/<row>_copy and print its path; never edit the original",
+    "qgis": '{"action": "status"|"bring_onscreen"|"restart"} check QGIS (running? crash, frozen or off-screen window), move off-screen windows to the middle, or restart it (the open row\'s work is lost)',
+    "record_result": '{"status": "PASS"|"PARTIAL"|"FAIL"|"SKIP", "note": "one line", "observations": "what you did and saw, one line each"} call exactly once; a PASS needs observations of what you saw on screen',
+}
+
+
+def tool_names():
+    """The tools the tester may run, found from the ToolBox methods so the list in the prompt cannot drift from the code."""
+    return [n[2:] for n in dir(ToolBox) if n.startswith("t_")]
 
 
 class ToolBox:
@@ -66,6 +66,8 @@ class ToolBox:
 
     def t_fs_write(self, path, content, append=False):
         real = self.guard.check(self._abs(path), write=True)
+        if looks_like_secret(content):
+            raise PermissionError("the text looks like an API key or secret; nothing like that is written")
         if os.path.basename(real).lower() == "results_gui.csv":
             raise PermissionError("RESULTS_GUI.csv is written by record_result only")
         os.makedirs(os.path.dirname(real), exist_ok=True)
@@ -150,4 +152,4 @@ def wait_for_evidence(results, row_id, timeout_s=90.0, since=0, sleep=time.sleep
         sleep(2.0)
 
 
-__all__ = ["PathGuard", "ToolBox", "tool_specs", "wait_for_evidence"]
+__all__ = ["TOOL_HELP", "PathGuard", "ToolBox", "tool_names", "wait_for_evidence"]

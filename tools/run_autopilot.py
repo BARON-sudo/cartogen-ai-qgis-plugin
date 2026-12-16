@@ -1,17 +1,19 @@
 """Autopilot for the live hand test (computer-use smoke package). Commands:
 
   grant     the ONE thing the owner does: authorise the agent for this package folder and the installed QGIS (writes results/AUTOPILOT_CONSENT.json)
-  selftest  checks everything a real run needs and says exactly what is missing (key, packages, QGIS, CLIs)
+  selftest  checks everything a real run needs and says exactly what is missing (Python, QGIS, the grant, the Codex / Gemini CLI and its flags)
   run       runs every row with no person involved; resumes where it stopped; exit 0 ok, 1 untrusted rows, 3 needs the owner, 75 parked for a quota
   tool      (used by the Codex / Gemini CLI as the tester) run one harness tool for the current row: tool record_result --json '{...}'
   status    one-screen summary of results/autopilot/state.json
   playbook  regenerate docs/AUTOPILOT_PLAYBOOK.md from docs/autopilot_playbook.json
 
-Design and honest status: docs/plans/PLAN-085-autopilot-live-hand-test.md. Run from the package folder (the one holding cards.json) with the python that has `anthropic pyautogui pillow` installed."""
+Design and honest status: docs/plans/PLAN-085-autopilot-live-hand-test.md. Testers: the Codex CLI and the Gemini CLI only (no Anthropic API, no API key, nothing to pip install: the standard library is enough). Run from the package folder (the one holding cards.json)."""
 import argparse
 import json
 import os
+import shlex
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,7 +31,7 @@ def default_package():
 def cmd_grant(a):
     qdir = a.qgis or qgis_ctl.find_qgis()
     if not a.yes:
-        print(f"This authorises the autopilot (a Claude Haiku agent, or the Codex / Gemini CLI) to use the screen, mouse and keyboard, read and write files in\n  {a.package}\nand start and stop QGIS ({qdir or 'not found'}) for {a.hours} hours. It may not read keys, touch other folders or install anything.\nRe-run with --yes to grant.")
+        print(f"This authorises the autopilot (the Codex / Gemini CLI) to use the screen, mouse and keyboard, read and write files in\n  {a.package}\nand start and stop QGIS ({qdir or 'not found'}) for {a.hours} hours. It may not read keys, touch other folders or install anything.\nRe-run with --yes to grant.")
         return 2
     grant = consent.make_grant(a.package, qdir, os.path.dirname(qgis_ctl.profile_ini()) if qgis_ctl.profile_ini() else "", ttl_s=a.hours * 3600)
     print("grant written:", consent.write_grant(grant))
@@ -53,29 +55,22 @@ def cmd_selftest(a):
         _check(True, "grant for this folder")
     except consent.ConsentError as e:
         hard.append(_check(False, "grant for this folder", str(e)))
-    haiku = True
-    for mod, pipname in (("anthropic", "anthropic"), ("pyautogui", "pyautogui"), ("PIL", "pillow")):
-        try:
-            __import__(mod)
-            _check(True, f"python package {pipname}")
-        except ImportError:
-            haiku = False
-            _check(False, f"python package {pipname}", f"pip install {pipname}")
-    haiku = _check(bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")), "ANTHROPIC_API_KEY set (value not shown)", "set it in your own shell: setx ANTHROPIC_API_KEY ...; or sign in with `ant auth login`") and haiku
     clis = {n: shutil.which(n) for n in ("codex", "gemini")}
+    ready = []
     for n, path in clis.items():
-        _check(bool(path), f"{n} CLI on PATH (optional fallback tester)", f"install the {n} CLI and sign in")
-    print()
-    print("Haiku driver ready" if haiku else "Haiku driver NOT ready (see MISSING above)")
-    usable = haiku or any(clis.values())
-    hard.append(_check(usable, "at least one tester (Haiku, codex or gemini)", "fix the lines above once"))
-    if a.ping and haiku:
+        if not _check(bool(path), f"{n} CLI on PATH ({path or 'not found'})", f"install the {n} CLI and sign in once with its own login (no API key is read or needed by the harness)"):
+            continue
         try:
-            r = drivers.HaikuDriver()._client().messages.create(model=drivers.DEFAULT_MODEL, max_tokens=16, messages=[{"role": "user", "content": "ping"}])
-            _check(True, f"API answers for {drivers.DEFAULT_MODEL} (stop_reason {r.stop_reason})")
-        except Exception as e:
-            kind, detail = drivers.classify_exception(e)
-            hard.append(_check(False, f"API answers for {drivers.DEFAULT_MODEL}", f"{kind}: {detail}"))
+            help_text = subprocess.run([path, "--help"], capture_output=True, text=True, timeout=60, check=False).stdout  # noqa: S603
+        except (OSError, subprocess.SubprocessError) as e:
+            _check(False, f"{n} --help runs", str(e))
+            continue
+        missing = [f for f in drivers.CliDriver.HELP_FLAGS[n] if f not in help_text]
+        if _check(not missing, f"{n} CLI has the flags the harness uses ({', '.join(drivers.CliDriver.HELP_FLAGS[n])})", f"this {n} version lacks {', '.join(missing)}: update it, or pass the new flags with --{n}-args"):
+            ready.append(n)
+    print()
+    hard.append(_check(bool(ready), "at least one tester CLI ready (codex or gemini)", "fix the lines above once"))
+    print("ready testers, in failover order:", ", ".join(ready) or "none")
     return 0 if all(hard) else 1
 
 
@@ -83,25 +78,22 @@ def build_providers(a):
     chain = []
     for raw in a.providers.split(","):
         name = raw.strip()
-        if name == "haiku":
-            chain.append(drivers.HaikuDriver(model=a.model))
-        elif name in ("codex", "gemini"):
+        if name in ("codex", "gemini"):
             if shutil.which(name):
-                chain.append(drivers.CliDriver(name))
+                chain.append(drivers.CliDriver(name, extra_args=shlex.split(getattr(a, f"{name}_args", "") or "")))
             else:
                 print(f"{name} CLI not found; left out of the chain")
         elif name:
-            print(f"unknown provider {name!r}; use haiku, codex, gemini")
+            print(f"unknown provider {name!r}; use codex, gemini")
     return chain
 
 
 def cmd_run(a):
     qdir = a.qgis or qgis_ctl.find_qgis()
     cfg = runner.Config(a.package, qgis_dir=qdir, max_wait_s=a.max_wait * 60, hung_limit_s=a.hung_limit, only_rows=tuple(x for x in a.only.split(",") if x), manage_qgis=not a.no_qgis,
-                        row_budget=drivers.Budget(a.max_steps, a.row_minutes * 60))
+                        row_budget=drivers.Budget(max_seconds=a.row_minutes * 60, idle_seconds=a.idle_minutes * 60))
     ctl = qgis_ctl.QgisController(a.package, qdir)
-    from autopilot.desktop import Desktop
-    r = runner.Runner(cfg, build_providers(a), ctl, desktop=Desktop())
+    r = runner.Runner(cfg, build_providers(a), ctl)
     return r.run()
 
 
@@ -147,16 +139,16 @@ def main(argv=None):
     g = sub.add_parser("grant")
     g.add_argument("--yes", action="store_true")
     g.add_argument("--hours", type=int, default=48)
-    st = sub.add_parser("selftest")
-    st.add_argument("--ping", action="store_true", help="make one tiny API call to prove the key and model work")
+    sub.add_parser("selftest")
     r = sub.add_parser("run")
-    r.add_argument("--providers", default="haiku,codex,gemini", help="failover order")
-    r.add_argument("--model", default=drivers.DEFAULT_MODEL)
+    r.add_argument("--providers", default="codex,gemini", help="failover order (the CLIs only)")
+    r.add_argument("--codex-args", default="", help='extra flags for every codex call, e.g. "-m gpt-5.5 -c model_reasoning_effort=low" (put the cheapest model that can drive a screen)')
+    r.add_argument("--gemini-args", default="", help='extra flags for every gemini call, e.g. "-m gemini-3-flash"')
     r.add_argument("--only", default="", help="comma list of row ids (try the autopilot on two rows first)")
     r.add_argument("--max-wait", type=float, default=120, help="minutes to wait in-process for a quota reset before parking")
     r.add_argument("--hung-limit", type=float, default=480, help="seconds of Not Responding before QGIS is restarted")
-    r.add_argument("--max-steps", type=int, default=120)
-    r.add_argument("--row-minutes", type=float, default=25)
+    r.add_argument("--row-minutes", type=float, default=25, help="wall-clock limit per attempt (slow rows get 3x)")
+    r.add_argument("--idle-minutes", type=float, default=15, help="no output from the CLI for this long = stuck")
     r.add_argument("--no-qgis", action="store_true", help="do not start/stop QGIS (it is managed elsewhere)")
     t = sub.add_parser("tool")
     t.add_argument("name")

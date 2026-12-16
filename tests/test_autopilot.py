@@ -1,6 +1,6 @@
 """Offline tests of the autopilot (tools/autopilot, tools/run_autopilot.py, PLAN-085): every failure rule, the consent guard, QGIS control and window rules with fakes, the contamination
-restore, the Haiku computer-use loop against a scripted fake client, and the whole runner against a fake package (crash, quota failover, parking and resume, missing evidence, contamination).
-Nothing here touches a real desktop, QGIS, the API or a CLI; the plan says plainly what only a real run can show."""
+restore, the Codex / Gemini CLI driver against fake processes (live usage limit, early finish, idle, timeout, QGIS crash), and the whole runner against a fake package (crash, quota
+failover, parking and resume, missing evidence, contamination). Nothing here touches a real desktop, QGIS or CLI; the plan says plainly what only a real run can show."""
 import hashlib
 import json
 import os
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_computer_use as bcu  # noqa: E402
 import build_full_smoke as full  # noqa: E402
 import smoke_cards as sc  # noqa: E402
-from autopilot import agent_tools, consent, contamination, desktop, drivers, failures, prompt, qgis_ctl, report, runner, state  # noqa: E402
+from autopilot import agent_tools, consent, contamination, drivers, failures, prompt, qgis_ctl, report, runner, state  # noqa: E402
 
 _ALL_CARDS = sc.make_cards(full.all_rows(full.load()), bcu.machine_map()[0])
 CARDS = [c for c in _ALL_CARDS if c["can_run"]][:4] + [c for c in _ALL_CARDS if not c["can_run"]][:1]
@@ -28,7 +28,7 @@ CARDS = [c for c in _ALL_CARDS if c["can_run"]][:4] + [c for c in _ALL_CARDS if 
 class TestFailures(unittest.TestCase):
     def test_classify_table(self):
         cases = [("You've hit your usage limit. Try again at 3:45 PM", None, failures.USAGE_LIMIT), ("RESOURCE_EXHAUSTED: quota exceeded", None, failures.USAGE_LIMIT),
-                 ("credit balance is too low", 400, failures.USAGE_LIMIT), ("rate_limit_error", 429, failures.RATE_LIMIT), ("slow down", 429, failures.RATE_LIMIT),
+                 ("credit balance is too low", 400, failures.USAGE_LIMIT), ("rate_limit_error", 429, failures.RATE_LIMIT), ("slow down", 429, failures.RATE_LIMIT), ("You have exhausted your capacity on this model", None, failures.USAGE_LIMIT),
                  ("Overloaded", 529, failures.OUTAGE), ("bad gateway", 502, failures.OUTAGE), ("ECONNRESET", None, failures.OUTAGE), ("invalid x-api-key", 401, failures.AUTH),
                  ("does not support tool types: computer_20251124", 400, failures.BAD_REQUEST), ("stop_reason: refusal", None, failures.REFUSAL),
                  ("qgiscrashhandler.exe is open", None, failures.QGIS_CRASH), ("QGIS (Not Responding)", None, failures.QGIS_HUNG), ("something odd", None, failures.UNKNOWN)]
@@ -45,6 +45,7 @@ class TestFailures(unittest.TestCase):
         self.assertEqual(failures.parse_wait_seconds("try again in 45 seconds"), 45)
         self.assertEqual(failures.parse_wait_seconds("try again at 3:45 PM", now_minutes_of_day=14 * 60), 105 * 60)
         self.assertEqual(failures.parse_wait_seconds("try again at 1:00 AM", now_minutes_of_day=23 * 60), 2 * 3600)      # wraps past midnight
+        self.assertEqual(failures.parse_wait_seconds("Your quota will reset after 3h12m."), 3 * 3600 + 12 * 60)
         self.assertIsNone(failures.parse_wait_seconds("nothing here"))
 
     def test_backoff_grows_and_caps(self):
@@ -266,50 +267,6 @@ class TestContamination(unittest.TestCase):
         self.assertIsNone(contamination.remove_result_line(results, "A", "again"))
 
 
-class TestDesktop(unittest.TestCase):
-    def test_fit_respects_edge_and_token_limits_and_never_upscales(self):
-        w, h = desktop.fit(3840, 2160)
-        self.assertLessEqual(max(w, h), 1568)
-        self.assertEqual(desktop.fit(800, 600), (800, 600))
-        w, h = desktop.fit(7680, 4320, max_edge=5000)
-        self.assertLessEqual(-(-w // 28) * -(-h // 28), desktop.MAX_TOKENS_VISUAL)
-
-    def test_to_screen_and_keys(self):
-        self.assertEqual(desktop.to_screen(784, 441, (1568, 882), (3136, 1764)), (1568, 882))
-        self.assertEqual(desktop.parse_key("ctrl+Shift+S"), ["ctrl", "shift", "s"])
-        self.assertEqual(desktop.parse_key("Return"), ["enter"])
-
-    def _desk(self):
-        from PIL import Image
-        events = []
-
-        class Gui:
-            def __getattr__(self, name):
-                return lambda *a, **k: events.append((name, a, k))
-        d = desktop.Desktop(gui=Gui(), grab=lambda: Image.new("RGB", (3136, 1764), "white"), sleep=lambda s: None)
-        return d, events
-
-    def test_actions_are_scaled_and_secrets_are_not_typed(self):
-        try:
-            import PIL  # noqa: F401
-        except ImportError:
-            self.skipTest("Pillow not installed")
-        d, events = self._desk()
-        kind, png = d.execute("screenshot", {})
-        self.assertEqual((kind, png[:4]), ("image", b"\x89PNG"))
-        self.assertEqual(d.shot_size, (1568, 882))
-        d.execute("left_click", {"coordinate": [784, 440]})
-        self.assertEqual(events[-1][0], "click")
-        self.assertEqual(events[-1][2], {"x": 1568, "y": 880})
-        with self.assertRaises(desktop.DesktopError):
-            d.execute("type", {"text": "sk-ant-api03-abcdef"})
-        d.execute("type", {"text": "buffer roads"})
-        self.assertEqual(events[-1][0], "write")
-        with self.assertRaises(desktop.DesktopError):
-            d.execute("no_such_member", {})
-        self.assertEqual(d.execute("zoom", {"region": [0, 0, 100, 100]})[0], "image")
-
-
 class _Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -372,152 +329,151 @@ class TestToolBox(_Base):
             fh.write("t watcher: evidence taken for R1 (PASS)\n")
         self.assertTrue(agent_tools.wait_for_evidence(self.results, "R1", 0.05, since, sleep=lambda s: None))
 
-    def test_tool_specs_cover_every_tool_method(self):
-        names = {s["name"] for s in agent_tools.tool_specs()}
-        methods = {n[2:] for n in dir(agent_tools.ToolBox) if n.startswith("t_")}
-        self.assertEqual(names, methods)
+    def test_tool_help_covers_every_tool_method(self):
+        self.assertEqual(set(agent_tools.TOOL_HELP), set(agent_tools.tool_names()))
+        self.assertIn("record_result", agent_tools.tool_names())
+
+    def test_a_key_like_text_is_never_written(self):
+        text, err = self.box().call("fs_write", {"path": "results/note.txt", "content": "key sk-ant-api03-abcdef"})
+        self.assertTrue(err)
+        self.assertIn("secret", text)
 
 
-# ---- the Haiku loop against a scripted client
-def _blk(**kw):
-    return SimpleNamespace(**kw)
+# ---- the CLI driver against a fake process (no real CLI is run)
+class FakeProc:
+    """A stand-in for subprocess.Popen: writes `lines` to the sink as the fake clock passes, exits after `exit_after` seconds with `code` (None = never)."""
 
+    def __init__(self, clock, sink, plan, exit_after=None, code=0, on_poll=None):
+        self.clock, self.plan, self.exit_after, self.code, self.on_poll = clock, list(plan), exit_after, code, on_poll
+        self.path = sink.name                                  # the driver closes its handle after Popen; a real child keeps its own, so this one appends to the same file
+        self.t0, self.pid, self.killed = clock(), 4242, False
 
-def _resp(blocks, stop="tool_use"):
-    return SimpleNamespace(content=blocks, stop_reason=stop, usage=SimpleNamespace(input_tokens=10, output_tokens=5), stop_details=None)
+    def poll(self):
+        now = self.clock() - self.t0
+        while self.plan and self.plan[0][0] <= now:
+            with open(self.path, "ab") as fh:
+                fh.write(self.plan.pop(0)[1].encode())
+        if self.on_poll:
+            self.on_poll(now)
+        if self.killed:
+            return -9
+        if self.exit_after is not None and now >= self.exit_after:
+            return self.code
+        return None
 
-
-def _use(i, name, **inp):
-    return _blk(type="tool_use", id=f"tu{i}", name=name, input=inp, toolset_name="computer" if name in desktop.COMPUTER_MEMBERS else None)
-
-
-class _Client:
-    def __init__(self, script):
-        self.script, self.calls = list(script), []
-        self.messages = self
-
-    def create(self, **kw):
-        self.calls.append({**kw, "messages": list(kw["messages"])})        # the loop keeps appending to the same list
-        item = self.script.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        return item
-
-
-class _Desk:
-    def __init__(self, fail_on=None):
-        self.log, self.fail_on = [], fail_on
-
-    def execute(self, name, args):
-        self.log.append(name)
-        if name == self.fail_on:
-            raise desktop.DesktopError("no such window")
-        return ("image", b"\x89PNG-" + name.encode()) if name == "screenshot" else ("text", "OK")
-
-
-class _StatusError(Exception):
-    def __init__(self, status, msg):
-        super().__init__(msg)
-        self.status_code, self.message = status, msg
-
-
-class TestHaikuDriver(_Base):
-    def run_driver(self, script, desk=None, budget=None, monitor=None):
-        card = CARDS[0]
-        box = agent_tools.ToolBox(self.pkg, card, consent.PathGuard(consent.load_grant(self.pkg)))
-        client = _Client(script)
-        d = drivers.HaikuDriver(client=client, monitor_every=1)
-        res = d.run_row(card, box, "SYS", budget or drivers.Budget(), desktop=desk or _Desk(), monitor=monitor)
-        return res, box, client
-
-    def test_happy_path_uses_the_toolset_and_echoes_toolset_name(self):
-        rec = {"status": "PASS", "note": "ok", "observations": "I saw the layer drawn on the map canvas."}
-        res, box, client = self.run_driver([_resp([_use(1, "read_card")]), _resp([_use(2, "screenshot"), _use(3, "left_click", coordinate=[5, 5])]), _resp([_use(4, "record_result", **rec)])])
-        self.assertTrue(res.ok, res.detail)
-        self.assertEqual(box.recorded, "PASS")
-        first = client.calls[0]
-        self.assertEqual(first["model"], "claude-haiku-5-5")
-        self.assertEqual(first["tools"][0], {"type": "computer_toolset_20260801"})
-        self.assertNotIn("betas", first)
-        second = client.calls[2]["messages"][-1]["content"]
-        self.assertTrue(all(b["toolset_name"] == "computer" for b in second if b["type"] == "tool_result"))
-        self.assertEqual(second[0]["content"][0]["type"], "image")
-        self.assertNotIn("toolset_name", client.calls[1]["messages"][-1]["content"][0])       # the harness tool result has none
-        self.assertEqual(res.usage, {"input": 30, "output": 15})
-
-    def test_a_failed_computer_action_skips_the_rest_of_the_batch(self):
-        calls = [_use(1, "screenshot"), _use(2, "left_click", coordinate=[1, 1]), _use(3, "type", text="x")]
-        desk = _Desk(fail_on="left_click")
-        res, _box, client = self.run_driver([_resp(calls), _resp([_use(4, "record_result", status="SKIP", note="n", observations="blocked")])], desk=desk)
-        self.assertTrue(res.ok)
-        results = client.calls[1]["messages"][-1]["content"]
-        self.assertEqual([r.get("is_error") for r in results], [None, True, True])
-        self.assertIn("Not executed: an earlier computer action in this turn failed.", results[2]["content"][0]["text"])
-        self.assertEqual(desk.log, ["screenshot", "left_click"])
-
-    def test_api_errors_become_failure_kinds(self):
-        for exc, kind in ((_StatusError(429, "You have reached your usage limit. Try again in 2h"), failures.USAGE_LIMIT), (_StatusError(429, "rate_limit_error"), failures.RATE_LIMIT),
-                          (_StatusError(529, "Overloaded"), failures.OUTAGE), (_StatusError(401, "invalid x-api-key"), failures.AUTH), (_StatusError(400, "does not support tool types: x"), failures.BAD_REQUEST)):
-            res, _b, _c = self.run_driver([exc])
-            self.assertEqual(res.kind, kind, exc)
-
-    def test_refusal_stop_and_no_result_and_stuck_and_step_budget(self):
-        res, *_ = self.run_driver([_resp([], stop="refusal")])
-        self.assertEqual(res.kind, failures.REFUSAL)
-        res, *_ = self.run_driver([_resp([_blk(type="text", text="I am done.")], stop="end_turn")])
-        self.assertEqual(res.kind, failures.NO_RESULT)
-        same = [_resp([_use(i, "screenshot")]) for i in range(40)]
-        res, *_ = self.run_driver(same, budget=drivers.Budget(stuck_after=4))
-        self.assertEqual(res.kind, failures.AGENT_STUCK)
-        res, *_ = self.run_driver([_resp([_use(i, "mouse_move", coordinate=[i, i])]) for i in range(5)], budget=drivers.Budget(max_steps=3))
-        self.assertEqual((res.kind, res.steps), (failures.AGENT_STUCK, 3))
-
-    def test_monitor_crash_stops_the_attempt_and_notes_reach_the_model(self):
-        outputs = iter([("", "A window was moved."), (failures.QGIS_CRASH, "crash window")])
-        res, _b, client = self.run_driver([_resp([_use(1, "screenshot")]), _resp([_use(2, "mouse_move", coordinate=[1, 1])]), _resp([_use(3, "wait", duration=1)])], monitor=lambda: next(outputs))
-        self.assertEqual(res.kind, failures.QGIS_CRASH)
-        self.assertEqual(client.calls[1]["messages"][-1]["content"][-1], {"type": "text", "text": "[harness] A window was moved."})
-
-    def test_timeout(self):
-        t = iter([0.0, 0.0, 5000.0, 5000.0, 5000.0])
-        card = CARDS[0]
-        box = agent_tools.ToolBox(self.pkg, card, consent.PathGuard(consent.load_grant(self.pkg)))
-        d = drivers.HaikuDriver(client=_Client([_resp([_use(1, "screenshot")]), _resp([_use(2, "screenshot")])]), clock=lambda: next(t))
-        res = d.run_row(card, box, "S", drivers.Budget(max_seconds=100), desktop=_Desk())
-        self.assertEqual(res.kind, failures.TIMEOUT)
+    def kill(self):
+        self.killed = True
 
 
 class TestCliDriver(_Base):
-    def test_usage_limit_in_output_is_classified_and_argv_is_one_prompt(self):
-        card = CARDS[0]
-        box = agent_tools.ToolBox(self.pkg, card, consent.PathGuard(consent.load_grant(self.pkg)))
+    def setUp(self):
+        super().setUp()
+        self.t = {"now": 1000.0}
+        self.clock = lambda: self.t["now"]
+        self.killed = []
+
+    def sleep(self, s):
+        self.t["now"] += s
+
+    def box(self, card=None):
+        return agent_tools.ToolBox(self.pkg, card or CARDS[0], consent.PathGuard(consent.load_grant(self.pkg)), clock=time.time)
+
+    def driver(self, make, which="codex", **kw):
         seen = {}
 
-        def run(argv, **kw):
-            seen["argv"], seen["env"] = argv, kw["env"]
-            return SimpleNamespace(returncode=1, stdout="", stderr="ERROR: You've hit your usage limit. Try again at 3:45 PM.")
-        d = drivers.CliDriver("codex", run=run)
-        res = d.run_row(card, box, "PROMPT", drivers.Budget())
-        self.assertEqual(res.kind, failures.USAGE_LIMIT)
+        def popen(argv, stdout=None, **k):
+            seen["argv"], seen["env"], seen["cwd"] = argv, k["env"], k["cwd"]
+            proc = make(stdout)
+            seen["proc"] = proc
+            return proc
+        d = drivers.CliDriver(which, popen=popen, clock=self.clock, sleep=self.sleep, kill=lambda p: (self.killed.append(p), p.kill()), **kw)
+        return d, seen
+
+    def run_it(self, make, budget=None, monitor=None, box=None, **kw):
+        d, seen = self.driver(make, **kw)
+        res = d.run_row(CARDS[0], box or self.box(), "PROMPT", budget or drivers.Budget(), monitor=monitor)
+        return res, seen
+
+    def test_argv_is_one_prompt_before_which_extra_flags_go_and_the_env_names_the_row(self):
+        res, seen = self.run_it(lambda sink: FakeProc(self.clock, sink, [], exit_after=3, code=0), extra_args=["-m", "small-model"])
+        self.assertEqual(seen["argv"][:2], ["codex", "exec"])
+        self.assertEqual(seen["argv"][-1], "PROMPT")
+        self.assertLess(seen["argv"].index("-m"), len(seen["argv"]) - 1)
+        self.assertIn(self.pkg, seen["argv"])
         self.assertEqual(sum("PROMPT" in a for a in seen["argv"]), 1)
-        self.assertEqual(seen["env"]["AUTOPILOT_ROW"], card["id"])
+        self.assertEqual(seen["env"]["AUTOPILOT_ROW"], CARDS[0]["id"])
+        self.assertEqual(seen["cwd"], self.pkg)
+        self.assertEqual(drivers.CliDriver("gemini").argv("P", "/pkg"), ["gemini", "--yolo", "--prompt", "P"])
+        self.assertEqual(res.kind, failures.NO_RESULT)              # it exited without a result line
+
+    def test_a_usage_limit_in_the_live_output_stops_the_cli_at_once(self):
+        res, seen = self.run_it(lambda sink: FakeProc(self.clock, sink, [(5, "working\n"), (20, "ERROR: You've hit your usage limit. Try again at 3:45 PM.\n")]))
+        self.assertEqual(res.kind, failures.USAGE_LIMIT)
+        self.assertTrue(seen["proc"].killed)
+        self.assertLess(self.t["now"] - 1000, 60)                     # stopped within seconds, not after the retry loop the CLI would run
         self.assertEqual(failures.parse_wait_seconds(res.detail, 14 * 60), 105 * 60)
 
-    def test_missing_cli_is_an_auth_kind_and_a_recorded_row_is_success(self):
-        card = CARDS[0]
-        box = agent_tools.ToolBox(self.pkg, card, consent.PathGuard(consent.load_grant(self.pkg)))
+    def test_gemini_quota_wording_is_a_usage_limit_too(self):
+        res, _ = self.run_it(lambda sink: FakeProc(self.clock, sink, [(5, "You have exhausted your capacity on this model. Your quota will reset after 3h12m.\n")]), which="gemini")
+        self.assertEqual(res.kind, failures.USAGE_LIMIT)
+        self.assertEqual(failures.parse_wait_seconds(res.detail), 3 * 3600 + 12 * 60)
 
+    def test_the_cli_is_stopped_shortly_after_the_result_line_appears(self):
+        box = self.box()
+
+        def record(now):
+            if now >= 30 and not box.recorded:
+                box.call("record_result", {"status": "SKIP", "note": "n", "observations": "blocked on purpose"})
+        res, seen = self.run_it(lambda sink: FakeProc(self.clock, sink, [(10, "step\n")], on_poll=record), box=box)
+        self.assertTrue(res.ok)
+        self.assertTrue(seen["proc"].killed)                           # it was still talking: it is stopped after the grace period
+        self.assertLess(self.t["now"] - 1000, 30 + drivers.Budget().grace_seconds + 10)
+
+    def test_a_silent_cli_is_agent_stuck_and_a_long_one_is_a_timeout(self):
+        res, seen = self.run_it(lambda sink: FakeProc(self.clock, sink, [(1, "hello\n")]), budget=drivers.Budget(max_seconds=5000, idle_seconds=60))
+        self.assertEqual(res.kind, failures.AGENT_STUCK)
+        self.assertTrue(seen["proc"].killed)
+        self.t["now"] = 1000.0
+        chatty = [(i, f"line {i}\n") for i in range(1, 400, 5)]
+        res, _ = self.run_it(lambda sink: FakeProc(self.clock, sink, chatty), budget=drivers.Budget(max_seconds=120, idle_seconds=60))
+        self.assertEqual(res.kind, failures.TIMEOUT)
+
+    def test_a_qgis_crash_kills_the_cli_and_the_note_is_the_reason(self):
+        calls = []
+
+        def monitor():
+            calls.append(1)
+            return (failures.QGIS_CRASH, "crash window: QGIS has crashed") if len(calls) > 1 else ("", "")
+        res, seen = self.run_it(lambda sink: FakeProc(self.clock, sink, [(1, "x\n"), (5, "y\n"), (9, "z\n"), (13, "w\n"), (17, "v\n"), (21, "u\n")]), monitor=monitor)
+        self.assertEqual(res.kind, failures.QGIS_CRASH)
+        self.assertIn("QGIS has crashed", res.detail)
+        self.assertTrue(seen["proc"].killed)
+
+    def test_missing_cli_is_an_auth_kind_and_other_start_errors_are_unknown(self):
         def missing(argv, **kw):
             raise FileNotFoundError(argv[0])
-        self.assertEqual(drivers.CliDriver("gemini", run=missing).run_row(card, box, "P", drivers.Budget()).kind, failures.AUTH)
+        res = drivers.CliDriver("gemini", popen=missing).run_row(CARDS[0], self.box(), "P", drivers.Budget())
+        self.assertEqual(res.kind, failures.AUTH)
 
-        def writes(argv, **kw):
-            box.call("record_result", {"status": "SKIP", "note": "n", "observations": "blocked"})
-            return SimpleNamespace(returncode=0, stdout="done", stderr="")
-        self.assertTrue(drivers.CliDriver("gemini", run=writes).run_row(card, box, "P", drivers.Budget()).ok)
-        silent = drivers.CliDriver("gemini", run=lambda a, **k: SimpleNamespace(returncode=0, stdout="I finished", stderr=""))
-        box2 = agent_tools.ToolBox(self.pkg, CARDS[1], consent.PathGuard(consent.load_grant(self.pkg)))
-        self.assertEqual(silent.run_row(CARDS[1], box2, "P", drivers.Budget()).kind, failures.NO_RESULT)
+        def broken(argv, **kw):
+            raise PermissionError("denied")
+        self.assertEqual(drivers.CliDriver("gemini", popen=broken).run_row(CARDS[0], self.box(), "P", drivers.Budget()).kind, failures.UNKNOWN)
+
+    def test_a_cli_that_exits_with_an_auth_error_is_classified_from_its_output(self):
+        res, _ = self.run_it(lambda sink: FakeProc(self.clock, sink, [(1, "Error: not logged in. Please sign in with codex login.\n")], exit_after=2, code=1))
+        self.assertEqual(res.kind, failures.AUTH)
+
+    def test_codex_json_usage_is_summed(self):
+        text = '{"type":"turn.completed","usage":{"input_tokens":100,"output_tokens":7}}\nnot json\n{"type":"turn.completed","usage":{"input_tokens":50,"output_tokens":3}}\n'
+        self.assertEqual(drivers.parse_usage(text), {"input": 150, "output": 10})
+        self.assertEqual(drivers.parse_usage(""), {"input": 0, "output": 0})
+
+    def test_kill_tree_uses_taskkill_on_windows_and_kill_elsewhere(self):
+        ran = []
+        drivers.kill_tree(SimpleNamespace(pid=7, kill=lambda: ran.append("kill")), platform="win32", run=lambda argv, **k: ran.append(argv))
+        self.assertEqual(ran[0][:3], ["taskkill", "/F", "/T"])
+        drivers.kill_tree(SimpleNamespace(pid=7, kill=lambda: ran.append("kill")), platform="linux", run=lambda argv, **k: ran.append(argv))
+        self.assertEqual(ran[-1], "kill")
 
 
 # ---- the whole runner against a fake package
@@ -571,7 +527,7 @@ def watcher_evidence(results, row, status="PASS", model=False):
 
 
 def good_script(results, status="PASS", evidence=True):
-    def script(card, box, _desk):
+    def script(card, box):
         text, err = box.call("record_result", {"status": status, "note": "fine", "observations": "I saw it on the screen and it matched the card."})
         assert not err, text
         if evidence:
@@ -581,13 +537,13 @@ def good_script(results, status="PASS", evidence=True):
 
 
 def _in_turn(seq):
-    def script(card, box, d):
-        return seq.pop(0)(card, box, d)
+    def script(card, box):
+        return seq.pop(0)(card, box)
     return script
 
 
 def failing(kind, detail="x"):
-    return lambda card, box, _d: drivers.DriverResult(kind=kind, detail=detail)
+    return lambda card, box: drivers.DriverResult(kind=kind, detail=detail)
 
 
 class TestRunner(_Base):
@@ -632,13 +588,13 @@ class TestRunner(_Base):
         first, second = self.ids(2)
         calls = []
 
-        def p1(card, box, d):
+        def p1(card, box):
             calls.append(("p1", card["id"]))
             return drivers.DriverResult(kind=failures.USAGE_LIMIT, detail="You've hit your usage limit. Try again in 2h")
 
-        def p2(card, box, d):
+        def p2(card, box):
             calls.append(("p2", card["id"]))
-            return good_script(self.results)(card, box, d)
+            return good_script(self.results)(card, box)
         r = self.make([drivers.ScriptedDriver(p1, "p1"), drivers.ScriptedDriver(p2, "p2")], only=(first, second))
         r.run()
         self.assertEqual(calls, [("p1", first), ("p2", first), ("p2", second)])           # p1 is not asked again while its quota is out
@@ -688,8 +644,8 @@ class TestRunner(_Base):
     def test_a_row_that_keeps_crashing_is_skipped_with_the_reason_not_looped(self):
         first, second = self.ids(2)
 
-        def script(card, box, d):
-            return failing(failures.QGIS_CRASH, "gone")(card, box, d) if card["id"] == first else good_script(self.results)(card, box, d)
+        def script(card, box):
+            return failing(failures.QGIS_CRASH, "gone")(card, box) if card["id"] == first else good_script(self.results)(card, box)
         r = self.make([drivers.ScriptedDriver(script, "p")], only=(first, second))
         r.run()
         rows = sc.load_results(self.results)
@@ -727,10 +683,10 @@ class TestRunner(_Base):
     def test_contaminated_inputs_are_restored_before_the_next_row(self):
         first, second = self.ids(2)
 
-        def script(card, box, d):
+        def script(card, box):
             if card["id"] == first:
                 Path(self.pkg, "3_test_files", "a.gpkg").write_bytes(b"row one wrote into the original")
-            return good_script(self.results)(card, box, d)
+            return good_script(self.results)(card, box)
         r = self.make([drivers.ScriptedDriver(script, "p")], only=(first, second))
         r.run()
         self.assertEqual(Path(self.pkg, "3_test_files", "a.gpkg").read_bytes(), b"alpha")
@@ -742,16 +698,16 @@ class TestRunner(_Base):
         r.run()
         seen = []
 
-        def script(card, box, d):
+        def script(card, box):
             seen.append(card["id"])
-            return good_script(self.results)(card, box, d)
+            return good_script(self.results)(card, box)
         r2 = self.make([drivers.ScriptedDriver(script, "p")], only=(first, second))
         r2.run()
         self.assertEqual(seen, [second])
 
     def test_a_non_passing_row_forces_a_clean_restart_before_the_next(self):
         first, second = self.ids(2)
-        r = self.make([drivers.ScriptedDriver(lambda c, b, d: good_script(self.results, status="FAIL" if c["id"] == first else "PASS")(c, b, d), "p")], only=(first, second))
+        r = self.make([drivers.ScriptedDriver(lambda c, b: good_script(self.results, status="FAIL" if c["id"] == first else "PASS")(c, b), "p")], only=(first, second))
         r.run()
         self.assertGreaterEqual(self.qgis.stops, 2)
 
@@ -812,10 +768,12 @@ class TestState(unittest.TestCase):
 
 class TestPromptAndReport(unittest.TestCase):
     def test_prompt_carries_the_playbook_limits_and_rules(self):
-        p = prompt.system_prompt("/pkg")
-        for needle in ("authorised", "record_result", "make_work_copy", "MAY NOT DO", "API keys", "qgis tool", "Not Responding", "a wrong PASS is worse than a SKIP"):
+        p = prompt.system_prompt("/pkg", tool_cmd="python run_autopilot.py tool", card_text="CARD-BODY-123")
+        for needle in ("authorised", "record_result", "make_work_copy", "MAY NOT DO", "API keys", "qgis tool", "Not Responding", "a wrong PASS is worse than a SKIP", "run_autopilot.py tool", "CARD-BODY-123"):
             self.assertIn(needle, p)
-        self.assertIn("run_autopilot.py tool", prompt.system_prompt("/pkg", cli=True, tool_cmd="python run_autopilot.py tool"))
+        for name in agent_tools.tool_names():                       # every harness tool is described to the CLI
+            self.assertIn(name, p)
+        self.assertNotIn("computer tool", p)                        # the CLI brings its own screen skill
 
     def test_report_section_counts_failures(self):
         with tempfile.TemporaryDirectory() as d:
@@ -841,7 +799,39 @@ class TestEntryPoint(_Base):
             self.assertEqual(ra.main(["--package", self.pkg, "--qgis", self.qgis_dir, "grant", "--yes"]), 0)
             ra.main(["--package", self.pkg, "--qgis", self.qgis_dir, "selftest"])
         self.assertTrue(Path(consent.consent_path(self.pkg)).is_file())
-        self.assertIn("ANTHROPIC_API_KEY", buf.getvalue())
+        self.assertIn("codex CLI on PATH", buf.getvalue())
+        self.assertNotIn("ANTHROPIC", buf.getvalue())             # CLI only: no API key is asked for
+
+    @unittest.skipIf(sys.platform.startswith("win"), "uses a shell stub")
+    def test_selftest_checks_the_flags_each_cli_advertises(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        import run_autopilot as ra
+        bindir = Path(self.tmp, "bin")
+        bindir.mkdir()
+        for name, text in (("codex", "Usage: codex exec --sandbox MODE --json"), ("gemini", "Usage: gemini --prompt P")):        # gemini lacks --yolo on purpose
+            stub = bindir / name
+            stub.write_text(f"#!/bin/sh\necho '{text}'\n")
+            stub.chmod(0o755)
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"PATH": str(bindir) + os.pathsep + os.environ.get("PATH", "")}), redirect_stdout(buf):
+            ra.main(["--package", self.pkg, "--qgis", self.qgis_dir, "selftest"])
+        out = buf.getvalue()
+        self.assertRegex(out, r"ok\s+codex CLI has the flags")
+        self.assertRegex(out, r"MISSING\s+gemini CLI has the flags")
+        self.assertIn("ready testers, in failover order: codex", out)
+
+    def test_build_providers_defaults_to_the_two_clis_and_passes_extra_flags(self):
+        from unittest import mock
+
+        import run_autopilot as ra
+        with mock.patch("shutil.which", lambda n: "/x/" + n):
+            chain = ra.build_providers(SimpleNamespace(providers="codex,gemini,haiku", codex_args="-m small -c effort=low", gemini_args=""))
+        self.assertEqual([d.name for d in chain], ["cli:codex", "cli:gemini"])        # an old 'haiku' entry is refused, not honoured
+        self.assertEqual(chain[0].template[-5:-1], ["-m", "small", "-c", "effort=low"])
+        self.assertEqual(chain[0].template[-1], "{prompt}")
 
     def test_tool_subcommand_records_for_the_current_row(self):
         import io
@@ -873,18 +863,20 @@ class TestInThePackage(unittest.TestCase):
             cls.top = Path(cls.tmp.name) / z.namelist()[0].split("/")[0]
 
     def test_files_and_bats_are_shipped(self):
-        for need in ("tools/run_autopilot.py", "tools/autopilot/runner.py", "tools/autopilot/failures.py", "docs/autopilot_playbook.json", "AUTOPILOT_PLAYBOOK.md", "AUTOPILOT.bat", "AUTOPILOT_SETUP.bat"):
+        for need in ("tools/run_autopilot.py", "tools/autopilot/runner.py", "tools/autopilot/failures.py", "docs/autopilot_playbook.json", "AUTOPILOT_PLAYBOOK.md", "AUTOPILOT.bat"):
             self.assertTrue((self.top / need).is_file(), need)
+        self.assertFalse((self.top / "AUTOPILOT_SETUP.bat").exists())          # CLI only: nothing to pip install
+        self.assertFalse((self.top / "tools" / "autopilot" / "desktop.py").exists())
         bat = (self.top / "AUTOPILOT.bat").read_text()
-        self.assertIn(".autopilot_venv", bat)
+        self.assertNotIn("venv", bat)
         self.assertIn("%*", bat)
 
     def test_the_unzipped_autopilot_runs_selftest_and_reports_what_is_missing(self):
         import subprocess
-        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+        env = dict(os.environ)
         p = subprocess.run([sys.executable, "-I", str(self.top / "tools" / "run_autopilot.py"), "--package", str(self.top), "selftest"], capture_output=True, text=True, env=env, timeout=60, check=False)
         self.assertIn("grant for this folder", p.stdout)
-        self.assertIn("ANTHROPIC_API_KEY", p.stdout)
+        self.assertIn("tester CLI ready", p.stdout)
         self.assertNotEqual(p.returncode, 0)                      # no grant and no QGIS in this sandbox, said plainly
 
 

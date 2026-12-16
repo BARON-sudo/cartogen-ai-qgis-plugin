@@ -7,11 +7,11 @@ import re
 from dataclasses import dataclass
 
 # Kinds of failure. A string enum keeps them readable in autopilot_state.json.
-USAGE_LIMIT = "usage_limit"            # the provider's quota for a period is spent (Codex "usage limit", Gemini RESOURCE_EXHAUSTED, Anthropic credit/quota)
+USAGE_LIMIT = "usage_limit"            # the provider's quota for a period is spent (Codex "usage limit", Gemini RESOURCE_EXHAUSTED / "exhausted your capacity")
 RATE_LIMIT = "rate_limit"              # too many requests per minute: wait and retry the same provider
 OUTAGE = "outage"                      # 5xx, overloaded (529), network down, DNS, TLS reset
 AUTH = "auth"                          # key missing, expired or refused: nothing to retry
-REFUSAL = "refusal"                    # the model declined the step (stop_reason refusal) or the desktop app blocked an action
+REFUSAL = "refusal"                    # the model declined the step or the desktop blocked an action
 BAD_REQUEST = "bad_request"            # a 400 that retrying cannot fix (wrong tool type, image too large)
 QGIS_CRASH = "qgis_crash"              # QGIS exited or the crash handler is on screen
 QGIS_HUNG = "qgis_hung"                # "Not Responding" for longer than the row allows
@@ -27,7 +27,7 @@ ALL_KINDS = (USAGE_LIMIT, RATE_LIMIT, OUTAGE, AUTH, REFUSAL, BAD_REQUEST, QGIS_C
 
 # Order matters: the first rule that matches wins, so the specific ones come before the generic ones.
 _RULES = (
-    (USAGE_LIMIT, re.compile(r"usage limit|hit your (?:usage )?limit|quota (?:exceeded|exhausted)|RESOURCE_EXHAUSTED|credit balance (?:is )?too low|out of credits|monthly (?:spend|usage) limit|billing_limit|"
+    (USAGE_LIMIT, re.compile(r"usage limit|hit your (?:usage )?limit|quota (?:exceeded|exhausted|will reset)|RESOURCE_EXHAUSTED|exhausted your capacity|credit balance (?:is )?too low|out of credits|monthly (?:spend|usage) limit|billing_limit|"
                              r"you(?:'ve| have) reached your .{0,40}limit|try again (?:at|after|in) \d", re.I)),
     (AUTH, re.compile(r"invalid x-api-key|authentication[_ ]error|unauthori[sz]ed|\b401\b|\b403\b|permission_denied|api key (?:not valid|missing|expired)|not logged in|please (?:log ?in|sign in)", re.I)),
     (RATE_LIMIT, re.compile(r"rate[_ -]?limit|\b429\b|too many requests", re.I)),
@@ -41,7 +41,7 @@ _RULES = (
 
 
 def classify(text="", http_status=None, timed_out=False):
-    """The failure kind of one provider or desktop error. An HTTP status decides first (it is exact), then the words. Pure."""
+    """The failure kind of one CLI or desktop error. An HTTP status decides first (it is exact), then the words. Pure."""
     if timed_out:
         return TIMEOUT
     if http_status is not None:
@@ -99,7 +99,7 @@ def backoff_delay(attempt, base_s, cap_s, rng=None, jitter=0.25):
 
 
 _RETRY_AFTER = re.compile(r"retry[- ]after[\"':= ]+(\d+(?:\.\d+)?)", re.I)
-_IN_UNITS = re.compile(r"(?:try again|retry|resets?|available) (?:again )?in (?:(\d+) ?d(?:ays?)?)? ?(?:(\d+) ?h(?:ours?|rs?)?)? ?(?:(\d+) ?m(?:in(?:ute)?s?)?)? ?(?:(\d+) ?s(?:ec(?:ond)?s?)?)?", re.I)
+_IN_UNITS = re.compile(r"(?:try again|retry|resets?|available|quota will reset) (?:again )?(?:in|after) (?:(\d+) ?d(?:ays?)?)? ?(?:(\d+) ?h(?:ours?|rs?)?)? ?(?:(\d+) ?m(?:in(?:ute)?s?)?)? ?(?:(\d+) ?s(?:ec(?:ond)?s?)?)?", re.I)
 _AT_CLOCK = re.compile(r"(?:try again|resets?|available)(?: again)? (?:at|after) (\d{1,2}):(\d{2})\s*(am|pm)?", re.I)
 
 
