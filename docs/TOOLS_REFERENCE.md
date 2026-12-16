@@ -2402,6 +2402,7 @@ Fetch current UN-coordinated disaster alerts from GDACS (Global Disaster Alert a
 | `bbox` | array[number] | no | Optional [min_lon, min_lat, max_lon, max_lat] in WGS84 degrees. Omit for global coverage. |
 | `min_alert_level` | string | no | Minimum alert level to include: 'Green', 'Orange' (default), or 'Red'. |
 | `country` | string | no | Optional country name to scope results to (case-insensitive substring match against GDACS's own per-alert country field, e.g. 'Yemen'). Use this or bbox (or both) whenever the user named a specific place -- don't leave both empty for a place-scoped request. |
+| `days` | integer | no | Optional: keep only alerts that are still active or ended within the last this-many days (use 7 for 'last week'). Omit for the whole current list. |
 | `layer_name` | string | no | Name for the layer. Defaults to 'GDACS Disaster Alerts'. Re-fetching with the same name replaces its features rather than duplicating them. |
 
 ### `fetch_nasa_active_fires` _(two-phase)_
