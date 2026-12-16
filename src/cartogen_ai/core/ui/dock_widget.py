@@ -89,7 +89,42 @@ class CartogenAiDockWidget(QDockWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._apply_header_mode()
         self._clamp_to_screen_if_floating()
+
+    # rc14 live run (2026-12-15, rows G7, G8, V2): "the Cartogen panel is wider than the screen, so Settings and Stop were off the right edge". The header row (title, provider
+    # selector, Memory, Sensitivity, Settings) set the dock's minimum width to 605 px at a 9 pt font and more at a larger font or display scale, and a dock cannot be made narrower
+    # than its minimum, so on a smaller screen the right-hand buttons were simply not reachable. The row can now shrink: below the width the full labels need, the three buttons
+    # show their icons only (the label stays as a tooltip) and the selector gives up its spare width, which brings the minimum down to about 330 px.
+    _HEADER_ICON_ONLY_WIDTH = 34
+    _HEADER_COMBO_MIN_WIDTH = 96
+
+    def _init_responsive_header(self, title, header_layout):
+        buttons = (self.memory_btn, self.sensitivity_btn, self.settings_btn)
+        self._header_labels = {button: button.text() for button in buttons}
+        for button in buttons:
+            button.setToolTip(self._header_labels[button].strip())
+            button.setMinimumWidth(self._HEADER_ICON_ONLY_WIDTH)
+        self.provider_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.provider_combo.setMinimumContentsLength(8)
+        self.provider_combo.setMinimumWidth(self._HEADER_COMBO_MIN_WIDTH)
+        spacing = header_layout.spacing() if header_layout.spacing() >= 0 else 6
+        # what the row needs when every label is shown, measured once with the labels on
+        self._header_full_width = (title.sizeHint().width() + self.provider_combo.sizeHint().width() + sum(b.sizeHint().width() for b in buttons)
+                                   + spacing * (len(buttons) + 2) + 12)
+        self._header_compact = False
+
+    def _apply_header_mode(self):
+        """Icon-only buttons when the dock is narrower than the full row needs; the labels come back when it is wide enough again. Does nothing before the header exists."""
+        full = getattr(self, "_header_full_width", None)
+        if full is None:
+            return
+        compact = self.width() < full
+        if compact == self._header_compact:
+            return
+        self._header_compact = compact
+        for button, label in self._header_labels.items():
+            button.setText("" if compact else label)
 
     def _clamp_to_screen_if_floating(self):
         """Defensive guard against a floating dock ending up taller/wider than the available
@@ -184,6 +219,7 @@ class CartogenAiDockWidget(QDockWidget):
         header_layout.addWidget(self.sensitivity_btn)
         header_layout.addWidget(self.settings_btn)
         main_layout.addLayout(header_layout)
+        self._init_responsive_header(title, header_layout)
 
         # Broadsheet redesign Phase 1 (mockup 1k, "no tabs, one scroll"): ChatTabWidget is
         # now the dock's single continuous-scroll content, not one of two QTabWidget tabs.
