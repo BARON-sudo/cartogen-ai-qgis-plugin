@@ -162,6 +162,24 @@ def has_followup_steps(request, tool_name=None):
     return bool(_DISPLAY_INTENT.search(text)) and _writes_data(tool_name)
 
 
+def user_message_source(text, restored=False, job_running=False, staged=None):
+    """Where a message shown as "You" came from, for the metadata-only log (no text is logged, only this label and the length). Pure.
+
+    rc14 live run, row B4 (2026-12-15): a "You" message asking for print_map appeared that the tester said they had not typed, and the model acted on it. The plugin has several
+    ways to put text in front of the model that the person did not type at that moment: a restored earlier conversation, a queued job that is sent after the one before it, the
+    automatic continuation after a confirmed step, and text staged in the box from a starter, a refinement card, a chat link or a chip. This names which one it was.
+    `staged` is (source, text) or None: it counts only when the sent text is exactly that text."""
+    if restored:
+        return "restored_history"
+    if str(text or "").startswith(CONTINUATION_MARKER):
+        return "continuation_after_confirm"
+    if job_running:
+        return "job_queue"
+    if staged and str(text or "").strip() == str(staged[1] or "").strip():
+        return f"staged_{staged[0]}"
+    return "typed"
+
+
 def continuation_prompt(original_request, tool_name, summary):
     """The text of the follow-up turn sent after a confirmed step finished."""
     return (f"{CONTINUATION_MARKER} The step `{tool_name}` I just confirmed has finished: {summary}. "

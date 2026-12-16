@@ -1,0 +1,22 @@
+{
+ "format": "cartogen-workflow",
+ "version": 1,
+ "name": "Reach of the smoke points",
+ "description": "Buffers the smoke points by 500 m.",
+ "created_with": "1.18.5",
+ "roles": {
+  "points": {
+   "kind": "vector",
+   "geometry": "point",
+   "about": "any point layer in a metric CRS"
+  }
+ },
+ "steps": [
+  {
+   "tool": "execute_pyqgis_script",
+   "arguments": {
+    "script": "pass"
+   }
+  }
+ ]
+}

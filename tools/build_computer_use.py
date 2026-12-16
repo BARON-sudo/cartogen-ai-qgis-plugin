@@ -187,24 +187,19 @@ echo.
 echo Finished. Open results\\REPORT.md.
 """
 
-AUTOPILOT_SETUP = """@echo off
-rem One-time setup for the autopilot (no person at the PC afterwards): a private Python environment with the three packages it needs. Needs Python 3.10+ ("py" launcher) and internet.
-setlocal
-cd /d "%~dp0"
-py -3 -m venv .autopilot_venv || (echo Python 3.10+ with the py launcher is needed & exit /b 2)
-".autopilot_venv\\Scripts\\python.exe" -m pip install --upgrade pip anthropic pyautogui pillow
-echo.
-echo Now: set ANTHROPIC_API_KEY in YOUR OWN shell (setx ANTHROPIC_API_KEY your-key, then open a new window), then run AUTOPILOT.bat selftest --ping
-"""
-
 AUTOPILOT = """@echo off
-rem The autopilot. First time:  AUTOPILOT_SETUP.bat, then  AUTOPILOT.bat selftest --ping ,  AUTOPILOT.bat grant --yes ,  AUTOPILOT.bat run --only A1-layout-script,A2-settings-connections  (a two-row trial), then  AUTOPILOT.bat run
-rem Other commands: status, playbook. Exit code 0 ok, 1 untrusted rows, 3 needs the owner, 75 parked for a quota (run the same command again later).
+rem The autopilot (testers: the Codex and Gemini CLIs only). Nothing to install except the CLIs themselves, signed in once. First time:  AUTOPILOT.bat selftest ,  AUTOPILOT.bat grant --yes ,
+rem AUTOPILOT.bat run --only A1-layout-script,A2-settings-connections  (a two-row trial), then  AUTOPILOT.bat run     Other commands: status, playbook.
+rem Exit code 0 ok, 1 untrusted rows, 3 needs the owner, 75 parked for a quota (run the same command again later).
 setlocal
 set PKG=%~dp0
 set PKG=%PKG:~0,-1%
-if not exist "%PKG%\\.autopilot_venv\\Scripts\\python.exe" (echo Run AUTOPILOT_SETUP.bat first & exit /b 2)
-"%PKG%\\.autopilot_venv\\Scripts\\python.exe" "%PKG%\\tools\\run_autopilot.py" --package "%PKG%" %*
+where py >nul 2>nul
+if %errorlevel%==0 (
+  py -3 "%PKG%\\tools\\run_autopilot.py" --package "%PKG%" %*
+) else (
+  call "%PKG%\\PY.bat" "%PKG%\\tools\\run_autopilot.py" --package "%PKG%" %*
+)
 """
 
 ANALYZE = """@echo off
@@ -264,7 +259,7 @@ def build(plugin_zip, out_dir):
             z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=PROMPT))
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards) + "\n")
-            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT_SETUP.bat", AUTOPILOT_SETUP), ("AUTOPILOT.bat", AUTOPILOT)):
+            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT.bat", AUTOPILOT)):
                 z.writestr(f"{top}/{name}", text.replace("\n", "\r\n"))
             for t in TOOLS:
                 z.write(HERE / t, f"{top}/tools/{t}")

@@ -1,53 +1,53 @@
 {
-  "_about": "Troubleshooting playbook of the autopilot (PLAN-085). One entry per failure kind in tools/autopilot/failures.py (tests/test_autopilot.py keeps them in step). 'harness' is what tools/autopilot does by itself; 'agent' is what the tester model is told to do on screen; 'owner' is the only case that needs a person. docs/AUTOPILOT_PLAYBOOK.md is generated from this file by `python tools/run_autopilot.py playbook`.",
+  "_about": "Troubleshooting playbook of the autopilot (PLAN-085). One entry per failure kind in tools/autopilot/failures.py (tests/test_autopilot.py keeps them in step). 'harness' is what tools/autopilot does by itself; 'agent' is what the tester (the Codex or Gemini CLI) is told to do on screen; 'owner' is the only case that needs a person. docs/AUTOPILOT_PLAYBOOK.md is generated from this file by `python tools/run_autopilot.py playbook`. Every kind applies to each CLI call alike: the harness wraps the CLI process, not an API.",
   "entries": {
     "usage_limit": {
       "title": "Provider quota or usage limit reached",
-      "symptom": "HTTP 429 or a message such as 'usage limit', 'RESOURCE_EXHAUSTED', 'credit balance too low', 'try again at 3:45 PM' (the Codex agent hit this in the 2026-12-15 run).",
-      "detect": "Exception or CLI output classified by failures.classify; the retry-after or reset time is parsed when the message has one.",
+      "symptom": "A message in the CLI output such as 'usage limit', 'RESOURCE_EXHAUSTED', 'exhausted your capacity', 'quota will reset after 3h12m', 'try again at 3:45 PM' (the Codex agent hit this in the 2026-12-15 run).",
+      "detect": "The CLI output is watched while it runs (so a CLI that would retry for an hour is stopped at once) and classified by failures.classify after it exits; the reset time is parsed when the message has one.",
       "harness": "Marks that provider unavailable until the reset time (default one hour), switches to the next provider in the chain and runs the same row again. If every provider is out, waits when the reset is within --max-wait (default 2 h), otherwise writes results/autopilot/PARKED.txt and exits with code 75; running the same command later resumes at the same row.",
-      "agent": "Nothing: the agent never sees it.",
-      "owner": "Only if every provider is out for longer than --max-wait: run the same command again after the reset time, or add a provider key."
+      "agent": "Nothing: the CLI is stopped and the next one takes the row.",
+      "owner": "Only if both CLIs are out for longer than --max-wait: run the same command again after the reset time."
     },
     "rate_limit": {
       "title": "Too many requests per minute",
-      "symptom": "HTTP 429 without a quota message.",
+      "symptom": "'429', 'too many requests', 'rate limited' in the CLI output without a quota message.",
       "detect": "classify -> rate_limit.",
-      "harness": "Waits (5 s, 10 s, 20 s ... up to 120 s, with jitter) and retries the same call up to 6 times, then fails over to the next provider.",
+      "harness": "Waits (5 s, 10 s, 20 s ... up to 120 s, with jitter) and runs the row again with the same CLI up to 6 times, then fails over to the other CLI.",
       "agent": "Nothing.",
       "owner": "None."
     },
     "outage": {
       "title": "Provider outage or network failure",
-      "symptom": "HTTP 500, 502, 503, 529 (overloaded), connection reset, timeout, DNS failure.",
+      "symptom": "'503', 'overloaded', connection reset, timeout or DNS failure in the CLI output.",
       "detect": "classify -> outage (status first, then words).",
-      "harness": "Waits (10 s up to 300 s with jitter) and retries up to 6 times, then fails over; the failing provider is held out for a minute so a flapping one is not hammered.",
+      "harness": "Waits (10 s up to 300 s with jitter) and runs the row again up to 6 times, then fails over; the failing CLI is held out for a minute so a flapping one is not hammered.",
       "agent": "Nothing.",
       "owner": "None unless the whole internet connection is down for longer than --max-wait."
     },
     "auth": {
-      "title": "Key missing, expired or refused",
-      "symptom": "HTTP 401 or 403, 'invalid x-api-key', 'not logged in', a CLI that is not installed.",
+      "title": "CLI missing or not signed in",
+      "symptom": "'not logged in', 'unauthorized', 401 or 403 in the CLI output, or the CLI is not installed or not on PATH.",
       "detect": "classify -> auth.",
-      "harness": "Stops that provider for the whole run (retrying cannot help) and uses the next one. If no provider is left the run stops with exit code 3 and says which one.",
-      "agent": "Never enters, reads or searches for a key.",
-      "owner": "Set ANTHROPIC_API_KEY (or sign in to the CLI) once and run the same command again."
+      "harness": "Stops that CLI for the whole run (retrying cannot help) and uses the other one. If no CLI is left the run stops with exit code 3 and says which one.",
+      "agent": "Never enters, reads or searches for a key or password.",
+      "owner": "Install the CLI and sign in with its own login once (the harness never handles a key), then run the same command again."
     },
     "refusal": {
-      "title": "The model or the desktop app refuses an action",
-      "symptom": "stop_reason 'refusal', or the Claude app says an action is blocked.",
+      "title": "The CLI refuses an action",
+      "symptom": "The CLI says it cannot or will not do an action (a safety refusal, or a blocked computer-use action).",
       "detect": "classify -> refusal.",
       "harness": "Records the row as SKIP with the refusal as the reason and goes on. It does not look for another way round.",
       "agent": "Do not retry the action or look for a workaround; record SKIP 'blocked: <action>'.",
       "owner": "None; the report lists every blocked action."
     },
     "bad_request": {
-      "title": "The API rejects the request itself",
-      "symptom": "HTTP 400, 'does not support tool types', an image over the size limit.",
+      "title": "The CLI rejects its own flags or model",
+      "symptom": "'unknown option', 'unrecognized arguments', 'model not found' or a 400 in the CLI output.",
       "detect": "classify -> bad_request.",
-      "harness": "Stops the run (every row would fail the same way) and prints the message. Usually a wrong model name or a screenshot that is too large.",
+      "harness": "Stops the run (every row would fail the same way) and prints the message. Usually a CLI version that changed a flag, or a wrong model name in --codex-args / --gemini-args.",
       "agent": "Nothing.",
-      "owner": "Read the message in results/autopilot/state.json, fix the model name or the screen scale (see Windows display settings) and run again."
+      "owner": "Run AUTOPILOT.bat selftest (it checks each CLI's flags), update the CLI or fix the model name in --codex-args / --gemini-args, and run again."
     },
     "qgis_crash": {
       "title": "QGIS closed or crashed",
@@ -75,9 +75,9 @@
     },
     "no_result": {
       "title": "The agent stopped without recording a result",
-      "symptom": "The model ended its turn, or the CLI exited, with no line for the row in RESULTS_GUI.csv.",
+      "symptom": "The CLI exited, or was stopped, with no line for the row in RESULTS_GUI.csv.",
       "detect": "After the attempt the harness looks for the row's line.",
-      "harness": "Restarts QGIS cleanly and gives a fresh agent session one more try, then records SKIP 'agent did not finish' with the last words of the transcript.",
+      "harness": "Restarts QGIS cleanly and gives a fresh CLI session one more try, then records SKIP 'agent did not finish' with the last words of the CLI output.",
       "agent": "Always finish with record_result, even SKIP or FAIL with the reason.",
       "owner": "None."
     },
@@ -98,17 +98,17 @@
       "owner": "None."
     },
     "agent_stuck": {
-      "title": "The agent repeats itself or runs out of steps",
-      "symptom": "The same action on the same screen 6 times in a row, or 120 model turns with no result.",
-      "detect": "Screenshot fingerprint plus action signature; step counter.",
-      "harness": "Ends the session, restarts QGIS cleanly and tries a fresh session once, then records SKIP 'agent stuck at <step>'.",
+      "title": "The CLI repeats itself or goes silent",
+      "symptom": "No output from the CLI for 15 minutes (it prints progress during any real screen work).",
+      "detect": "Idle watchdog on the CLI output file.",
+      "harness": "Kills the CLI and its helper processes, restarts QGIS cleanly and tries a fresh session once, then records SKIP 'agent stuck'.",
       "agent": "If an action does not change the screen twice, try something else once, then record SKIP with the reason.",
       "owner": "None."
     },
     "timeout": {
       "title": "The row ran past its time budget",
-      "symptom": "Wall clock over 25 minutes (75 for download rows).",
-      "detect": "Clock check each turn.",
+      "symptom": "Wall clock over 25 minutes for the attempt (75 for download rows).",
+      "detect": "Wall-clock check every few seconds while the CLI runs.",
       "harness": "As agent_stuck.",
       "agent": "Same.",
       "owner": "None."

@@ -32,7 +32,7 @@ by hand; if you add or move a doc, update both.
 | [SNAPSHOTS.md](SNAPSHOTS.md) | Generated list of every frozen dated or per-release doc (history, not current state); `python tools/docs_index.py` |
 | [BUG_TRACKER.md](BUG_TRACKER.md) | Living, in-repo bug tracker — currently-open real defects only, plus the known sandbox test-artifact baseline |
 | [RELEASE_SMOKE_TEST.md](RELEASE_SMOKE_TEST.md) | ~15-minute manual checklist to run in a real QGIS session before each release |
-| [AUTOPILOT.md](AUTOPILOT.md), [AUTOPILOT_PLAYBOOK.md](AUTOPILOT_PLAYBOOK.md) | the live hand test run with no person at the PC (Haiku 5.5 computer use or the Codex / Gemini CLI), its failure recovery and troubleshooting playbook |
+| [AUTOPILOT.md](AUTOPILOT.md), [AUTOPILOT_PLAYBOOK.md](AUTOPILOT_PLAYBOOK.md) | the live hand test run with no person at the PC (the Codex / Gemini CLI, CLI only), its failure recovery and troubleshooting playbook |
 | [QGIS_PRODUCTION_ARCHITECTURE_REVIEW_2026-09-04.md](QGIS_PRODUCTION_ARCHITECTURE_REVIEW_2026-09-04.md) | 27-point production-readiness architecture review |
 | [CODE_REVIEW_2026-09-08.md](CODE_REVIEW_2026-09-08.md) | Dated code review with concrete findings |
 
