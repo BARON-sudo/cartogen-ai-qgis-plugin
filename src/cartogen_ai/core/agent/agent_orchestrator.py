@@ -1689,6 +1689,7 @@ class CartogenAi:
                 # country was dropped here, so a "Yemen" request fetched the whole world (1.18.4 smoke N7c and A7: 86 alerts, none in Yemen);
                 # the function itself has filtered by country since 2026-09-15, but this two-phase path never passed it on.
                 filtered_args.get("country"),
+                filtered_args.get("days"),      # smoke run D1: "last week" was ignored because this two-phase path never passed a date range on either
             )
             res = self._run_current_turn_on_main_thread(
                 lambda a: add_gdacs_disaster_alerts_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
