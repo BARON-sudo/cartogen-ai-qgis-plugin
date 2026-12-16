@@ -10,6 +10,8 @@ Per row it reports: the agent's claim (RESULTS_GUI.csv), the program's own verdi
   CLAIMED       PARTIAL / FAIL / SKIP with a note (nothing to verify, but read the note)
   NO RESULT     no line for the row: it was not run
   HUMAN ROW     the card says a computer-use agent cannot do it
+  CI-VERIFIED   a row that checks a TOOL (not the model's choice, not how a page looks) whose behaviour is proved by real-QGIS tests CI runs on every change; counts as verified
+                (Alaa, 2026-12-16). Never given to a row the agent ran and marked PARTIAL, FAIL or SKIP: a failure someone saw outranks CI
   MACHINE       a row of the headless runner: PASS / FAIL / ERROR from its own checks"""
 import csv
 import json
@@ -80,10 +82,12 @@ def evidence_for(results, row_id):
 
 def judge(card, claim, ev, dock_shown=True):
     """(trust, reason). Pure."""
+    ci = card.get("ci_live_tests") or []
+    ci_reason = "tool row backed by real-QGIS tests in CI (" + ", ".join(ci) + "); not a pass of the row on a screen"
     if not card["can_run"]:
-        return "HUMAN ROW", card["why_not"]
+        return ("CI-VERIFIED", ci_reason) if ci else ("HUMAN ROW", card["why_not"])
     if not claim:
-        return "NO RESULT", "no line in RESULTS_GUI.csv"
+        return ("CI-VERIFIED", ci_reason) if ci else ("NO RESULT", "no line in RESULTS_GUI.csv")
     status = claim["status"]
     if status != "PASS":
         return "CLAIMED", f"{status}: {claim.get('note', '')}"
@@ -94,6 +98,8 @@ def judge(card, claim, ev, dock_shown=True):
             missing.append("no observations.txt / result.txt")
         if card["model_needed"] and not ev["plugin_evidence"]:
             missing.append("the row needs a model but the plugin recorded no tool call for it" + (" (the only steps.jsonl is in a work copy that also holds older rows, so it cannot be attributed)" if ev.get("unattributed") else " (no steps.jsonl beside a saved project)"))
+        if missing and ci:
+            return "CI-VERIFIED", ci_reason + "; the agent's PASS had no evidence (" + "; ".join(missing) + ")"
         return ("UNSUPPORTED", "; ".join(missing)) if missing else ("SUPPORTED", f"agent notes + {len(ev['tools'])} plugin tool call(s) recorded by the plugin, no window picture (watcher did not report)")
     problems = []
     if claim.get("evidence_error"):
@@ -104,6 +110,8 @@ def judge(card, claim, ev, dock_shown=True):
         problems.append("no layers.json")
     if card["model_needed"] and not ev["plugin_evidence"]:
         problems.append("the row needs a model but no plugin tool call was recorded")
+    if problems and ci:
+        return "CI-VERIFIED", ci_reason + "; the agent's PASS had no evidence (" + "; ".join(problems) + ")"
     return ("UNSUPPORTED", "; ".join(problems)) if problems else ("VERIFIED", "evidence present")
 
 
@@ -201,7 +209,7 @@ def build_report(results, cards, agent_rows=()):
     lines += ["## Totals\n", "Computer-use rows: " + (", ".join(f"{k}: {v}" for k, v in sorted(counts.items())) or "none"),
               "Result lines written by the agent: " + str(writers.get("typed", 0) + writers.get("dock", 0)) + " (each is only as trustworthy as the evidence the watcher and the plugin recorded for it: see the trust column)",
               "Program-checked rows: " + (", ".join(f"{k}: {v}" for k, v in sorted(mc.items())) or "none run"), "",
-              "A claimed PASS counts only when its trust is VERIFIED. UNSUPPORTED means the agent said PASS but the program's own evidence is missing: treat as not run.\n",
+              "A claimed PASS counts only when its trust is VERIFIED. UNSUPPORTED means the agent said PASS but the program's own evidence is missing: treat as not run. CI-VERIFIED (a tool row proved by real-QGIS tests in CI, Alaa 2026-12-16) also counts as verified; it says nothing about the model's choices or how a page looks, which stay hand rows.\n",
               triage_section(not_passed),
               "## Computer-use rows\n", "| row | claim | written by | trust | seconds | tools called | reason |", "|---|---|---|---|---|---|---|", *table, "",
               "## Program-checked rows\n", "| row | status | covers hand row |", "|---|---|---|", *machine_lines, ""]

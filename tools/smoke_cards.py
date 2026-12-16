@@ -190,6 +190,7 @@ def make_cards(rows, machine_rows=None):
             "starts_from": clean(row.get("starts_from", "")), "do": _apply_append(row["id"], "do", fill_paths(DO_OVERRIDES.get(row["id"]) or clean(row.get("do", "")))), "expect": _apply_append(row["id"], "expect", clean(row.get("expect", ""))),
             "pass_if": _apply_append(row["id"], "pass_if", clean(row.get("pass_if", ""))), "also_capture": clean(row.get("evidence", "")), "files": list(row.get("files", [])),
             "machine_checked_by": machine_rows.get(row["id"], []),
+            "ci_live_tests": list(row.get("ci_live_tests", [])),     # real-QGIS tests CI runs for a TOOL row (see build_full_smoke.ci_live_tests_for); [] for a row about model choices or looks
         })
     return cards
 
