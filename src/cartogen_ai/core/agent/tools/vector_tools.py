@@ -200,7 +200,7 @@ def get_layer_extent(layer_name):
     if rect is None or rect.isNull() or rect.isEmpty():
         return {"error": f"{label} has no extent (it may be empty)."}
     if not crs.isValid():
-        return {"error": f"{label} has no valid CRS, so its extent cannot be expressed in degrees."}
+        return {"error": f"{label} has no valid CRS, so its extent cannot be expressed in degrees. Ask the user which CRS it uses (or to set it in the layer's properties); do not guess one."}
     try:
         wgs = _Xf(crs, _Crs("EPSG:4326"), QgsProject.instance()).transformBoundingBox(rect)
     except Exception as e:
@@ -2726,6 +2726,15 @@ def _obfuscated_point(pt, method, radius, cell_size, rng, admin):
     return _admin_unit_centroid(QgsGeometry.fromPointXY(pt), index, admin_features_by_id, to_admin, to_layer)
 
 
+# Smoke run 2026-12-15, row E2: the card asks for the "radius" method and the reply said "jitter", which reads as a different method. The result now carries the
+# plain-words description so the reply can say what was done, in the words the user used.
+_OBFUSCATION_METHOD_WORDS = {
+    "jitter": "radius method: each point moved by a random offset within the stated radius (also called jitter)",
+    "grid_snap": "grid method: each point moved to the centroid of its grid cell",
+    "admin_unit_snap": "admin-unit method: each point moved to the centroid of the admin area it falls in",
+}
+
+
 @register_tool(
     "obfuscate_sensitive_points",
     "Displace or aggregate sensitive point locations (e.g. GBV survivors, individual IDP "
@@ -2826,6 +2835,7 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
         "method": method,
         "feature_count": len(new_features),
     }
+    result["method_description"] = _OBFUSCATION_METHOD_WORDS[method]
     if method == "jitter":
         result["radius"] = radius
         result["seed"] = seed

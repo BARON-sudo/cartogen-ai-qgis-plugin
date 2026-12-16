@@ -469,6 +469,20 @@ class TestGenerateSituationDashboardDegradesWithoutQgis(unittest.TestCase):
         res = hz.generate_situation_dashboard([34.9, 30.9, 35.2, 31.3])
         self.assertIn("error", res)  # no FIRMS key + no QGIS layers -> no data available
 
+class TestGdacsLastDays(unittest.TestCase):
+    """Smoke run 2026-12-15, row D1: 'last week' returned July and August alerts because the tool had no date argument."""
+    NOW = __import__("datetime").datetime(2026, 12, 15)
+
+    def test_an_alert_that_ended_within_the_window_or_is_still_running_is_kept(self):
+        self.assertTrue(hz._alert_in_last_days("2026-12-01T00:00:00", "2026-12-12T00:00:00", 7, self.NOW))
+        self.assertTrue(hz._alert_in_last_days("2026-07-01T00:00:00", "2026-12-20T00:00:00", 7, self.NOW))
+
+    def test_an_alert_that_ended_before_the_window_is_dropped(self):
+        self.assertFalse(hz._alert_in_last_days("2026-07-30T00:00:00", "2026-08-03T00:00:00", 7, self.NOW))
+
+    def test_dates_that_cannot_be_read_keep_the_alert(self):
+        self.assertTrue(hz._alert_in_last_days("", "n/a", 7, self.NOW))
+
 
 if __name__ == "__main__":
     unittest.main()

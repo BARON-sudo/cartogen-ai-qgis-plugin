@@ -93,7 +93,10 @@ def suggest_size_from_count(cell_size_m, task_count, limit=MAX_TASKS):
     return None, None
 
 
-_PART_AT_A_TIME = "Or make the grid for part of the area at a time (aoi_where picks which features of the area layer to use)."
+# Smoke run 2026-12-15, row D5: after the refusal the model made the grid at the suggested 4 km size in the same turn, so the reply never said that the 1 km grid was refused
+# and the user never chose the size. The refusal now tells the model to report it and offer the size, not to retry on its own.
+_PART_AT_A_TIME = ("Or make the grid for part of the area at a time (aoi_where picks which features of the area layer to use). "
+                   "Tell the user no grid was made at the size they asked for and offer the suggested size; do not call this tool again with a different size until they agree.")
 
 
 def too_many_cells_message(cell_size_m, needed, width_m, height_m):

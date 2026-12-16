@@ -549,7 +549,22 @@ def _gdacs_event_list():
     return None, f"GDACS API request failed. {describe_download_failure(last, _GDACS_EVENTLIST_URL)}"
 
 
-def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange", country=None):
+def _alert_in_last_days(from_date, to_date, days, now=None):
+    """True when an alert's period touches the last `days` days (it ended no earlier than `days` ago), or when its dates cannot be read.
+    Smoke run 2026-12-15, row D1: "GDACS alerts for France last week" came back with alerts from July and August and a layer dated 21 Dec 2025 to 13 Dec 2026, because the tool had no
+    date argument at all and returned the whole current list. An alert whose dates cannot be parsed is kept, not hidden: dropping it would silently lose data. Pure."""
+    from datetime import datetime, timedelta, timezone
+    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    for value in (to_date, from_date):
+        try:
+            end = datetime.fromisoformat(str(value).strip().replace("Z", "")[:19])
+        except ValueError:
+            continue
+        return end >= now - timedelta(days=days)
+    return True
+
+
+def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange", country=None, days=None):
     """Pure network phase: queries GDACS's public event-list API for UN-coordinated disaster
     alerts (earthquakes, floods, tropical cyclones, volcanoes, wildfires, droughts), each with a
     human-assigned Green/Orange/Red severity. No qgis.core access -- safe off-thread. Free, no API
@@ -576,6 +591,13 @@ def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange
         return {"error": bbox_error}
     min_rank = _GDACS_ALERT_RANK.get(str(min_alert_level).strip().lower(), 1)
     country_needle = str(country).strip().lower() if country else None
+    if days is not None:
+        try:
+            days = int(days)
+        except (TypeError, ValueError):
+            return {"error": "days must be a whole number."}
+        if days < 1:
+            return {"error": "days must be at least 1."}
 
     data, failure = _gdacs_event_list()
     if failure:
@@ -604,6 +626,8 @@ def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange
         rank = _GDACS_ALERT_RANK.get(str(alert_level).strip().lower(), -1)
         if rank < min_rank:
             continue
+        if days is not None and not _alert_in_last_days(props.get("fromdate", ""), props.get("todate", ""), days):
+            continue
         raw_eventid = props.get("eventid")
         # str(None) is the literal string "None", not an absent value -- this used to
         # leak into both the JSON handed to the model and (once event_id became a real
@@ -622,7 +646,7 @@ def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange
             "to_date": props.get("todate", ""),
         })
 
-    return {"success": True, "bbox": bbox, "min_alert_level": min_alert_level, "country": country, "alerts": alerts}
+    return {"success": True, "bbox": bbox, "min_alert_level": min_alert_level, "country": country, "days": days, "alerts": alerts}
 
 
 def add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name="GDACS Disaster Alerts"):
@@ -709,6 +733,7 @@ def add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name="
             "bbox": {"type": "array", "items": {"type": "number"}, "description": "Optional [min_lon, min_lat, max_lon, max_lat] in WGS84 degrees. Omit for global coverage."},
             "min_alert_level": {"type": "string", "description": "Minimum alert level to include: 'Green', 'Orange' (default), or 'Red'."},
             "country": {"type": "string", "description": "Optional country name to scope results to (case-insensitive substring match against GDACS's own per-alert country field, e.g. 'Yemen'). Use this or bbox (or both) whenever the user named a specific place -- don't leave both empty for a place-scoped request."},
+            "days": {"type": "integer", "description": "Optional: keep only alerts that are still active or ended within the last this-many days (use 7 for 'last week'). Omit for the whole current list."},
             "layer_name": {"type": "string", "description": "Name for the layer. Defaults to 'GDACS Disaster Alerts'. Re-fetching with the same name replaces its features rather than duplicating them."},
         },
         "required": [],
@@ -729,8 +754,8 @@ def add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name="
         "what disasters", "natural disaster", "hazard", "disaster", "emergency",
     ],
 )
-def fetch_gdacs_disaster_alerts(bbox=None, min_alert_level="Orange", country=None, layer_name="GDACS Disaster Alerts"):
-    fetch_result = fetch_gdacs_disaster_alerts_network_phase(bbox, min_alert_level, country)
+def fetch_gdacs_disaster_alerts(bbox=None, min_alert_level="Orange", country=None, layer_name="GDACS Disaster Alerts", days=None):
+    fetch_result = fetch_gdacs_disaster_alerts_network_phase(bbox, min_alert_level, country, days)
     return whole_world_note(add_gdacs_disaster_alerts_layer_main_thread_phase(fetch_result, layer_name), "disaster alert at this level", bool(bbox or country))
 
 

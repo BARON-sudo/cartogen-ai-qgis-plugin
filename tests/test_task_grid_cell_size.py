@@ -69,6 +69,11 @@ class TestRefusalText(unittest.TestCase):
         text = tg.too_many_cells_message(5000, 4_000_000, 1_400_000, 600_000)
         self.assertIn("No grid was made", text)
 
+    def test_the_refusal_tells_the_model_not_to_retry_with_another_size_itself(self):
+        """Smoke run 2026-12-15 row D5: the grid was made at the suggested size in the same turn, with no word that the asked size was refused."""
+        for text in (tg.too_many_cells_message(1000, 4_000_000, 1_400_000, 600_000), tg.too_many_tasks_result(1000, 9000)["error"]):
+            self.assertIn("do not call this tool again with a different size", text)
+
     def test_the_after_clipping_refusal_scales_from_the_real_count(self):
         # 9,000 tasks at 2 km: tasks go with 1/size squared, so the size must grow by at least sqrt(9000/5000)
         size, count = tg.suggest_size_from_count(2000, 9000)

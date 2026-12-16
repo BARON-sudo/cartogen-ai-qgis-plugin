@@ -701,7 +701,22 @@ def _layout_map_extent(target_layer, canvas):
                                         _visible_vector_bounds(canvas))
             if picked:
                 map_extent = QgsRectangle(*picked)
+            _log_extent_pick(c, _full_project_bounds(canvas), _visible_vector_bounds(canvas), picked)
     return map_extent, None
+
+
+def _log_extent_pick(canvas_rect, full, vectors, picked):
+    """Metadata-only trace of why the layout's main frame was (not) re-framed: area ratios and a yes/no, never coordinates.
+    Why (smoke run 2026-12-15, row E3 step 2): with only smoke_dem and smoke_points ticked the main frame still showed the whole DEM although
+    test_layout_extent_pick pins that case; the cause cannot be read from the code, so the next live rerun records which input defeated the rule.
+    Not verified in a real QGIS session from the sandbox."""
+    def area(b):
+        return max(b[2] - b[0], 0.0) * max(b[3] - b[1], 0.0) if b else 0.0
+    canvas_area = max(canvas_rect.width(), 0.0) * max(canvas_rect.height(), 0.0)
+    full_area = area(full)
+    log_event("layout_extent_pick", tag="Tools", reframed=bool(picked), has_full=bool(full), has_vectors=bool(vectors),
+              vectors_to_canvas=round(area(vectors) / canvas_area, 3) if canvas_area else None,
+              canvas_to_full=round(canvas_area / full_area, 3) if full_area else None)
 
 
 def export_status(output_path):
