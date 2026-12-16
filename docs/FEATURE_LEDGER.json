@@ -4738,7 +4738,7 @@
   },
   {
     "id": "autopilot-live-hand-test",
-    "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: Claude Haiku 5.5 through the computer toolset (computer_toolset_20260801) or the Codex / Gemini CLI as the tester, harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
+    "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: the Codex or Gemini CLI as the only tester (a watchdog around each CLI process: QGIS crash, idle, timeout, live usage limit, early stop after the result line), harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
     "issues": [],
     "since": "1.20.0",
     "sources": [
@@ -4750,7 +4750,6 @@
       "tools/autopilot/qgis_ctl.py",
       "tools/autopilot/contamination.py",
       "tools/autopilot/agent_tools.py",
-      "tools/autopilot/desktop.py",
       "tools/autopilot/drivers.py",
       "tools/autopilot/prompt.py",
       "tools/autopilot/runner.py",
@@ -4768,9 +4767,11 @@
       "tests/test_autopilot.py::TestRunner::test_missing_evidence_triggers_one_clean_retry_and_is_never_upgraded",
       "tests/test_autopilot.py::TestRunner::test_qgis_crash_restarts_cleanly_and_the_row_is_run_again",
       "tests/test_autopilot.py::TestConsent::test_guard_allows_package_blocks_outside_secrets_and_symlink_escape",
-      "tests/test_autopilot.py::TestHaikuDriver::test_happy_path_uses_the_toolset_and_echoes_toolset_name"
+      "tests/test_autopilot.py::TestCliDriver::test_a_usage_limit_in_the_live_output_stops_the_cli_at_once",
+      "tests/test_autopilot.py::TestCliDriver::test_the_cli_is_stopped_shortly_after_the_result_line_appears",
+      "tests/test_autopilot.py::TestCliDriver::test_a_qgis_crash_kills_the_cli_and_the_note_is_the_reason"
     ],
-    "hand_verified": "not verified: offline tests with fakes only; never run against the real API, a real desktop or a Windows QGIS",
+    "hand_verified": "not verified: offline tests with fakes only; never run against the real Codex or Gemini CLI, a real desktop or a Windows QGIS",
     "hand_row": "none: this is test tooling; its proof is a real two-row trial (docs/AUTOPILOT.md)"
   },
   {

@@ -6,14 +6,14 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import analyze_smoke_run
 import prepare_run
 import smoke_cards
 
-from . import contamination, failures, prompt
+from . import consent, contamination, failures, prompt
 from .agent_tools import ToolBox, log_size, wait_for_evidence
 from .consent import ConsentError, PathGuard, load_grant
 from .drivers import Budget
@@ -71,9 +71,9 @@ class Monitor:
 
 
 class Runner:
-    def __init__(self, cfg, providers, qgis, desktop=None, sleep=time.sleep, clock=time.time, log=print, playbook=None):
+    def __init__(self, cfg, providers, qgis, sleep=time.sleep, clock=time.time, log=print, playbook=None):
         """providers: ordered list of Driver (the failover chain)."""
-        self.cfg, self.providers, self.qgis, self.desktop, self.sleep, self.clock, self.log = cfg, providers, qgis, desktop, sleep, clock, log
+        self.cfg, self.providers, self.qgis, self.sleep, self.clock, self.log = cfg, providers, qgis, sleep, clock, log
         self.package = os.path.abspath(cfg.package)
         self.results = os.path.join(self.package, "results")
         self.auto_dir = os.path.join(self.results, "autopilot")
@@ -165,14 +165,14 @@ class Runner:
         row_id = card["id"]
         since = log_size(self.results)
         attempt = self.state.start_attempt(row_id, driver.name)
-        budget = Budget(self.cfg.row_budget.max_steps, self.cfg.row_budget.max_seconds * (SLOW_FACTOR if card.get("slow") else 1), self.cfg.row_budget.stuck_after)
+        base = self.cfg.row_budget
+        budget = replace(base, max_seconds=base.max_seconds * (SLOW_FACTOR if card.get("slow") else 1))
         toolbox = ToolBox(self.package, card, self.guard, qgis=self.qgis, clock=self.clock)
         with open(os.path.join(self.auto_dir, "current_row.json"), "w", encoding="utf-8") as fh:
             json.dump({"row": row_id, "started": toolbox.started, "attempt": attempt}, fh)
-        cli = driver.name.startswith("cli:")
-        sys_prompt = prompt.system_prompt(self.package, self.playbook, cli=cli, tool_cmd=f"{sys.executable} {os.path.join(self.package, 'tools', 'run_autopilot.py')} tool")
+        sys_prompt = prompt.system_prompt(self.package, self.playbook, tool_cmd=f"{sys.executable} {os.path.join(self.package, 'tools', 'run_autopilot.py')} tool", card_text=toolbox.t_read_card())
         monitor = Monitor(self.qgis, self.cfg.hung_limit_s) if self.cfg.manage_qgis else None
-        res = driver.run_row(card, toolbox, sys_prompt, budget, desktop=self.desktop, monitor=monitor)
+        res = driver.run_row(card, toolbox, sys_prompt, budget, monitor=monitor)
         self._save_transcript(row_id, attempt, driver.name, res)
         if res.ok and not smoke_cards.load_results(self.results).get(row_id):
             res.kind, res.detail = failures.NO_RESULT, res.detail or "no line was written"
@@ -197,7 +197,7 @@ class Runner:
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, f"{row_id}_attempt{attempt}.txt"), "w", encoding="utf-8") as fh:
             fh.write(f"driver {driver_name}; steps {res.steps}; tokens {res.usage}; outcome {res.kind or 'recorded'}: {res.detail}\n")
-            fh.write("\n".join(str(line) for line in res.transcript) + "\n")
+            fh.write("\n".join("[redacted: looks like a key]" if consent.looks_like_secret(str(line)) else str(line) for line in res.transcript) + "\n")
 
     # ---- the loop
     def handle_failure(self, card, driver, res):
