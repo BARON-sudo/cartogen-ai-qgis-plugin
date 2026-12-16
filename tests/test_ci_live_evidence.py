@@ -15,7 +15,7 @@ import smoke_cards as sc  # noqa: E402
 NOT_FROM_CI = ("A1-layout-script", "A2-settings-connections", "B1-routing-plain", "B2-routing-places-data", "B3-language", "B4-long-request", "B5-chat-formatting", "B6-mesh-to-raster",
                "V3-contour", "V4-animate", "V5-profile", "V6-charts", "V7-merge", "V8-raster", "C8-table-and-map-display", "C9-renderers", "C19-persona-request", "C20-environment-looks",
                "C21-spatial-autocorrelation", "C22-hotspots-gi-star", "C23-cluster-scan", "C24-health-rates", "C25-public-health-look", "C26-r2-routing", "E3-layout-model",
-               "E5-raster-styling", "R1-H1-persona-panel", "W7-mcp-dialog", "V2-stop", "F4-new-chat", "D1-fetch-live", "C31-hapi", "C32-us-hydrology")
+               "E5-raster-styling", "R1-H1-persona-panel", "W7-mcp-dialog", "V2-stop", "F4-new-chat", "D1-fetch-live")
 
 
 def _rows():
