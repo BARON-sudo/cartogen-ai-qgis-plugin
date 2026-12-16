@@ -168,7 +168,7 @@ class TestNewResultRows(unittest.TestCase):
         card = {"id": "X1", "title": "t", "can_run": True, "why_not": "", "do": r'iface.addVectorLayer(r"<PACKAGE>\3_test_files\a.geojson")', "starts_from": "", "expect": "", "pass_if": "",
                 "also_capture": "", "slow": False, "machine_checked_by": [], "model_needed": False, "internet_needed": False, "files": []}
         text = sc.card_text(card).replace("<PACKAGE>", r"C:\pkg")
-        self.assertIn(r'r"C:\pkg\3_test_files\a.geojson"', text)
+        self.assertIn(r'r"C:\pkg\results\work\X1\3_test_files\a.geojson"', text)       # the row's own copy of the files (see TestEachRowHasItsOwnFiles)
         self.assertNotIn("<PACKAGE>", text)
 
 
@@ -617,6 +617,14 @@ class TestReportWithoutTheDock(unittest.TestCase):
             self.assertEqual(trust, "UNSUPPORTED")
             self.assertIn("cannot be attributed", why)
 
+    def test_a_record_in_the_rows_own_private_copy_is_attributed(self):
+        """results/work/<row> is made by prepare_run from clean fixtures, so unlike a hand-made copy it holds nothing from an earlier row."""
+        with tempfile.TemporaryDirectory() as tmp:
+            self._row(tmp, "work/D5-task-grid")
+            (trust, why), ev = self._judge(tmp)
+            self.assertEqual(trust, "SUPPORTED", why)
+            self.assertEqual(ev["tools"], ["generate_mapping_task_grid"])
+
     def test_no_notes_means_unsupported(self):
         with tempfile.TemporaryDirectory() as tmp:
             self._row(tmp, "outputs/D5-task-grid", notes=False)
@@ -626,3 +634,85 @@ class TestReportWithoutTheDock(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self._row(tmp, "outputs/D5-task-grid")
             self.assertEqual(self._judge(tmp, dock_shown=True)[0][0], "UNSUPPORTED")       # no window.png / layers.json
+
+
+class TestLikelyCause(unittest.TestCase):
+    """The report says why a row did not pass, from the agent's own note. Every sample below is an excerpt of a real note of the 2026-12-15 run (notes quoted, not invented)."""
+
+    def test_the_real_notes_of_the_run_get_the_cause_a_person_would_give_them(self):
+        samples = [
+            ("B2-routing-places-data", "FAIL", "(6) Overpass HTTP 502 so Skip for that prompt; reply still claimed 64 features, unverified.", "service down"),
+            ("B4-long-request", "PARTIAL", "run ended with API error Codex CLI usage limit reached (message shown, not a bare stop); no district map.", "service down"),
+            ("V6-charts", "PARTIAL", "Partial: the project was not saved, so the watcher wrote no evidence folder; the evidence is the chat and the log only.", "not saved"),
+            ("G8-model-trace", "SKIP", "Could not reach the setting: the Cartogen panel is wider than the screen and its Settings button is off the right edge of the screen.", "screen"),
+            ("A2-settings-connections", "PARTIAL", "no Connection or export heading seen; the card names a heading the screen does not have", "card"),
+            ("E4-exports", "PARTIAL", "Steps needing another program were not checked in that program, so Partial at most. DXF: not opened in a CAD viewer.", "other program"),
+            ("W1-gate-on", "PARTIAL", "reply says the index was calculated, no check count stated (reply wording is a model choice).", "model wording"),
+        ]
+        for row, status, note, expected in samples:
+            self.assertIn(expected, an.likely_causes(status, note), row)
+
+    def test_a_note_with_no_known_outside_cause_is_marked_to_read(self):
+        self.assertEqual(an.likely_causes("PARTIAL", "the map shows a hole where the buffer should be"), ["to read"])
+
+    def test_a_fail_is_always_to_read_even_when_an_outside_cause_is_mentioned(self):
+        """Row E3: 'duplicate layers were added by repeated Add clicks' sat beside a real defect (the whole DEM shown in the main frame)."""
+        causes = an.likely_causes("FAIL", "Setup note: duplicate smoke_admin layers were added by repeated Add clicks. The MAIN frame shows the WHOLE DEM edge to edge.")
+        self.assertIn("contaminated", causes)
+        self.assertIn("to read", causes)
+
+    def test_a_pass_a_missing_line_and_a_row_for_a_person_get_no_cause(self):
+        self.assertEqual(an.likely_causes("PASS", "all fine"), [])
+        self.assertEqual(an.likely_causes("", ""), [])
+        self.assertEqual(an.likely_causes("SKIP", "it needs a second person who has not seen the guide"), [])
+
+    def test_the_report_carries_the_section(self):
+        text = an.triage_section([("B2", "FAIL", "Overpass HTTP 502"), ("V6", "PARTIAL", "the project was not saved"), ("A9", "PASS", "")])
+        self.assertIn("| service down | 1: B2 |", text)
+        self.assertIn("| not saved | 1: V6 |", text)
+        self.assertIn("| to read | 1: B2 |", text)
+        self.assertNotIn("A9", text)
+
+class TestEachRowHasItsOwnFiles(unittest.TestCase):
+    """2026-12-15 run: rows were contaminated by earlier rows, a hand-made copy collided with an old folder name (E4) and could not be deleted, and rows changed the shared fixtures.
+    Every row that loads test files now loads them from results/work/<row>/3_test_files, a private copy tools/prepare_run.py made before the run."""
+
+    def _card(self, **kw):
+        base = {"id": "X1-row", "title": "t", "can_run": True, "why_not": "", "starts_from": "", "do": r"Load <PACKAGE>\3_test_files\smoke_data.gpkg", "expect": "", "pass_if": "",
+                "also_capture": "", "slow": False, "machine_checked_by": [], "model_needed": False, "internet_needed": False, "files": []}
+        base.update(kw)
+        return base
+
+    def test_the_card_points_at_the_rows_own_copy_and_never_at_the_shared_folder(self):
+        text = sc.card_text(self._card())
+        self.assertIn(r"<PACKAGE>\results\work\X1-row\3_test_files\smoke_data.gpkg", text)
+        self.assertNotIn("<PACKAGE>\\3_test_files", text)
+        self.assertIn("YOUR FILES", text)
+
+    def test_a_card_that_loads_no_test_file_is_left_alone(self):
+        text = sc.card_text(self._card(do="Open Settings"))
+        self.assertNotIn("YOUR FILES", text)
+
+    def test_a_row_for_a_person_gets_no_copy(self):
+        self.assertNotIn("YOUR FILES", sc.card_text(self._card(can_run=False, why_not="needs a person")))
+
+    def test_prepare_run_copies_the_files_once_and_never_overwrites_a_rows_work(self):
+        import prepare_run
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp, "3_test_files")
+            (src / "cartogen_evidence").mkdir(parents=True)
+            (src / "cartogen_evidence" / "old.txt").write_text("from an earlier run", encoding="utf-8")
+            (src / "a.txt").write_text("fixture", encoding="utf-8")
+            card = self._card()
+            self.assertEqual(prepare_run.make_row_copies(tmp, [card, self._card(id="H1", can_run=False)]), ["X1-row"])
+            mine = Path(tmp, "results", "work", "X1-row", "3_test_files")
+            self.assertEqual((mine / "a.txt").read_text(encoding="utf-8"), "fixture")
+            self.assertFalse((mine / "cartogen_evidence").exists(), "an evidence folder left in the fixtures must not travel into a row")
+            (mine / "a.txt").write_text("changed by the row", encoding="utf-8")
+            self.assertEqual(prepare_run.make_row_copies(tmp, [card]), [])
+            self.assertEqual((mine / "a.txt").read_text(encoding="utf-8"), "changed by the row")
+            self.assertEqual((src / "a.txt").read_text(encoding="utf-8"), "fixture")
+
+    def test_every_model_row_says_to_save_the_project_first(self):
+        text = sc.card_text(self._card(model_needed=True, do="Ask the assistant to buffer a layer"))
+        self.assertIn("SAVE FIRST", text)

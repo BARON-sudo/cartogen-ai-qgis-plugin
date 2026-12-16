@@ -4,51 +4,51 @@ Generated from `docs/autopilot_playbook.json` by `python tools/run_autopilot.py 
 
 ## Provider quota or usage limit reached (`usage_limit`)
 
-- **Symptom:** HTTP 429 or a message such as 'usage limit', 'RESOURCE_EXHAUSTED', 'credit balance too low', 'try again at 3:45 PM' (the Codex agent hit this in the 2026-12-15 run).
-- **How it is detected:** Exception or CLI output classified by failures.classify; the retry-after or reset time is parsed when the message has one.
+- **Symptom:** A message in the CLI output such as 'usage limit', 'RESOURCE_EXHAUSTED', 'exhausted your capacity', 'quota will reset after 3h12m', 'try again at 3:45 PM' (the Codex agent hit this in the 2026-12-15 run).
+- **How it is detected:** The CLI output is watched while it runs (so a CLI that would retry for an hour is stopped at once) and classified by failures.classify after it exits; the reset time is parsed when the message has one.
 - **Harness does:** Marks that provider unavailable until the reset time (default one hour), switches to the next provider in the chain and runs the same row again. If every provider is out, waits when the reset is within --max-wait (default 2 h), otherwise writes results/autopilot/PARKED.txt and exits with code 75; running the same command later resumes at the same row.
-- **Agent does:** Nothing: the agent never sees it.
-- **Owner:** Only if every provider is out for longer than --max-wait: run the same command again after the reset time, or add a provider key.
+- **Agent does:** Nothing: the CLI is stopped and the next one takes the row.
+- **Owner:** Only if both CLIs are out for longer than --max-wait: run the same command again after the reset time.
 
 ## Too many requests per minute (`rate_limit`)
 
-- **Symptom:** HTTP 429 without a quota message.
+- **Symptom:** '429', 'too many requests', 'rate limited' in the CLI output without a quota message.
 - **How it is detected:** classify -> rate_limit.
-- **Harness does:** Waits (5 s, 10 s, 20 s ... up to 120 s, with jitter) and retries the same call up to 6 times, then fails over to the next provider.
+- **Harness does:** Waits (5 s, 10 s, 20 s ... up to 120 s, with jitter) and runs the row again with the same CLI up to 6 times, then fails over to the other CLI.
 - **Agent does:** Nothing.
 - **Owner:** None.
 
 ## Provider outage or network failure (`outage`)
 
-- **Symptom:** HTTP 500, 502, 503, 529 (overloaded), connection reset, timeout, DNS failure.
+- **Symptom:** '503', 'overloaded', connection reset, timeout or DNS failure in the CLI output.
 - **How it is detected:** classify -> outage (status first, then words).
-- **Harness does:** Waits (10 s up to 300 s with jitter) and retries up to 6 times, then fails over; the failing provider is held out for a minute so a flapping one is not hammered.
+- **Harness does:** Waits (10 s up to 300 s with jitter) and runs the row again up to 6 times, then fails over; the failing CLI is held out for a minute so a flapping one is not hammered.
 - **Agent does:** Nothing.
 - **Owner:** None unless the whole internet connection is down for longer than --max-wait.
 
-## Key missing, expired or refused (`auth`)
+## CLI missing or not signed in (`auth`)
 
-- **Symptom:** HTTP 401 or 403, 'invalid x-api-key', 'not logged in', a CLI that is not installed.
+- **Symptom:** 'not logged in', 'unauthorized', 401 or 403 in the CLI output, or the CLI is not installed or not on PATH.
 - **How it is detected:** classify -> auth.
-- **Harness does:** Stops that provider for the whole run (retrying cannot help) and uses the next one. If no provider is left the run stops with exit code 3 and says which one.
-- **Agent does:** Never enters, reads or searches for a key.
-- **Owner:** Set ANTHROPIC_API_KEY (or sign in to the CLI) once and run the same command again.
+- **Harness does:** Stops that CLI for the whole run (retrying cannot help) and uses the other one. If no CLI is left the run stops with exit code 3 and says which one.
+- **Agent does:** Never enters, reads or searches for a key or password.
+- **Owner:** Install the CLI and sign in with its own login once (the harness never handles a key), then run the same command again.
 
-## The model or the desktop app refuses an action (`refusal`)
+## The CLI refuses an action (`refusal`)
 
-- **Symptom:** stop_reason 'refusal', or the Claude app says an action is blocked.
+- **Symptom:** The CLI says it cannot or will not do an action (a safety refusal, or a blocked computer-use action).
 - **How it is detected:** classify -> refusal.
 - **Harness does:** Records the row as SKIP with the refusal as the reason and goes on. It does not look for another way round.
 - **Agent does:** Do not retry the action or look for a workaround; record SKIP 'blocked: <action>'.
 - **Owner:** None; the report lists every blocked action.
 
-## The API rejects the request itself (`bad_request`)
+## The CLI rejects its own flags or model (`bad_request`)
 
-- **Symptom:** HTTP 400, 'does not support tool types', an image over the size limit.
+- **Symptom:** 'unknown option', 'unrecognized arguments', 'model not found' or a 400 in the CLI output.
 - **How it is detected:** classify -> bad_request.
-- **Harness does:** Stops the run (every row would fail the same way) and prints the message. Usually a wrong model name or a screenshot that is too large.
+- **Harness does:** Stops the run (every row would fail the same way) and prints the message. Usually a CLI version that changed a flag, or a wrong model name in --codex-args / --gemini-args.
 - **Agent does:** Nothing.
-- **Owner:** Read the message in results/autopilot/state.json, fix the model name or the screen scale (see Windows display settings) and run again.
+- **Owner:** Run AUTOPILOT.bat selftest (it checks each CLI's flags), update the CLI or fix the model name in --codex-args / --gemini-args, and run again.
 
 ## QGIS closed or crashed (`qgis_crash`)
 
@@ -76,9 +76,9 @@ Generated from `docs/autopilot_playbook.json` by `python tools/run_autopilot.py 
 
 ## The agent stopped without recording a result (`no_result`)
 
-- **Symptom:** The model ended its turn, or the CLI exited, with no line for the row in RESULTS_GUI.csv.
+- **Symptom:** The CLI exited, or was stopped, with no line for the row in RESULTS_GUI.csv.
 - **How it is detected:** After the attempt the harness looks for the row's line.
-- **Harness does:** Restarts QGIS cleanly and gives a fresh agent session one more try, then records SKIP 'agent did not finish' with the last words of the transcript.
+- **Harness does:** Restarts QGIS cleanly and gives a fresh CLI session one more try, then records SKIP 'agent did not finish' with the last words of the CLI output.
 - **Agent does:** Always finish with record_result, even SKIP or FAIL with the reason.
 - **Owner:** None.
 
@@ -98,18 +98,18 @@ Generated from `docs/autopilot_playbook.json` by `python tools/run_autopilot.py 
 - **Agent does:** Use make_work_copy when the card says to work on a copy; never edit 3_test_files.
 - **Owner:** None.
 
-## The agent repeats itself or runs out of steps (`agent_stuck`)
+## The CLI repeats itself or goes silent (`agent_stuck`)
 
-- **Symptom:** The same action on the same screen 6 times in a row, or 120 model turns with no result.
-- **How it is detected:** Screenshot fingerprint plus action signature; step counter.
-- **Harness does:** Ends the session, restarts QGIS cleanly and tries a fresh session once, then records SKIP 'agent stuck at <step>'.
+- **Symptom:** No output from the CLI for 15 minutes (it prints progress during any real screen work).
+- **How it is detected:** Idle watchdog on the CLI output file.
+- **Harness does:** Kills the CLI and its helper processes, restarts QGIS cleanly and tries a fresh session once, then records SKIP 'agent stuck'.
 - **Agent does:** If an action does not change the screen twice, try something else once, then record SKIP with the reason.
 - **Owner:** None.
 
 ## The row ran past its time budget (`timeout`)
 
-- **Symptom:** Wall clock over 25 minutes (75 for download rows).
-- **How it is detected:** Clock check each turn.
+- **Symptom:** Wall clock over 25 minutes for the attempt (75 for download rows).
+- **How it is detected:** Wall-clock check every few seconds while the CLI runs.
 - **Harness does:** As agent_stuck.
 - **Agent does:** Same.
 - **Owner:** None.

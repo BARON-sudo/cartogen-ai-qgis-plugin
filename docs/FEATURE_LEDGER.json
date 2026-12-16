@@ -4754,8 +4754,82 @@
     "hand_row": "none: a property of the test package"
   },
   {
+  },
+  {
+    "id": "smoke-report-likely-cause",
+    "feature": "The computer-use smoke report has a 'Why rows did not pass' section that groups every Partial or Fail row by the outside cause its own note names (service down, not saved, screen, card, contaminated, other program, model wording), with every FAIL also listed under 'to read', so a developer opens the rows that may be plugin faults first",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "tools/analyze_smoke_run.py"
+    ],
+    "guards": [
+      "tests/test_smoke_cards.py::TestLikelyCause::test_the_real_notes_of_the_run_get_the_cause_a_person_would_give_them",
+      "tests/test_smoke_cards.py::TestLikelyCause::test_a_fail_is_always_to_read_even_when_an_outside_cause_is_mentioned",
+      "tests/test_smoke_cards.py::TestLikelyCause::test_the_report_carries_the_section"
+    ],
+    "hand_verified": "CI only: the patterns are taken from the real notes of the 2026-12-15 run and applied to those notes; it is a guide from free text, not a verdict.",
+    "hand_row": "none: a property of the test package"
+  },
+  {
+    "id": "smoke-evidence-unsaved-project-and-private-files",
+    "feature": "The computer-use smoke package collects the plugin's evidence folder for a row run in an UNSAVED project (the plugin writes it under the QGIS profile then), and gives every row its own private copy of 3_test_files (results/work/<row>/3_test_files, made by prepare_run before the run) that its card points at; every model row's card says to save the project first",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "tools/collect_evidence.py",
+      "tools/prepare_run.py",
+      "tools/smoke_cards.py",
+      "tools/analyze_smoke_run.py"
+    ],
+    "guards": [
+      "tests/test_collect_evidence_roots.py::TestEvidenceRoots::test_an_unsaved_project_also_reads_the_profile_folder_the_plugin_falls_back_to",
+      "tests/test_collect_evidence_roots.py::TestUnsavedProjectEvidenceIsCollected::test_the_folder_the_plugin_writes_for_an_unsaved_project_is_copied_by_the_collector",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_the_card_points_at_the_rows_own_copy_and_never_at_the_shared_folder",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_prepare_run_copies_the_files_once_and_never_overwrites_a_rows_work",
+      "tests/test_smoke_cards.py::TestEachRowHasItsOwnFiles::test_every_model_row_says_to_save_the_project_first"
+    ],
+    "hand_verified": "The collector half is run in real QGIS 4.2.2 (CI image, Linux): the folder the plugin writes for an unsaved project is the one the collector copies. Not run on the Windows machine with the Claude app: the next computer-use run is the check (rows V6, V7, V8, G6, G7 should then have a plugin tool record).",
+    "hand_row": "none: a property of the test package, not of the plugin"
+  },
+  {
+    "id": "chat-user-message-source-logged",
+    "feature": "Every 'You' bubble in the chat logs where its text came from (typed, a staged starter, refinement card, chat link or chip, a queued job, a restored conversation, an automatic continuation), as a label and a length, never the text, so a message the tester did not remember typing can be traced from the log. rc14 live run, row B4: an unexplained 'You' message asking for print_map appeared and the model acted on it",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "src/cartogen_ai/core/ui/chat_tab_widget.py",
+      "src/cartogen_ai/core/ui/reply_vocab.py"
+    ],
+    "guards": [
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_each_way_text_reaches_the_model_without_being_typed_has_its_own_label",
+      "tests/test_reply_vocab.py::TestUserMessageSource::test_staged_text_counts_only_when_exactly_that_text_is_sent",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_a_message_the_person_types_is_logged_as_typed_with_its_length_and_no_text",
+      "tests/test_user_message_source_live.py::TestUserMessageSourceLogged::test_text_staged_from_a_prompt_link_is_logged_as_that_link_only_if_sent_unchanged"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen). It records where a message came from; it does not itself find the B4 message. Row B4 reads the CartogenAI log.",
+    "hand_row": "B4-long-request"
+  },
+  {
+    "id": "dock-header-shrinks-to-fit",
+    "feature": "The dock's header row (title, provider selector, Memory, Sensitivity, Settings) can shrink: below the width its labels need, the three buttons show icons only (the label stays as a tooltip) and the selector gives up spare width, so the dock's minimum width falls from about 605 px to about 330 px and Settings stays on the screen. rc14 live run (G7, G8, V2): the panel was wider than the screen and Settings and Stop were off the right edge",
+    "issues": [],
+    "since": "1.20.0-rc17",
+    "sources": [
+      "src/cartogen_ai/core/ui/dock_widget.py"
+    ],
+    "guards": [
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_the_dock_can_be_made_narrow_enough_for_a_small_screen",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_below_the_width_the_labels_need_the_buttons_show_icons_only_and_keep_their_label_as_a_tooltip",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_every_header_button_is_inside_the_dock_at_the_narrowest_width",
+      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_when_the_dock_is_wide_again_the_labels_come_back"
+    ],
+    "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): minimum width, icon-only mode and the buttons inside the dock. Not seen on a Windows desktop at a real screen size or display scale; row A2 step 1 is the hand check.",
+    "hand_row": "A2-settings-connections"
+  },
+  {
     "id": "autopilot-live-hand-test",
-    "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: Claude Haiku 5.5 through the computer toolset (computer_toolset_20260801) or the Codex / Gemini CLI as the tester, harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
+    "feature": "tools/run_autopilot.py runs the computer-use smoke rows with no person after a one-time grant: the Codex or Gemini CLI as the only tester (a watchdog around each CLI process: QGIS crash, idle, timeout, live usage limit, early stop after the result line), harness tools for files, per-row copies, QGIS control and the result line, a failure classifier with retry, failover, QGIS restart, off-screen window repair, quota parking and resume, a contamination reset before every row, and an Autopilot section in REPORT.md; it never upgrades a result without watcher evidence",
     "issues": [],
     "since": "1.20.0",
     "sources": [
@@ -4767,7 +4841,6 @@
       "tools/autopilot/qgis_ctl.py",
       "tools/autopilot/contamination.py",
       "tools/autopilot/agent_tools.py",
-      "tools/autopilot/desktop.py",
       "tools/autopilot/drivers.py",
       "tools/autopilot/prompt.py",
       "tools/autopilot/runner.py",
@@ -4785,9 +4858,11 @@
       "tests/test_autopilot.py::TestRunner::test_missing_evidence_triggers_one_clean_retry_and_is_never_upgraded",
       "tests/test_autopilot.py::TestRunner::test_qgis_crash_restarts_cleanly_and_the_row_is_run_again",
       "tests/test_autopilot.py::TestConsent::test_guard_allows_package_blocks_outside_secrets_and_symlink_escape",
-      "tests/test_autopilot.py::TestHaikuDriver::test_happy_path_uses_the_toolset_and_echoes_toolset_name"
+      "tests/test_autopilot.py::TestCliDriver::test_a_usage_limit_in_the_live_output_stops_the_cli_at_once",
+      "tests/test_autopilot.py::TestCliDriver::test_the_cli_is_stopped_shortly_after_the_result_line_appears",
+      "tests/test_autopilot.py::TestCliDriver::test_a_qgis_crash_kills_the_cli_and_the_note_is_the_reason"
     ],
-    "hand_verified": "not verified: offline tests with fakes only; never run against the real API, a real desktop or a Windows QGIS",
+    "hand_verified": "not verified: offline tests with fakes only; never run against the real Codex or Gemini CLI, a real desktop or a Windows QGIS",
     "hand_row": "none: this is test tooling; its proof is a real two-row trial (docs/AUTOPILOT.md)"
   }
 ]

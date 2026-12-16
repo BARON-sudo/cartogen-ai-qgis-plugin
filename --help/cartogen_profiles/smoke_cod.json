@@ -1,0 +1,17 @@
+{
+ "profile_version": 1,
+ "name": "smoke_cod",
+ "description": "Smoke test profile: COD boundaries with a test credit wording.",
+ "page_size": "A3",
+ "orientation": "landscape",
+ "export_preset": "web",
+ "cod_boundaries": true,
+ "cod_credit": "Boundaries: Smoke Test Org COD (test wording)",
+ "required_elements": [
+  "MAP_MAIN",
+  "TITLE",
+  "LEGEND",
+  "SCALEBAR",
+  "FOOTER"
+ ]
+}

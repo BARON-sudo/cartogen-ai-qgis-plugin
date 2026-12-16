@@ -1,0 +1,48 @@
+{
+ "type": "FeatureCollection",
+ "name": "smoke",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Airport",
+    "address": "Aden International Airport, Aden, Yemen"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.028,
+     12.829
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fortress",
+    "address": "Sira Fortress, Crater, Aden, Yemen"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.04,
+     12.783
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Harbour",
+    "address": "Port of Aden, Aden, Yemen"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.995,
+     12.79
+    ]
+   }
+  }
+ ]
+}

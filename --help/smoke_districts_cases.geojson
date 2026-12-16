@@ -1,0 +1,4112 @@
+{
+ "type": "FeatureCollection",
+ "name": "smoke",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::32636"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 0,
+    "name": "D00",
+    "cases": 4,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3537000.0
+      ],
+      [
+       776000.0,
+       3537000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       775000.0,
+       3538000.0
+      ],
+      [
+       775000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 1,
+    "name": "D01",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3537000.0
+      ],
+      [
+       777000.0,
+       3537000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 2,
+    "name": "D02",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3537000.0
+      ],
+      [
+       778000.0,
+       3537000.0
+      ],
+      [
+       778000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 3,
+    "name": "D03",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3537000.0
+      ],
+      [
+       779000.0,
+       3537000.0
+      ],
+      [
+       779000.0,
+       3538000.0
+      ],
+      [
+       778000.0,
+       3538000.0
+      ],
+      [
+       778000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 4,
+    "name": "D04",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3537000.0
+      ],
+      [
+       780000.0,
+       3537000.0
+      ],
+      [
+       780000.0,
+       3538000.0
+      ],
+      [
+       779000.0,
+       3538000.0
+      ],
+      [
+       779000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 5,
+    "name": "D05",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3537000.0
+      ],
+      [
+       781000.0,
+       3537000.0
+      ],
+      [
+       781000.0,
+       3538000.0
+      ],
+      [
+       780000.0,
+       3538000.0
+      ],
+      [
+       780000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 6,
+    "name": "D06",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3537000.0
+      ],
+      [
+       782000.0,
+       3537000.0
+      ],
+      [
+       782000.0,
+       3538000.0
+      ],
+      [
+       781000.0,
+       3538000.0
+      ],
+      [
+       781000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 7,
+    "name": "D07",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3537000.0
+      ],
+      [
+       783000.0,
+       3537000.0
+      ],
+      [
+       783000.0,
+       3538000.0
+      ],
+      [
+       782000.0,
+       3538000.0
+      ],
+      [
+       782000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 8,
+    "name": "D08",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3537000.0
+      ],
+      [
+       784000.0,
+       3537000.0
+      ],
+      [
+       784000.0,
+       3538000.0
+      ],
+      [
+       783000.0,
+       3538000.0
+      ],
+      [
+       783000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 9,
+    "name": "D09",
+    "cases": 3,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3537000.0
+      ],
+      [
+       785000.0,
+       3537000.0
+      ],
+      [
+       785000.0,
+       3538000.0
+      ],
+      [
+       784000.0,
+       3538000.0
+      ],
+      [
+       784000.0,
+       3537000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 10,
+    "name": "D10",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       776000.0,
+       3539000.0
+      ],
+      [
+       775000.0,
+       3539000.0
+      ],
+      [
+       775000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 11,
+    "name": "D11",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 11,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       777000.0,
+       3539000.0
+      ],
+      [
+       776000.0,
+       3539000.0
+      ],
+      [
+       776000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 12,
+    "name": "D12",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 100,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3538000.0
+      ],
+      [
+       778000.0,
+       3538000.0
+      ],
+      [
+       778000.0,
+       3539000.0
+      ],
+      [
+       777000.0,
+       3539000.0
+      ],
+      [
+       777000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 13,
+    "name": "D13",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 13,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3538000.0
+      ],
+      [
+       779000.0,
+       3538000.0
+      ],
+      [
+       779000.0,
+       3539000.0
+      ],
+      [
+       778000.0,
+       3539000.0
+      ],
+      [
+       778000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 14,
+    "name": "D14",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3538000.0
+      ],
+      [
+       780000.0,
+       3538000.0
+      ],
+      [
+       780000.0,
+       3539000.0
+      ],
+      [
+       779000.0,
+       3539000.0
+      ],
+      [
+       779000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 15,
+    "name": "D15",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 11,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3538000.0
+      ],
+      [
+       781000.0,
+       3538000.0
+      ],
+      [
+       781000.0,
+       3539000.0
+      ],
+      [
+       780000.0,
+       3539000.0
+      ],
+      [
+       780000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 16,
+    "name": "D16",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3538000.0
+      ],
+      [
+       782000.0,
+       3538000.0
+      ],
+      [
+       782000.0,
+       3539000.0
+      ],
+      [
+       781000.0,
+       3539000.0
+      ],
+      [
+       781000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 17,
+    "name": "D17",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 13,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3538000.0
+      ],
+      [
+       783000.0,
+       3538000.0
+      ],
+      [
+       783000.0,
+       3539000.0
+      ],
+      [
+       782000.0,
+       3539000.0
+      ],
+      [
+       782000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 18,
+    "name": "D18",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3538000.0
+      ],
+      [
+       784000.0,
+       3538000.0
+      ],
+      [
+       784000.0,
+       3539000.0
+      ],
+      [
+       783000.0,
+       3539000.0
+      ],
+      [
+       783000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 19,
+    "name": "D19",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 11,
+    "price_index": 104,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3538000.0
+      ],
+      [
+       785000.0,
+       3538000.0
+      ],
+      [
+       785000.0,
+       3539000.0
+      ],
+      [
+       784000.0,
+       3539000.0
+      ],
+      [
+       784000.0,
+       3538000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 20,
+    "name": "D20",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3539000.0
+      ],
+      [
+       776000.0,
+       3539000.0
+      ],
+      [
+       776000.0,
+       3540000.0
+      ],
+      [
+       775000.0,
+       3540000.0
+      ],
+      [
+       775000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 21,
+    "name": "D21",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3539000.0
+      ],
+      [
+       777000.0,
+       3539000.0
+      ],
+      [
+       777000.0,
+       3540000.0
+      ],
+      [
+       776000.0,
+       3540000.0
+      ],
+      [
+       776000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 22,
+    "name": "D22",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3539000.0
+      ],
+      [
+       778000.0,
+       3539000.0
+      ],
+      [
+       778000.0,
+       3540000.0
+      ],
+      [
+       777000.0,
+       3540000.0
+      ],
+      [
+       777000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 23,
+    "name": "D23",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3539000.0
+      ],
+      [
+       779000.0,
+       3539000.0
+      ],
+      [
+       779000.0,
+       3540000.0
+      ],
+      [
+       778000.0,
+       3540000.0
+      ],
+      [
+       778000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 24,
+    "name": "D24",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3539000.0
+      ],
+      [
+       780000.0,
+       3539000.0
+      ],
+      [
+       780000.0,
+       3540000.0
+      ],
+      [
+       779000.0,
+       3540000.0
+      ],
+      [
+       779000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 25,
+    "name": "D25",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 102,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3539000.0
+      ],
+      [
+       781000.0,
+       3539000.0
+      ],
+      [
+       781000.0,
+       3540000.0
+      ],
+      [
+       780000.0,
+       3540000.0
+      ],
+      [
+       780000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 26,
+    "name": "D26",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3539000.0
+      ],
+      [
+       782000.0,
+       3539000.0
+      ],
+      [
+       782000.0,
+       3540000.0
+      ],
+      [
+       781000.0,
+       3540000.0
+      ],
+      [
+       781000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 27,
+    "name": "D27",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 101,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3539000.0
+      ],
+      [
+       783000.0,
+       3539000.0
+      ],
+      [
+       783000.0,
+       3540000.0
+      ],
+      [
+       782000.0,
+       3540000.0
+      ],
+      [
+       782000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 28,
+    "name": "D28",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3539000.0
+      ],
+      [
+       784000.0,
+       3539000.0
+      ],
+      [
+       784000.0,
+       3540000.0
+      ],
+      [
+       783000.0,
+       3540000.0
+      ],
+      [
+       783000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 29,
+    "name": "D29",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 100,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3539000.0
+      ],
+      [
+       785000.0,
+       3539000.0
+      ],
+      [
+       785000.0,
+       3540000.0
+      ],
+      [
+       784000.0,
+       3540000.0
+      ],
+      [
+       784000.0,
+       3539000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 30,
+    "name": "D30",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3540000.0
+      ],
+      [
+       776000.0,
+       3540000.0
+      ],
+      [
+       776000.0,
+       3541000.0
+      ],
+      [
+       775000.0,
+       3541000.0
+      ],
+      [
+       775000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 31,
+    "name": "D31",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 13,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3540000.0
+      ],
+      [
+       777000.0,
+       3540000.0
+      ],
+      [
+       777000.0,
+       3541000.0
+      ],
+      [
+       776000.0,
+       3541000.0
+      ],
+      [
+       776000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 32,
+    "name": "D32",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 102,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3540000.0
+      ],
+      [
+       778000.0,
+       3540000.0
+      ],
+      [
+       778000.0,
+       3541000.0
+      ],
+      [
+       777000.0,
+       3541000.0
+      ],
+      [
+       777000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 33,
+    "name": "D33",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 8,
+    "vacant_buildings": 25,
+    "price_index": 144,
+    "pm25": 32
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3540000.0
+      ],
+      [
+       779000.0,
+       3540000.0
+      ],
+      [
+       779000.0,
+       3541000.0
+      ],
+      [
+       778000.0,
+       3541000.0
+      ],
+      [
+       778000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 34,
+    "name": "D34",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 9,
+    "vacant_buildings": 24,
+    "price_index": 141,
+    "pm25": 33
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3540000.0
+      ],
+      [
+       780000.0,
+       3540000.0
+      ],
+      [
+       780000.0,
+       3541000.0
+      ],
+      [
+       779000.0,
+       3541000.0
+      ],
+      [
+       779000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 35,
+    "name": "D35",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 10,
+    "vacant_buildings": 27,
+    "price_index": 143,
+    "pm25": 34
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3540000.0
+      ],
+      [
+       781000.0,
+       3540000.0
+      ],
+      [
+       781000.0,
+       3541000.0
+      ],
+      [
+       780000.0,
+       3541000.0
+      ],
+      [
+       780000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 36,
+    "name": "D36",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 100,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3540000.0
+      ],
+      [
+       782000.0,
+       3540000.0
+      ],
+      [
+       782000.0,
+       3541000.0
+      ],
+      [
+       781000.0,
+       3541000.0
+      ],
+      [
+       781000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 37,
+    "name": "D37",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 11,
+    "price_index": 102,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3540000.0
+      ],
+      [
+       783000.0,
+       3540000.0
+      ],
+      [
+       783000.0,
+       3541000.0
+      ],
+      [
+       782000.0,
+       3541000.0
+      ],
+      [
+       782000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 38,
+    "name": "D38",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3540000.0
+      ],
+      [
+       784000.0,
+       3540000.0
+      ],
+      [
+       784000.0,
+       3541000.0
+      ],
+      [
+       783000.0,
+       3541000.0
+      ],
+      [
+       783000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 39,
+    "name": "D39",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 13,
+    "price_index": 101,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3540000.0
+      ],
+      [
+       785000.0,
+       3540000.0
+      ],
+      [
+       785000.0,
+       3541000.0
+      ],
+      [
+       784000.0,
+       3541000.0
+      ],
+      [
+       784000.0,
+       3540000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 40,
+    "name": "D40",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3541000.0
+      ],
+      [
+       776000.0,
+       3541000.0
+      ],
+      [
+       776000.0,
+       3542000.0
+      ],
+      [
+       775000.0,
+       3542000.0
+      ],
+      [
+       775000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 41,
+    "name": "D41",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3541000.0
+      ],
+      [
+       777000.0,
+       3541000.0
+      ],
+      [
+       777000.0,
+       3542000.0
+      ],
+      [
+       776000.0,
+       3542000.0
+      ],
+      [
+       776000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 42,
+    "name": "D42",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3541000.0
+      ],
+      [
+       778000.0,
+       3541000.0
+      ],
+      [
+       778000.0,
+       3542000.0
+      ],
+      [
+       777000.0,
+       3542000.0
+      ],
+      [
+       777000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 43,
+    "name": "D43",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 9,
+    "vacant_buildings": 24,
+    "price_index": 140,
+    "pm25": 35
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3541000.0
+      ],
+      [
+       779000.0,
+       3541000.0
+      ],
+      [
+       779000.0,
+       3542000.0
+      ],
+      [
+       778000.0,
+       3542000.0
+      ],
+      [
+       778000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 44,
+    "name": "D44",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 10,
+    "vacant_buildings": 24,
+    "price_index": 142,
+    "pm25": 32
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3541000.0
+      ],
+      [
+       780000.0,
+       3541000.0
+      ],
+      [
+       780000.0,
+       3542000.0
+      ],
+      [
+       779000.0,
+       3542000.0
+      ],
+      [
+       779000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 45,
+    "name": "D45",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 8,
+    "vacant_buildings": 24,
+    "price_index": 144,
+    "pm25": 33
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3541000.0
+      ],
+      [
+       781000.0,
+       3541000.0
+      ],
+      [
+       781000.0,
+       3542000.0
+      ],
+      [
+       780000.0,
+       3542000.0
+      ],
+      [
+       780000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 46,
+    "name": "D46",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3541000.0
+      ],
+      [
+       782000.0,
+       3541000.0
+      ],
+      [
+       782000.0,
+       3542000.0
+      ],
+      [
+       781000.0,
+       3542000.0
+      ],
+      [
+       781000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 47,
+    "name": "D47",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3541000.0
+      ],
+      [
+       783000.0,
+       3541000.0
+      ],
+      [
+       783000.0,
+       3542000.0
+      ],
+      [
+       782000.0,
+       3542000.0
+      ],
+      [
+       782000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 48,
+    "name": "D48",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3541000.0
+      ],
+      [
+       784000.0,
+       3541000.0
+      ],
+      [
+       784000.0,
+       3542000.0
+      ],
+      [
+       783000.0,
+       3542000.0
+      ],
+      [
+       783000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 49,
+    "name": "D49",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3541000.0
+      ],
+      [
+       785000.0,
+       3541000.0
+      ],
+      [
+       785000.0,
+       3542000.0
+      ],
+      [
+       784000.0,
+       3542000.0
+      ],
+      [
+       784000.0,
+       3541000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 50,
+    "name": "D50",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3542000.0
+      ],
+      [
+       776000.0,
+       3542000.0
+      ],
+      [
+       776000.0,
+       3543000.0
+      ],
+      [
+       775000.0,
+       3543000.0
+      ],
+      [
+       775000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 51,
+    "name": "D51",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 11,
+    "price_index": 102,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3542000.0
+      ],
+      [
+       777000.0,
+       3542000.0
+      ],
+      [
+       777000.0,
+       3543000.0
+      ],
+      [
+       776000.0,
+       3543000.0
+      ],
+      [
+       776000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 52,
+    "name": "D52",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 104,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3542000.0
+      ],
+      [
+       778000.0,
+       3542000.0
+      ],
+      [
+       778000.0,
+       3543000.0
+      ],
+      [
+       777000.0,
+       3543000.0
+      ],
+      [
+       777000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 53,
+    "name": "D53",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 10,
+    "vacant_buildings": 27,
+    "price_index": 141,
+    "pm25": 34
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3542000.0
+      ],
+      [
+       779000.0,
+       3542000.0
+      ],
+      [
+       779000.0,
+       3543000.0
+      ],
+      [
+       778000.0,
+       3543000.0
+      ],
+      [
+       778000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 54,
+    "name": "D54",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 8,
+    "vacant_buildings": 24,
+    "price_index": 143,
+    "pm25": 35
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3542000.0
+      ],
+      [
+       780000.0,
+       3542000.0
+      ],
+      [
+       780000.0,
+       3543000.0
+      ],
+      [
+       779000.0,
+       3543000.0
+      ],
+      [
+       779000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 55,
+    "name": "D55",
+    "cases": 15,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 9,
+    "vacant_buildings": 25,
+    "price_index": 140,
+    "pm25": 32
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3542000.0
+      ],
+      [
+       781000.0,
+       3542000.0
+      ],
+      [
+       781000.0,
+       3543000.0
+      ],
+      [
+       780000.0,
+       3543000.0
+      ],
+      [
+       780000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 56,
+    "name": "D56",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 102,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3542000.0
+      ],
+      [
+       782000.0,
+       3542000.0
+      ],
+      [
+       782000.0,
+       3543000.0
+      ],
+      [
+       781000.0,
+       3543000.0
+      ],
+      [
+       781000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 57,
+    "name": "D57",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 13,
+    "price_index": 104,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3542000.0
+      ],
+      [
+       783000.0,
+       3542000.0
+      ],
+      [
+       783000.0,
+       3543000.0
+      ],
+      [
+       782000.0,
+       3543000.0
+      ],
+      [
+       782000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 58,
+    "name": "D58",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3542000.0
+      ],
+      [
+       784000.0,
+       3542000.0
+      ],
+      [
+       784000.0,
+       3543000.0
+      ],
+      [
+       783000.0,
+       3543000.0
+      ],
+      [
+       783000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 59,
+    "name": "D59",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 11,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3542000.0
+      ],
+      [
+       785000.0,
+       3542000.0
+      ],
+      [
+       785000.0,
+       3543000.0
+      ],
+      [
+       784000.0,
+       3543000.0
+      ],
+      [
+       784000.0,
+       3542000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 60,
+    "name": "D60",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3543000.0
+      ],
+      [
+       776000.0,
+       3543000.0
+      ],
+      [
+       776000.0,
+       3544000.0
+      ],
+      [
+       775000.0,
+       3544000.0
+      ],
+      [
+       775000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 61,
+    "name": "D61",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 103,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3543000.0
+      ],
+      [
+       777000.0,
+       3543000.0
+      ],
+      [
+       777000.0,
+       3544000.0
+      ],
+      [
+       776000.0,
+       3544000.0
+      ],
+      [
+       776000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 62,
+    "name": "D62",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3543000.0
+      ],
+      [
+       778000.0,
+       3543000.0
+      ],
+      [
+       778000.0,
+       3544000.0
+      ],
+      [
+       777000.0,
+       3544000.0
+      ],
+      [
+       777000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 63,
+    "name": "D63",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 102,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3543000.0
+      ],
+      [
+       779000.0,
+       3543000.0
+      ],
+      [
+       779000.0,
+       3544000.0
+      ],
+      [
+       778000.0,
+       3544000.0
+      ],
+      [
+       778000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 64,
+    "name": "D64",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3543000.0
+      ],
+      [
+       780000.0,
+       3543000.0
+      ],
+      [
+       780000.0,
+       3544000.0
+      ],
+      [
+       779000.0,
+       3544000.0
+      ],
+      [
+       779000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 65,
+    "name": "D65",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 101,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3543000.0
+      ],
+      [
+       781000.0,
+       3543000.0
+      ],
+      [
+       781000.0,
+       3544000.0
+      ],
+      [
+       780000.0,
+       3544000.0
+      ],
+      [
+       780000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 66,
+    "name": "D66",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3543000.0
+      ],
+      [
+       782000.0,
+       3543000.0
+      ],
+      [
+       782000.0,
+       3544000.0
+      ],
+      [
+       781000.0,
+       3544000.0
+      ],
+      [
+       781000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 67,
+    "name": "D67",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 100,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3543000.0
+      ],
+      [
+       783000.0,
+       3543000.0
+      ],
+      [
+       783000.0,
+       3544000.0
+      ],
+      [
+       782000.0,
+       3544000.0
+      ],
+      [
+       782000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 68,
+    "name": "D68",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3543000.0
+      ],
+      [
+       784000.0,
+       3543000.0
+      ],
+      [
+       784000.0,
+       3544000.0
+      ],
+      [
+       783000.0,
+       3544000.0
+      ],
+      [
+       783000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 69,
+    "name": "D69",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3543000.0
+      ],
+      [
+       785000.0,
+       3543000.0
+      ],
+      [
+       785000.0,
+       3544000.0
+      ],
+      [
+       784000.0,
+       3544000.0
+      ],
+      [
+       784000.0,
+       3543000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 70,
+    "name": "D70",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3544000.0
+      ],
+      [
+       776000.0,
+       3544000.0
+      ],
+      [
+       776000.0,
+       3545000.0
+      ],
+      [
+       775000.0,
+       3545000.0
+      ],
+      [
+       775000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 71,
+    "name": "D71",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 13,
+    "price_index": 104,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3544000.0
+      ],
+      [
+       777000.0,
+       3544000.0
+      ],
+      [
+       777000.0,
+       3545000.0
+      ],
+      [
+       776000.0,
+       3545000.0
+      ],
+      [
+       776000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 72,
+    "name": "D72",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 101,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3544000.0
+      ],
+      [
+       778000.0,
+       3544000.0
+      ],
+      [
+       778000.0,
+       3545000.0
+      ],
+      [
+       777000.0,
+       3545000.0
+      ],
+      [
+       777000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 73,
+    "name": "D73",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 11,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3544000.0
+      ],
+      [
+       779000.0,
+       3544000.0
+      ],
+      [
+       779000.0,
+       3545000.0
+      ],
+      [
+       778000.0,
+       3545000.0
+      ],
+      [
+       778000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 74,
+    "name": "D74",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3544000.0
+      ],
+      [
+       780000.0,
+       3544000.0
+      ],
+      [
+       780000.0,
+       3545000.0
+      ],
+      [
+       779000.0,
+       3545000.0
+      ],
+      [
+       779000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 75,
+    "name": "D75",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 13,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3544000.0
+      ],
+      [
+       781000.0,
+       3544000.0
+      ],
+      [
+       781000.0,
+       3545000.0
+      ],
+      [
+       780000.0,
+       3545000.0
+      ],
+      [
+       780000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 76,
+    "name": "D76",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 12,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3544000.0
+      ],
+      [
+       782000.0,
+       3544000.0
+      ],
+      [
+       782000.0,
+       3545000.0
+      ],
+      [
+       781000.0,
+       3545000.0
+      ],
+      [
+       781000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 77,
+    "name": "D77",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 11,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3544000.0
+      ],
+      [
+       783000.0,
+       3544000.0
+      ],
+      [
+       783000.0,
+       3545000.0
+      ],
+      [
+       782000.0,
+       3545000.0
+      ],
+      [
+       782000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 78,
+    "name": "D78",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3544000.0
+      ],
+      [
+       784000.0,
+       3544000.0
+      ],
+      [
+       784000.0,
+       3545000.0
+      ],
+      [
+       783000.0,
+       3545000.0
+      ],
+      [
+       783000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 79,
+    "name": "D79",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 13,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3544000.0
+      ],
+      [
+       785000.0,
+       3544000.0
+      ],
+      [
+       785000.0,
+       3545000.0
+      ],
+      [
+       784000.0,
+       3545000.0
+      ],
+      [
+       784000.0,
+       3544000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 80,
+    "name": "D80",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3545000.0
+      ],
+      [
+       776000.0,
+       3545000.0
+      ],
+      [
+       776000.0,
+       3546000.0
+      ],
+      [
+       775000.0,
+       3546000.0
+      ],
+      [
+       775000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 81,
+    "name": "D81",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3545000.0
+      ],
+      [
+       777000.0,
+       3545000.0
+      ],
+      [
+       777000.0,
+       3546000.0
+      ],
+      [
+       776000.0,
+       3546000.0
+      ],
+      [
+       776000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 82,
+    "name": "D82",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3545000.0
+      ],
+      [
+       778000.0,
+       3545000.0
+      ],
+      [
+       778000.0,
+       3546000.0
+      ],
+      [
+       777000.0,
+       3546000.0
+      ],
+      [
+       777000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 83,
+    "name": "D83",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3545000.0
+      ],
+      [
+       779000.0,
+       3545000.0
+      ],
+      [
+       779000.0,
+       3546000.0
+      ],
+      [
+       778000.0,
+       3546000.0
+      ],
+      [
+       778000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 84,
+    "name": "D84",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3545000.0
+      ],
+      [
+       780000.0,
+       3545000.0
+      ],
+      [
+       780000.0,
+       3546000.0
+      ],
+      [
+       779000.0,
+       3546000.0
+      ],
+      [
+       779000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 85,
+    "name": "D85",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3545000.0
+      ],
+      [
+       781000.0,
+       3545000.0
+      ],
+      [
+       781000.0,
+       3546000.0
+      ],
+      [
+       780000.0,
+       3546000.0
+      ],
+      [
+       780000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 86,
+    "name": "D86",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3545000.0
+      ],
+      [
+       782000.0,
+       3545000.0
+      ],
+      [
+       782000.0,
+       3546000.0
+      ],
+      [
+       781000.0,
+       3546000.0
+      ],
+      [
+       781000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 87,
+    "name": "D87",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3545000.0
+      ],
+      [
+       783000.0,
+       3545000.0
+      ],
+      [
+       783000.0,
+       3546000.0
+      ],
+      [
+       782000.0,
+       3546000.0
+      ],
+      [
+       782000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 88,
+    "name": "D88",
+    "cases": 5,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3545000.0
+      ],
+      [
+       784000.0,
+       3545000.0
+      ],
+      [
+       784000.0,
+       3546000.0
+      ],
+      [
+       783000.0,
+       3546000.0
+      ],
+      [
+       783000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 89,
+    "name": "D89",
+    "cases": 7,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 101,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3545000.0
+      ],
+      [
+       785000.0,
+       3545000.0
+      ],
+      [
+       785000.0,
+       3546000.0
+      ],
+      [
+       784000.0,
+       3546000.0
+      ],
+      [
+       784000.0,
+       3545000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 90,
+    "name": "D90",
+    "cases": 0,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 10,
+    "price_index": 104,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       775000.0,
+       3546000.0
+      ],
+      [
+       776000.0,
+       3546000.0
+      ],
+      [
+       776000.0,
+       3547000.0
+      ],
+      [
+       775000.0,
+       3547000.0
+      ],
+      [
+       775000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 91,
+    "name": "D91",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 11,
+    "price_index": 101,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       776000.0,
+       3546000.0
+      ],
+      [
+       777000.0,
+       3546000.0
+      ],
+      [
+       777000.0,
+       3547000.0
+      ],
+      [
+       776000.0,
+       3547000.0
+      ],
+      [
+       776000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 92,
+    "name": "D92",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 12,
+    "price_index": 103,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       777000.0,
+       3546000.0
+      ],
+      [
+       778000.0,
+       3546000.0
+      ],
+      [
+       778000.0,
+       3547000.0
+      ],
+      [
+       777000.0,
+       3547000.0
+      ],
+      [
+       777000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 93,
+    "name": "D93",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 13,
+    "price_index": 100,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       778000.0,
+       3546000.0
+      ],
+      [
+       779000.0,
+       3546000.0
+      ],
+      [
+       779000.0,
+       3547000.0
+      ],
+      [
+       778000.0,
+       3547000.0
+      ],
+      [
+       778000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 94,
+    "name": "D94",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 10,
+    "price_index": 102,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       779000.0,
+       3546000.0
+      ],
+      [
+       780000.0,
+       3546000.0
+      ],
+      [
+       780000.0,
+       3547000.0
+      ],
+      [
+       779000.0,
+       3547000.0
+      ],
+      [
+       779000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 95,
+    "name": "D95",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 11,
+    "price_index": 104,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       780000.0,
+       3546000.0
+      ],
+      [
+       781000.0,
+       3546000.0
+      ],
+      [
+       781000.0,
+       3547000.0
+      ],
+      [
+       780000.0,
+       3547000.0
+      ],
+      [
+       780000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 96,
+    "name": "D96",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 12,
+    "price_index": 101,
+    "pm25": 13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       781000.0,
+       3546000.0
+      ],
+      [
+       782000.0,
+       3546000.0
+      ],
+      [
+       782000.0,
+       3547000.0
+      ],
+      [
+       781000.0,
+       3547000.0
+      ],
+      [
+       781000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 97,
+    "name": "D97",
+    "cases": 6,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 3,
+    "vacant_buildings": 13,
+    "price_index": 103,
+    "pm25": 14
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       782000.0,
+       3546000.0
+      ],
+      [
+       783000.0,
+       3546000.0
+      ],
+      [
+       783000.0,
+       3547000.0
+      ],
+      [
+       782000.0,
+       3547000.0
+      ],
+      [
+       782000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 98,
+    "name": "D98",
+    "cases": 8,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 4,
+    "vacant_buildings": 10,
+    "price_index": 100,
+    "pm25": 15
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       783000.0,
+       3546000.0
+      ],
+      [
+       784000.0,
+       3546000.0
+      ],
+      [
+       784000.0,
+       3547000.0
+      ],
+      [
+       783000.0,
+       3547000.0
+      ],
+      [
+       783000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 99,
+    "name": "D99",
+    "cases": 2,
+    "population": 1000,
+    "expected": 7.07,
+    "burglaries": 2,
+    "vacant_buildings": 11,
+    "price_index": 102,
+    "pm25": 12
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       784000.0,
+       3546000.0
+      ],
+      [
+       785000.0,
+       3546000.0
+      ],
+      [
+       785000.0,
+       3547000.0
+      ],
+      [
+       784000.0,
+       3547000.0
+      ],
+      [
+       784000.0,
+       3546000.0
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
