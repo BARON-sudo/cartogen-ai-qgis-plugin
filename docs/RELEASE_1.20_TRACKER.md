@@ -20,7 +20,7 @@ The CSV is the data; this page is generated from it (`python tools/release_track
 | MUST | To do | 7 |
 | MUST | Fix built (awaiting hand check) | 4 |
 | MUST | Built (awaiting hand check) | 17 |
-| DEFER | Not built | 8 |
+| DEFER | Not built | 11 |
 | DEFER | Blocked (external) | 9 |
 | INFO | Done | 2 |
 | INFO | Built (awaiting hand check) | 2 |
@@ -142,6 +142,9 @@ The CSV is the data; this page is generated from it (`python tools/release_track
 | M-OWN-14 | Provide real-data samples when the matching release approaches: case-count file (R2), a DEM site and the engineer's report (R4), a depot and orders sample (R5), parcels and a store list (R6). | DEFER | Blocked (external) | Owner | Not in 1.20. Kept out of the product surface (R-03, R-04); revisit after the release. | docs/MASTER_TASK_LIST_2026-10-27.csv row OWN-14: Known-answer tests and hand rows need real inputs. |
 | M-OWN-15 | Re-run the nine model-choice rows (A5, A6, C1, C3, C4, C6, D4, E2, S5) with the Claude provider, and send the 40 MB evidence folder (needed for DEF-10, DEF-11, DEF-12). | DEFER | Blocked (external) | Owner | Not in 1.20. Kept out of the product surface (R-03, R-04); revisit after the release. | docs/MASTER_TASK_LIST_2026-10-27.csv row OWN-15:  3 --out choice_claude.json and send the printed table (or the JSON). It measures only the model's first tool choice per row, which is exactly the question DEF-17 asks; the hand rows are still needed for DEF-10, DEF-11 and DEF-12. |
 | M-ML-1 | Decide which languages the tool router must serve beyond English (Arabic first, French?), then add their phrases for the most used tools as concept groups in routing_concepts.json. Measured 2026-11-01: an Arabic or French reque... | DEFER | Blocked (external) | Owner | Not in 1.20. Kept out of the product surface (R-03, R-04); revisit after the release. | docs/MASTER_TASK_LIST_2026-10-27.csv row ML-1: 2026-12-04 owner: accept all recommendations (owner pack Part A). Decision: Arabic first. Needs a fluent Yemeni-Arabic reader to mark tools/language_review.py's sheet (and a French reader if French is wanted). |
+| R-27 | After 1.20: the chat router's Settings page (built, held dormant, PLAN-088). Not shown to users in 1.20. | DEFER | Not built | Claude | Not in 1.20. Revisit after the release. | Alaa 2026-12-17: kept for later. |
+| R-28 | After 1.20: PR 811, the scoped QGIS OAuth identity client (draft). Needs its own plan, a threat review and a live test. | DEFER | Not built | Claude | Not in 1.20. Revisit after the release. | Alaa 2026-12-17: kept for later. |
+| R-29 | After 1.20: load_hdx_resource refuses HOT OpenStreetMap exports (the files sit on HOT's own server, not HDX). Listed as a known limit in the 1.20 release notes. | DEFER | Not built | Claude | Not in 1.20. Revisit after the release. | Alaa 2026-12-17: known limit for 1.20, task for later; found by the crisis-scenarios thread (PR 841). |
 
 ## C. Release mechanics
 
