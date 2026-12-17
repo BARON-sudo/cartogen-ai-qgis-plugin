@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>Spatial AI for QGIS — plan it, run it, inspect the work.</strong><br>
-  Describe a mapping or analysis task in plain language and Cartogen AI turns it into
+  Built for field mapping and humanitarian aid operations. Describe a mapping or analysis task in plain language and Cartogen AI turns it into
   visible, real operations against your open QGIS project.
 </p>
 
