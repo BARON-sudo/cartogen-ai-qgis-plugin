@@ -26,7 +26,7 @@
   <img src="docs/images/chat-conversation.png" alt="A real conversation: a request, live tool-call progress, and a markdown-formatted reply with a table" width="380">
   <img src="docs/images/dock-panel.png" alt="The Cartogen AI dock panel in QGIS" width="300">
 </p>
-<p align="center"><sub>Screenshots from real QGIS sessions (chat with live tool-call progress, and the dock panel). Output example: <a href="docs/case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png">flood-susceptibility sheet from the Wadi Musa case study</a>. Screenshots from the 2026-12 smoke runs are not in the repository yet; those runs are checked by CI render evidence, not by a person looking at the screen.</sub></p>
+<p align="center"><sub>Screenshots from real QGIS sessions (chat with live tool-call progress, and the dock panel). Output example: <a href="docs/case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png">flood-susceptibility sheet from the Wadi Musa case study</a>. The 2026-12 hand-test screenshots are not published; the layout below was rendered separately from public data.</sub></p>
 
 Cartogen AI is built for GIS analysts, humanitarian teams, researchers, and anyone who
 needs to move from a question to a reproducible spatial result without leaving QGIS.
@@ -45,6 +45,11 @@ black-box answer.
 Humanitarian work is the first use case Cartogen AI is built for. Describe the job in plain language and the agent plans it,
 runs real QGIS operations on your project, and shows each step, so the result can be checked before it goes into a situation
 report, a funding decision or a field plan.
+
+<p align="center">
+  <img src="docs/images/layout-sitrep-yemen-health.png" alt="A situation-report print layout made by the plugin: health facilities per governorate in Yemen, with legend, key figures, sources and handling note" width="720"><br>
+  <sub>A situation-report layout made by the plugin's own <code>apply_humanitarian_look</code> and <code>create_print_layout</code> tools, rendered headless in QGIS 4.2.3 from public data: governorate boundaries from geoBoundaries and OpenStreetMap health facilities from HDX (both ODbL). Legend, key figures, sources and the handling note come from the plugin; no language model was involved in this render.</sub>
+</p>
 
 **What it is used for**
 
