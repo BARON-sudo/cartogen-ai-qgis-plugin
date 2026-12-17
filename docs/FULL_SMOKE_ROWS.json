@@ -151,6 +151,7 @@
   }
  },
  "not_hand_testable": {
+    "live-crisis-scenarios": "its rows are not stored in this file: the six live-data rows L1 to L6 are generated from docs/CRISIS_SCENARIOS.json when the computer-use package is built (tools/crisis_data.py card_rows), and the headless half runs in CI on snapshots and on the PC with RUN_CRISIS.bat",
     "layout-title-fits-bar": "the title text is measured against its bar in CI on real QGIS fonts (the long title needs no more height than the bar has); what a person would add is how the page looks, which this smoke run does not judge",
     "cli-router": "routing, cool-down and failover are decided by plain logic and are fully covered by offline tests with fake backends; the part only a person with two signed-in accounts can see (that two login folders stay separate) is not something this smoke run can set up",
     "smoke-card-drift-guard": "a comparison of the test cards with the plugin source and fixtures; it runs in CI and there is nothing for a person to look at on a screen",

@@ -1,0 +1,20 @@
+{
+ "_cache": {
+  "features": 8,
+  "fetched_at": "2026-12-17T17:25:48Z",
+  "file": "cod_ab__iso3-lbn.geojson.gz",
+  "kind": "cod_ab",
+  "params": {
+   "iso3": "LBN"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "admin_level": "ADM1",
+  "dataset_title": "Lebanon - Subnational Administrative Boundaries",
+  "iso3": "LBN",
+  "pcode_field": "adm1_pcode",
+  "source_url": "https://data.humdata.org/dataset/569beba7-bad7-4951-a19d-468a035461cd/resource/c22e2e2a-01b3-4f2a-a16f-8603c6e27341/download/lbn_admin_boundaries.geojson.zip",
+  "success": true
+ }
+}

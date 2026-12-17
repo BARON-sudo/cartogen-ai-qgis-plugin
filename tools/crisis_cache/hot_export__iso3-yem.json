@@ -1,0 +1,23 @@
+{
+ "_cache": {
+  "features": 4199,
+  "fetched_at": "2026-12-17T17:28:54Z",
+  "file": "hot_export__iso3-yem.geojson.gz",
+  "kind": "hot_export",
+  "params": {
+   "iso3": "YEM"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "dataset": "hotosm_yem_health_facilities",
+  "dataset_modified": "2026-12-03",
+  "dataset_title": "Health Facilities of Yemen",
+  "iso3": "YEM",
+  "licence": "Open Database License (ODC-ODbL)",
+  "organization": "Humanitarian OpenStreetMap Team (HOT)",
+  "page_url": "https://data.humdata.org/dataset/hotosm_yem_health_facilities",
+  "source_url": "https://production-raw-data-api.s3.amazonaws.com/ISO3/YEM/health_facilities/hotosm_yem_health_facilities_osm_geojson.zip",
+  "success": true
+ }
+}

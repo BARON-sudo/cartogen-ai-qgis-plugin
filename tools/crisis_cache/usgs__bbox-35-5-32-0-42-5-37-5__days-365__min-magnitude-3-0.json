@@ -1,0 +1,99 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:42Z",
+  "kind": "usgs",
+  "params": {
+   "bbox": "35.5,32.0,42.5,37.5",
+   "days": "365",
+   "min_magnitude": "3.0"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "days": 365,
+  "events": [
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us7000tx3n",
+    "lat": 37.4655,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000tx3n",
+    "lon": 35.576,
+    "magnitude": 4.7,
+    "time": "2026-11-09 12:28 UTC",
+    "title": "18 km ESE of Aladağ, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M5-6",
+    "depth_km": 10.0,
+    "event_id": "us6000tx9u",
+    "lat": 37.4694,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000tx9u",
+    "lon": 38.7569,
+    "magnitude": 5.2,
+    "time": "2026-09-24 07:40 UTC",
+    "title": "21 km SW of Hilvan, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000tkd3",
+    "lat": 35.4566,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000tkd3",
+    "lon": 39.8067,
+    "magnitude": 4.1,
+    "time": "2026-08-13 02:33 UTC",
+    "title": "33 km WNW of Deir ez-Zor, Syria",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000tjc0",
+    "lat": 37.1701,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000tjc0",
+    "lon": 36.8996,
+    "magnitude": 4.4,
+    "time": "2026-08-09 00:42 UTC",
+    "title": "14 km E of Nurdağı, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us7000sskd",
+    "lat": 37.1066,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000sskd",
+    "lon": 36.8288,
+    "magnitude": 4.6,
+    "time": "2026-06-12 21:08 UTC",
+    "title": "10 km SE of Nurdağı, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000saby",
+    "lat": 36.4859,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000saby",
+    "lon": 36.3331,
+    "magnitude": 4.3,
+    "time": "2026-02-20 03:10 UTC",
+    "title": "2 km SW of Kırıkhan, Turkey",
+    "tsunami": 0
+   }
+  ],
+  "min_magnitude": 3.0,
+  "source": "USGS Earthquake Hazards Program, earthquake.usgs.gov (public domain; reviewed and automatic solutions mixed)",
+  "success": true,
+  "truncated": false
+ }
+}

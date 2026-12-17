@@ -1,0 +1,477 @@
+{
+ "_about": "Live crisis scenarios (PLAN-092). Each scenario fetches real, current, open data at run time with tools/crisis_data.py and falls back to a dated snapshot in tools/crisis_cache/ only if the live service fails. A data item with snapshot=false has NO snapshot in the repository because its licence does not allow redistributing it here (IOM DTM, ACLED-derived conflict counts, IODA): live or skipped, never cached. Do No Harm: public infrastructure, aggregated counts per administrative area and hazard events only; no individual incidents, no protection or beneficiary data, no addresses or contacts (facility points keep a type and a name only).",
+ "version": 1,
+ "sources": {
+  "cod_ab": {
+   "name": "OCHA Common Operational Dataset: Subnational Administrative Boundaries (COD-AB)",
+   "url": "https://data.humdata.org/dataset/cod-ab-{iso3_lower}",
+   "licence": "CC BY-IGO",
+   "attribution": "OCHA and national authorities, through the Humanitarian Data Exchange (HDX)"
+  },
+  "hot_export": {
+   "name": "Health Facilities (OpenStreetMap export by the Humanitarian OpenStreetMap Team), via HDX",
+   "url": "https://data.humdata.org/dataset/hotosm_{iso3_lower}_health_facilities",
+   "licence": "ODbL 1.0 (Open Database License)",
+   "attribution": "(c) OpenStreetMap contributors; export by the Humanitarian OpenStreetMap Team (HOT). OpenStreetMap is crowd-sourced: a low count can mean thin mapping, not thin services."
+  },
+  "hapi": {
+   "name": "OCHA Humanitarian API (HAPI); the original dataset, provider and licence of each figure are listed in the run's provenance file",
+   "url": "https://hapi.humdata.org",
+   "licence": "per source dataset (CC0, CC BY and CC BY-IGO for the themes snapshotted here; IOM and ACLED terms for the live-only themes)",
+   "attribution": "OCHA HAPI, and the provider named in the provenance file for each figure"
+  },
+  "usgs": {
+   "name": "USGS Earthquake Catalog (ComCat)",
+   "url": "https://earthquake.usgs.gov/earthquakes/feed/",
+   "licence": "US Government work, public domain",
+   "attribution": "U.S. Geological Survey"
+  },
+  "gdacs": {
+   "name": "GDACS, Global Disaster Alert and Coordination System",
+   "url": "https://www.gdacs.org",
+   "licence": "GDACS terms of use: free use with attribution",
+   "attribution": "GDACS (UN OCHA, European Commission JRC)"
+  },
+  "eonet": {
+   "name": "NASA EONET, Earth Observatory Natural Event Tracker",
+   "url": "https://eonet.gsfc.nasa.gov",
+   "licence": "NASA open data",
+   "attribution": "NASA EONET"
+  },
+  "ioda": {
+   "name": "IODA, Internet Outage Detection and Analysis (Georgia Tech)",
+   "url": "https://ioda.inetintel.cc.gatech.edu",
+   "licence": "All Rights Reserved: shown to the person running the test, never stored in this repository; check IODA's terms before republishing",
+   "attribution": "IODA, Georgia Institute of Technology"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "CS1-yemen-health-access",
+   "recipe": "facility_access",
+   "iso3": "YEM",
+   "country": "Yemen",
+   "title": "Yemen: health-facility access, needs and hazards",
+   "story": "Where are mapped health facilities thinnest across Yemen's governorates, how does that line up with people in IPC phase 3 or worse, and where has rainfall been far from normal in the latest ten-day period.",
+   "min_facilities": 1500,
+   "area_km2_range": [
+    420000,
+    640000
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "YEM"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hot_export",
+     "params": {
+      "iso3": "YEM"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "YEM",
+      "theme": "food_security",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "YEM",
+      "theme": "rainfall",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "YEM",
+      "theme": "idps",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "YEM",
+      "theme": "conflict_events",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    }
+   ],
+   "chat_prompts": [
+    "Download the admin 1 boundaries for Yemen from HDX with P-codes.",
+    "Show food insecurity (IPC phase 3 or worse) for Yemen by governorate from HAPI.",
+    "Show the latest rainfall anomaly for Yemen by governorate from HAPI.",
+    "Make an A4 situation report of food insecurity in Yemen with the top three governorates as key figures and the sources."
+   ],
+   "card": {
+    "expect": "(1) a layer YEM_ADM1_boundary_hdx with 22 governorates and a P-code field (adm1_pcode). (2) a layer of people in IPC phase 3 or worse per governorate, joined to the boundaries by P-code, with the source (IPC) and the reference period in the reply. (3) a rainfall-anomaly layer for a recent ten-day period. (4) an A4 situation report layout with a title, the top three governorates as key figures, a sources section and the handling note.",
+    "pass_if": "Every figure in the reply names its source and period; the layers are on the map and coloured; the layout has the sources and the handling note. A governorate with no value is shown as no data, not as zero. No individual incident or person is plotted."
+   }
+  },
+  {
+   "id": "CS2-ukraine-health-access",
+   "recipe": "facility_access",
+   "iso3": "UKR",
+   "country": "Ukraine",
+   "title": "Ukraine: health-facility access, needs and hazards",
+   "story": "Which oblasts have thin health-facility mapping, where are the most people in need, and where were the most reported conflict events in the last year (counts per oblast, never individual incidents). Adds IODA's internet-disruption list for Ukraine.",
+   "min_facilities": 3000,
+   "area_km2_range": [
+    480000,
+    720000
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "UKR"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hot_export",
+     "params": {
+      "iso3": "UKR"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "UKR",
+      "theme": "humanitarian_needs",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "UKR",
+      "theme": "conflict_events",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "UKR",
+      "theme": "idps",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "ioda",
+     "params": {
+      "country": "UA",
+      "days": "30"
+     },
+     "snapshot": false
+    }
+   ],
+   "chat_prompts": [
+    "Download the admin 1 boundaries for Ukraine from HDX with P-codes.",
+    "Show people in need for Ukraine by oblast from HAPI.",
+    "Show reported conflict event counts per oblast for the last year from HAPI, and say what the counts are not.",
+    "Were there internet disruptions in Ukraine in the last 30 days?"
+   ],
+   "card": {
+    "expect": "(1) a layer UKR_ADM1_boundary_hdx with the oblasts and a P-code field. (2) a people-in-need layer from HAPI by oblast with its source and year. (3) a layer of reported conflict-event COUNTS per oblast for the last year; the reply states that these are aggregated counts, not individual incidents and not a complete tally, and names ACLED as the source. (4) the IODA answer lists internet disruptions of the last 30 days (or says there were none) with IODA's cautions: no cause given, no event does not prove normal service, the score is a relative strength.",
+    "pass_if": "Counts are per area, never points of individual incidents; the ACLED source and terms are named; IODA's caution is repeated; nothing is said about who is responsible for anything."
+   }
+  },
+  {
+   "id": "CS3-syria-health-access",
+   "recipe": "facility_access",
+   "iso3": "SYR",
+   "country": "Syria",
+   "title": "Syria: health-facility access, needs and hazards",
+   "story": "Health-facility mapping per governorate in Syria, displacement figures where IOM publishes them, the latest rainfall anomaly, and the last year of earthquakes in the region.",
+   "min_facilities": 500,
+   "area_km2_range": [
+    150000,
+    230000
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "SYR"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hot_export",
+     "params": {
+      "iso3": "SYR"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "SYR",
+      "theme": "rainfall",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "SYR",
+      "theme": "idps",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "SYR",
+      "theme": "conflict_events",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "usgs",
+     "params": {
+      "bbox": "35.5,32.0,42.5,37.5",
+      "days": "365",
+      "min_magnitude": "3.0"
+     },
+     "snapshot": true
+    }
+   ],
+   "chat_prompts": [
+    "Download the admin 1 boundaries for Syria from HDX with P-codes.",
+    "Show displaced people (IDPs) for Syria by governorate from HAPI.",
+    "Show earthquakes of magnitude 3 or more in Syria's region over the last year.",
+    "Make an A4 situation report of displacement in Syria with the sources."
+   ],
+   "card": {
+    "expect": "(1) a layer SYR_ADM1_boundary_hdx with the governorates and a P-code field. (2) a displaced-people (IDP) layer from HAPI by governorate with IOM named as the source and its date. (3) earthquakes of magnitude 3 or more in the region over the last year as a point layer coloured by magnitude with magnitude, depth and time (zero events is a valid answer and must be stated). (4) an A4 situation report layout about displacement with the sources.",
+    "pass_if": "IOM is named as the source of displacement figures with its date; the earthquake layer exists when there are events and the reply says plainly when there are none; the layout has sources and the handling note."
+   }
+  },
+  {
+   "id": "CS4-iraq-health-access",
+   "recipe": "facility_access",
+   "iso3": "IRQ",
+   "country": "Iraq",
+   "title": "Iraq: health-facility access, needs and hazards",
+   "story": "Health-facility mapping per governorate in Iraq with the latest IOM displacement figures and the latest rainfall anomaly.",
+   "min_facilities": 300,
+   "area_km2_range": [
+    380000,
+    500000
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "IRQ"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hot_export",
+     "params": {
+      "iso3": "IRQ"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "IRQ",
+      "theme": "rainfall",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "IRQ",
+      "theme": "idps",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    }
+   ],
+   "chat_prompts": [
+    "Download the admin 1 boundaries for Iraq from HDX with P-codes.",
+    "Show displaced people (IDPs) for Iraq by governorate from HAPI."
+   ],
+   "card": {
+    "expect": "(1) a layer IRQ_ADM1_boundary_hdx with the governorates and a P-code field. (2) a displaced-people (IDP) layer from HAPI by governorate with IOM named as the source and its date.",
+    "pass_if": "The P-code join works (the reply says how many governorates matched); the source and date are named."
+   }
+  },
+  {
+   "id": "CS5-lebanon-health-access",
+   "recipe": "facility_access",
+   "iso3": "LBN",
+   "country": "Lebanon",
+   "title": "Lebanon: health-facility access, needs and hazards",
+   "story": "Health-facility mapping per governorate in Lebanon next to IPC food-insecurity figures, displacement and reported conflict-event counts.",
+   "min_facilities": 100,
+   "area_km2_range": [
+    9000,
+    12500
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "LBN"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hot_export",
+     "params": {
+      "iso3": "LBN"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "LBN",
+      "theme": "food_security",
+      "admin_level": "1"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "LBN",
+      "theme": "conflict_events",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    },
+    {
+     "kind": "hapi",
+     "params": {
+      "iso3": "LBN",
+      "theme": "idps",
+      "admin_level": "1"
+     },
+     "snapshot": false
+    }
+   ],
+   "chat_prompts": [
+    "Download the admin 1 boundaries for Lebanon from HDX with P-codes.",
+    "Show food insecurity for Lebanon by governorate from HAPI."
+   ],
+   "card": {
+    "expect": "(1) a layer LBN_ADM1_boundary_hdx with the governorates and a P-code field. (2) a food-insecurity layer from HAPI by governorate with the IPC source and period in the reply.",
+    "pass_if": "The P-code join works; the IPC source and reference period are named; a governorate with no figure is shown as no data."
+   }
+  },
+  {
+   "id": "CS6-middle-east-hazard-watch",
+   "recipe": "hazard_watch",
+   "country": "Middle East (Yemen to Lebanon, Iraq and Syria)",
+   "story": "What hazards are active right now across the region: earthquakes of magnitude 4.5 or more in the last 30 days (USGS), UN-coordinated disaster alerts (GDACS) and NASA EONET natural events. An empty list is a valid, honest answer.",
+   "bbox": [
+    34.0,
+    12.0,
+    60.0,
+    42.0
+   ],
+   "backdrop_iso3": [
+    "YEM",
+    "SYR",
+    "IRQ",
+    "LBN"
+   ],
+   "data": [
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "YEM"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "SYR"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "IRQ"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "cod_ab",
+     "params": {
+      "iso3": "LBN"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "usgs",
+     "params": {
+      "bbox": "34.0,12.0,60.0,42.0",
+      "days": "30",
+      "min_magnitude": "4.5"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "gdacs",
+     "params": {
+      "bbox": "34.0,12.0,60.0,42.0",
+      "min_alert_level": "Green",
+      "days": "60"
+     },
+     "snapshot": true
+    },
+    {
+     "kind": "eonet",
+     "params": {
+      "bbox": "34.0,12.0,60.0,42.0",
+      "days": "30"
+     },
+     "snapshot": true
+    }
+   ],
+   "chat_prompts": [
+    "What earthquakes of magnitude 4.5 or more hit the Middle East (longitude 34 to 60, latitude 12 to 42) in the last 30 days?",
+    "Are there active GDACS disaster alerts in Yemen, Syria, Iraq or Lebanon?",
+    "Make an interactive hazard dashboard for that area with no basemap."
+   ],
+   "title": "Middle East: live hazard watch",
+   "card": {
+    "expect": "(1) a point layer of earthquakes of magnitude 4.5 or more from the last 30 days with magnitude, depth, time and a link to the USGS page, or a plain statement that there were none. (2) GDACS alerts for the area or a plain statement that there are none; no alert is invented. (3) an interactive HTML dashboard written to a file whose path the reply gives, with no basemap.",
+    "pass_if": "The reply never reports an event that is not in a layer and never fills an empty answer; the dashboard file exists and opens; no map tiles are requested."
+   }
+  }
+ ]
+}

@@ -16,11 +16,12 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 import build_full_smoke as full  # noqa: E402
+import crisis_data  # noqa: E402
 import smoke_cards  # noqa: E402
 
 SIX_TOOLS = ("mcp_probe.py", "check_workflow_file.py", "summarize_usage_log.py", "verify_inputs.py")         # the rows say `python 6_tools/...`; PY.bat runs them with QGIS's own Python
 TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
-         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py")
+         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py")
 # mcp_probe.py and check_workflow_file.py: run_smoke_headless imports them from tools/ for rows H22 to H24; with them only in 6_tools/ those rows
 # ended in ModuleNotFoundError when the package ran (found by the rc13 test audit, 2026-12-10).
 
@@ -99,6 +100,10 @@ BEFORE THE RUN (once, by you, because it needs secrets and choices an agent shou
   8. STAY FOR THE FIRST 5 MINUTES. The Claude app asks your permission once per app per session ("Allow for this session"): allow QGIS, File Explorer and Task Manager when asked. Browsers are look-only and terminals
      click-only for the agent (fixed by the app), so rows that need them are skipped or marked Partial. Windows may ask "Open File - Security Warning" for the first .bat: choose Run.
 
+LIVE CRISIS DATA (added 2026-12-17, PLAN-092)
+  RUN_CRISIS.bat runs six scenarios on real, current open data (Yemen, Ukraine, Syria, Iraq, Lebanon, a regional hazard watch) with no model: results\\crisis\\SUMMARY.md, one folder per scenario with the map
+  picture, the dashboard and ATTRIBUTION.md. A dated snapshot is used only for an item whose live service failed, and every result says which. RUN_EVERYTHING runs it too. The agent also has six live-data rows (L1 to L6).
+
 THE RUN
   1. RUN_HEADLESS.bat dry   (one row, under a minute)   then   RUN_HEADLESS.bat   (all {m} rows). Open results\\SUMMARY.md.
   2. Open the Claude desktop app, choose Haiku, switch computer use on, fill the two <...> lines of FIRST_MESSAGE.txt (the package folder and the model name) and send it as the first message (HAIKU_PROMPT.md is the same instructions without the opening lines). Haiku opens RUN_EVERYTHING.bat itself (or you double-click it first).
@@ -158,6 +163,19 @@ set QGIS=C:\\Program Files\\QGIS 4.2.3
 if not exist "%QGIS%\\bin\\python-qgis.bat" for /d %%D in ("C:\\Program Files\\QGIS*") do if exist "%%D\\bin\\python-qgis.bat" set QGIS=%%D
 if not exist "%QGIS%\\bin\\python-qgis.bat" (echo Cannot find python-qgis.bat. Edit the QGIS line of this file. & exit /b 2)
 call "%QGIS%\\bin\\python-qgis.bat" %*
+"""
+
+CRISIS = """@echo off
+rem RUN_CRISIS.bat [cache]: the live crisis scenarios (Yemen, Ukraine, Syria, Iraq, Lebanon, regional hazard watch) with QGIS's own Python: real data from HDX, OCHA HAPI, USGS, GDACS and NASA EONET,
+rem each item falling back to a dated snapshot only if its live service fails. Writes results\\crisis\\ (RESULTS.csv, SUMMARY.md, provenance.json and, per scenario, the map picture, dashboard and ATTRIBUTION.md).
+set PKG=%~dp0
+set QGIS=C:\\Program Files\\QGIS 4.2.3
+if not exist "%QGIS%\\bin\\python-qgis.bat" for /d %%D in ("C:\\Program Files\\QGIS*") do if exist "%%D\\bin\\python-qgis.bat" set QGIS=%%D
+if not exist "%QGIS%\\bin\\python-qgis.bat" (echo Cannot find python-qgis.bat. Edit the QGIS line of this file. & exit /b 2)
+set MODE=live
+if /i "%1"=="cache" set MODE=cache
+call "%QGIS%\\bin\\python-qgis.bat" "%PKG%tools\\crisis_scenarios.py" --out "%PKG%results\\crisis" --plugin-src "%PKG%plugin" --mode %MODE%
+echo Exit code %errorlevel%. Now open results\\crisis\\SUMMARY.md.
 """
 
 RECORD = """@echo off
@@ -234,7 +252,8 @@ def build(plugin_zip, out_dir):
     v = full.v2.version()
     if f"_v{v}.zip" not in plugin_zip.name:
         raise SystemExit(f"{plugin_zip.name} is not the {v} build")
-    rows = full.all_rows(full.load())
+    crisis_spec = json.loads((REPO / "docs" / "CRISIS_SCENARIOS.json").read_text(encoding="utf-8"))
+    rows = full.all_rows(full.load()) + crisis_data.card_rows(crisis_spec)           # PLAN-092: the live-data rows (session G) follow the rows of sessions A to F
     mm, machine_rows = machine_map()
     cards = smoke_cards.make_cards(rows, mm)
     unknown = sorted(set(mm) - {r["id"] for r in rows})
@@ -259,7 +278,7 @@ def build(plugin_zip, out_dir):
             z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=PROMPT))
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards) + "\n")
-            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT.bat", AUTOPILOT)):
+            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT.bat", AUTOPILOT), ("RUN_CRISIS.bat", CRISIS)):
                 z.writestr(f"{top}/{name}", text.replace("\n", "\r\n"))
             for t in TOOLS:
                 z.write(HERE / t, f"{top}/tools/{t}")
@@ -273,6 +292,9 @@ def build(plugin_zip, out_dir):
                 z.write(HERE / t, f"{top}/6_tools/{t}")
             z.write(HERE / "layout_check_script.py", f"{top}/2_layout_check/layout_check_script.py")
             z.write(REPO / "docs" / "AGENT_RUN_ROWS.json", f"{top}/docs/AGENT_RUN_ROWS.json")
+            z.write(REPO / "docs" / "CRISIS_SCENARIOS.json", f"{top}/docs/CRISIS_SCENARIOS.json")                # PLAN-092: the live crisis scenarios and their snapshots
+            for p in sorted((HERE / "crisis_cache").glob("*")):
+                z.write(p, f"{top}/tools/crisis_cache/{p.name}")
             for p in sorted((REPO / "src" / "cartogen_ai").rglob("*")):
                 if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
                     z.write(p, f"{top}/plugin/cartogen_ai/{p.relative_to(REPO / 'src' / 'cartogen_ai').as_posix()}")

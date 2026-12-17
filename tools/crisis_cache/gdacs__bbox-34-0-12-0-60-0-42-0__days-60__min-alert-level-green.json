@@ -1,0 +1,25 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:54Z",
+  "kind": "gdacs",
+  "params": {
+   "bbox": "34.0,12.0,60.0,42.0",
+   "days": "60",
+   "min_alert_level": "Green"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "alerts": [],
+  "bbox": [
+   34.0,
+   12.0,
+   60.0,
+   42.0
+  ],
+  "country": null,
+  "days": 60,
+  "min_alert_level": "Green",
+  "success": true
+ }
+}

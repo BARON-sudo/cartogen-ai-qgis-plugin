@@ -1,0 +1,225 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:30Z",
+  "kind": "hapi",
+  "params": {
+   "admin_level": "1",
+   "iso3": "YEM",
+   "theme": "food_security"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "actual_level": 1,
+  "areas": {
+   "YE11": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Ibb",
+    "people_analysed": 3329147.0,
+    "people_ipc3plus": 1562623.0,
+    "share_ipc3plus_pct": 46.9
+   },
+   "YE12": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Abyan",
+    "people_analysed": 654102.0,
+    "people_ipc3plus": 328220.0,
+    "share_ipc3plus_pct": 50.2
+   },
+   "YE13": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Sana'a City",
+    "people_analysed": 3849871.0,
+    "people_ipc3plus": 1684954.0,
+    "share_ipc3plus_pct": 43.8
+   },
+   "YE14": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Al Bayda",
+    "people_analysed": 4355020.0,
+    "people_ipc3plus": 2321907.0,
+    "share_ipc3plus_pct": 53.3
+   },
+   "YE15": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Ta'iz",
+    "people_analysed": 1989300.0,
+    "people_ipc3plus": 990316.0,
+    "share_ipc3plus_pct": 49.8
+   },
+   "YE16": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Al Jawf",
+    "people_analysed": 86163.0,
+    "people_ipc3plus": 47390.0,
+    "share_ipc3plus_pct": 55.0
+   },
+   "YE17": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Hajjah",
+    "people_analysed": 2688497.0,
+    "people_ipc3plus": 1524999.0,
+    "share_ipc3plus_pct": 56.7
+   },
+   "YE18": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Al Hodeidah",
+    "people_analysed": 182023.0,
+    "people_ipc3plus": 88417.0,
+    "share_ipc3plus_pct": 48.6
+   },
+   "YE19": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Hadramawt",
+    "people_analysed": 1788938.0,
+    "people_ipc3plus": 766401.0,
+    "share_ipc3plus_pct": 42.8
+   },
+   "YE20": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Dhamar",
+    "people_analysed": 2382512.0,
+    "people_ipc3plus": 1091390.0,
+    "share_ipc3plus_pct": 45.8
+   },
+   "YE21": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Shabwah",
+    "people_analysed": 736351.0,
+    "people_ipc3plus": 359160.0,
+    "share_ipc3plus_pct": 48.8
+   },
+   "YE22": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Sa'dah",
+    "people_analysed": 1306831.0,
+    "people_ipc3plus": 660810.0,
+    "share_ipc3plus_pct": 50.6
+   },
+   "YE23": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Sana'a",
+    "people_analysed": 1617970.0,
+    "people_ipc3plus": 717707.0,
+    "share_ipc3plus_pct": 44.4
+   },
+   "YE24": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Aden",
+    "people_analysed": 1345139.0,
+    "people_ipc3plus": 612853.0,
+    "share_ipc3plus_pct": 45.6
+   },
+   "YE25": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Lahj",
+    "people_analysed": 1182915.0,
+    "people_ipc3plus": 554886.0,
+    "share_ipc3plus_pct": 46.9
+   },
+   "YE26": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Ma'rib",
+    "people_analysed": 1632530.0,
+    "people_ipc3plus": 815468.0,
+    "share_ipc3plus_pct": 50.0
+   },
+   "YE27": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Al Mahwit",
+    "people_analysed": 841568.0,
+    "people_ipc3plus": 418922.0,
+    "share_ipc3plus_pct": 49.8
+   },
+   "YE28": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Al Maharah",
+    "people_analysed": 223774.0,
+    "people_ipc3plus": 100719.0,
+    "share_ipc3plus_pct": 45.0
+   },
+   "YE29": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Amran",
+    "people_analysed": 1252713.0,
+    "people_ipc3plus": 665336.0,
+    "share_ipc3plus_pct": 53.1
+   },
+   "YE30": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Ad Dali'",
+    "people_analysed": 576193.0,
+    "people_ipc3plus": 287970.0,
+    "share_ipc3plus_pct": 50.0
+   },
+   "YE31": {
+    "as_of": "2025-08-31",
+    "ipc_type": "current",
+    "name": "Raymah",
+    "people_analysed": 616000.0,
+    "people_ipc3plus": 310901.0,
+    "share_ipc3plus_pct": 50.5
+   },
+   "YE32": {
+    "as_of": "2026-05-31",
+    "ipc_type": "current",
+    "name": "Socotra",
+    "people_analysed": 82013.0,
+    "people_ipc3plus": 28705.0,
+    "share_ipc3plus_pct": 35.0
+   },
+   "YEM-XXX": {
+    "as_of": "2022-05-31",
+    "ipc_type": "current",
+    "name": "Yemen",
+    "people_analysed": 31707000.0,
+    "people_ipc3plus": 17365500.0,
+    "share_ipc3plus_pct": 54.8
+   }
+  },
+  "country": "YEM",
+  "kind": "area",
+  "label": "Food insecurity (IPC phase 3+)",
+  "period_end": "2026-05-31",
+  "period_start": "2022-01-01",
+  "primary": "people_ipc3plus",
+  "requested_level": 1,
+  "resource_ids": [
+   "34b4c740-4af5-4ba0-9652-c5f2a42129e4"
+  ],
+  "rolled_up": false,
+  "rolled_up_areas": [],
+  "rows_read": 5541,
+  "sources": [
+   {
+    "data_updated": "2026-12-15",
+    "dataset": "Global: Acute Food Insecurity Country Data",
+    "hdx_link": "https://data.humdata.org/dataset/7a7e7428-b8d7-4d2e-91d3-19100500e016",
+    "provider": "Integrated Food Security Phase Classification (IPC)"
+   }
+  ],
+  "success": true,
+  "theme": "food_security",
+  "truncated": false
+ }
+}

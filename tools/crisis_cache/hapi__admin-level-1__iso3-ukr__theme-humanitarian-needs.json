@@ -1,0 +1,166 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:39Z",
+  "kind": "hapi",
+  "params": {
+   "admin_level": "1",
+   "iso3": "UKR",
+   "theme": "humanitarian_needs"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "actual_level": 1,
+  "areas": {
+   "UA05": {
+    "as_of": "2025-12-08",
+    "name": "Vinnytska",
+    "people_in_need": 322290.0
+   },
+   "UA07": {
+    "as_of": "2025-12-08",
+    "name": "Volynska",
+    "people_in_need": 128029.0
+   },
+   "UA12": {
+    "as_of": "2025-12-08",
+    "name": "Dnipropetrovska",
+    "people_in_need": 1846204.0
+   },
+   "UA14": {
+    "as_of": "2025-12-08",
+    "name": "Donetska",
+    "people_in_need": 538397.0
+   },
+   "UA18": {
+    "as_of": "2025-12-08",
+    "name": "Zhytomyrska",
+    "people_in_need": 226884.0
+   },
+   "UA21": {
+    "as_of": "2025-12-08",
+    "name": "Zakarpatska",
+    "people_in_need": 299400.0
+   },
+   "UA23": {
+    "as_of": "2025-12-08",
+    "name": "Zaporizka",
+    "people_in_need": 1013822.0
+   },
+   "UA26": {
+    "as_of": "2025-12-08",
+    "name": "Ivano-Frankivska",
+    "people_in_need": 219500.0
+   },
+   "UA32": {
+    "as_of": "2025-12-08",
+    "name": "Kyivska",
+    "people_in_need": 738023.0
+   },
+   "UA35": {
+    "as_of": "2025-12-08",
+    "name": "Kirovohradska",
+    "people_in_need": 251205.0
+   },
+   "UA44": {
+    "as_of": "2025-12-08",
+    "name": "Luhanska",
+    "people_in_need": 339253.0
+   },
+   "UA46": {
+    "as_of": "2025-12-08",
+    "name": "Lvivska",
+    "people_in_need": 417346.0
+   },
+   "UA48": {
+    "as_of": "2025-12-08",
+    "name": "Mykolaivska",
+    "people_in_need": 545163.0
+   },
+   "UA51": {
+    "as_of": "2025-12-08",
+    "name": "Odeska",
+    "people_in_need": 942736.0
+   },
+   "UA53": {
+    "as_of": "2025-12-08",
+    "name": "Poltavska",
+    "people_in_need": 366696.0
+   },
+   "UA56": {
+    "as_of": "2025-12-08",
+    "name": "Rivnenska",
+    "people_in_need": 113107.0
+   },
+   "UA59": {
+    "as_of": "2025-12-08",
+    "name": "Sumska",
+    "people_in_need": 588793.0
+   },
+   "UA61": {
+    "as_of": "2025-12-08",
+    "name": "Ternopilska",
+    "people_in_need": 191598.0
+   },
+   "UA63": {
+    "as_of": "2025-12-08",
+    "name": "Kharkivska",
+    "people_in_need": 1543942.0
+   },
+   "UA65": {
+    "as_of": "2025-12-08",
+    "name": "Khersonska",
+    "people_in_need": 141209.0
+   },
+   "UA68": {
+    "as_of": "2025-12-08",
+    "name": "Khmelnytska",
+    "people_in_need": 268026.0
+   },
+   "UA71": {
+    "as_of": "2025-12-08",
+    "name": "Cherkaska",
+    "people_in_need": 277143.0
+   },
+   "UA73": {
+    "as_of": "2025-12-08",
+    "name": "Chernivetska",
+    "people_in_need": 127824.0
+   },
+   "UA74": {
+    "as_of": "2025-12-08",
+    "name": "Chernihivska",
+    "people_in_need": 361071.0
+   },
+   "UA80": {
+    "as_of": "2025-12-08",
+    "name": "Kyiv",
+    "people_in_need": 901205.0
+   }
+  },
+  "country": "UKR",
+  "kind": "area",
+  "label": "People in need",
+  "period_end": "2025-12-08",
+  "period_start": "2025-01-01",
+  "primary": "people_in_need",
+  "requested_level": 1,
+  "resource_ids": [
+   "22093993-e23b-45c8-b84f-61e4a414ebbb"
+  ],
+  "rolled_up": false,
+  "rolled_up_areas": [],
+  "rows_read": 542,
+  "sources": [
+   {
+    "data_updated": "2025-12-01",
+    "dataset": "Global Humanitarian Programme Cycle, Humanitarian Needs",
+    "hdx_link": "https://data.humdata.org/dataset/8326ed53-8f3a-47f9-a2aa-83ab4ecee476",
+    "provider": "OCHA Humanitarian Programme Cycle Tools (HPC Tools)"
+   }
+  ],
+  "success": true,
+  "theme": "humanitarian_needs",
+  "truncated": false
+ }
+}

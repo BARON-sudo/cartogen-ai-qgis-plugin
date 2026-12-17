@@ -1,0 +1,23 @@
+{
+ "_cache": {
+  "features": 1392,
+  "fetched_at": "2026-12-17T17:28:58Z",
+  "file": "hot_export__iso3-lbn.geojson.gz",
+  "kind": "hot_export",
+  "params": {
+   "iso3": "LBN"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "dataset": "hotosm_lbn_health_facilities",
+  "dataset_modified": "2026-12-03",
+  "dataset_title": "Health Facilities of Lebanon",
+  "iso3": "LBN",
+  "licence": "Open Database License (ODC-ODbL)",
+  "organization": "Humanitarian OpenStreetMap Team (HOT)",
+  "page_url": "https://data.humdata.org/dataset/hotosm_lbn_health_facilities",
+  "source_url": "https://production-raw-data-api.s3.amazonaws.com/ISO3/LBN/health_facilities/hotosm_lbn_health_facilities_osm_geojson.zip",
+  "success": true
+ }
+}
