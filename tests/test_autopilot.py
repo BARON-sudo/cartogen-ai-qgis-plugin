@@ -889,6 +889,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestTrial2Fixes(unittest.TestCase):
+    """PC trial 2 (2026-12-17): Codex 0.178.0 rejected approval requests, wandered into package scripts, and a maximised QGIS on a 1280x720 screen counted as off-screen."""
+
+    def test_codex_runs_with_approvals_off(self):
+        self.assertIn('approval_policy="never"', drivers.CliDriver.TEMPLATES["codex"])
+
+    def test_a_window_bigger_than_the_screen_is_not_offscreen(self):
+        screen = (0, 0, 1280, 720)
+        self.assertFalse(qgis_ctl.offscreen((-8, -8, 1288, 728), screen))
+        self.assertFalse(qgis_ctl.offscreen((0, 0, 1600, 900), screen))             # 64 percent of its own area, but it fills the screen
+        self.assertTrue(qgis_ctl.offscreen((1400, 100, 1800, 400), screen))
+        self.assertTrue(qgis_ctl.offscreen((-380, 100, 20, 400), screen))
+
+    def test_prompt_keeps_the_tester_on_the_card(self):
+        text = prompt.system_prompt("C:/pkg", entries=prompt.load_playbook(), tool_cmd="python run", card_text="card")
+        self.assertIn("STAY ON THE CARD", text)
+        self.assertIn("do not run python", text)
+
+
 class TestPowerShellQuotingAndCodexChoice(unittest.TestCase):
     """PC run 2026-12-17: PowerShell 5.1 dropped the inner quotes of --json, the selftest looked for codex's `exec` flags in `codex --help`, and an older bundled codex shadowed the newer one."""
 

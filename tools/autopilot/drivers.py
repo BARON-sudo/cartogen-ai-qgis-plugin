@@ -138,7 +138,10 @@ class CliDriver(Driver):
     TEMPLATES: ClassVar[dict] = {
         # {prompt} is passed as ONE argument, {package} is the package folder. Flags are the documented ones (Codex: learn.chatgpt.com/docs/non-interactive-mode: `codex exec`, `--sandbox danger-full-access`,
         # `--json`; Gemini CLI: `--prompt`, `--yolo`); `run_autopilot.py selftest` checks each against `--help`, and extra flags (model, reasoning effort) can be added with --codex-args / --gemini-args.
-        "codex": ["codex", "exec", "--sandbox", "danger-full-access", "--skip-git-repo-check", "--json", "-C", "{package}", "{prompt}"],
+        # `-c approval_policy="never"`: PC trial 2 (2026-12-17, codex-cli 0.178.0) printed "This thread is configured to ask a human for approval. codex exec runs non-interactively and
+        # immediately rejects approval requests", so every approval-gated step (screen control, a script) was refused and the tester wandered. A config override works on `exec` whatever
+        # the global flags are; the sandbox flag still bounds what it can touch. Unverified against 0.178 on the PC until the next run.
+        "codex": ["codex", "exec", "--sandbox", "danger-full-access", "-c", 'approval_policy="never"', "--skip-git-repo-check", "--json", "-C", "{package}", "{prompt}"],
         "gemini": ["gemini", "--yolo", "--prompt", "{prompt}"],
     }
     HELP_FLAGS: ClassVar[dict] = {"codex": ("--sandbox", "--json"), "gemini": ("--prompt", "--yolo")}

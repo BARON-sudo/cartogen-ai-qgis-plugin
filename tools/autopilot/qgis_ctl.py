@@ -74,7 +74,12 @@ def offscreen(rect, screen, min_visible=0.5):
         return False
     vis_w = max(0, min(right, screen[2]) - max(left, screen[0]))
     vis_h = max(0, min(bottom, screen[3]) - max(top, screen[1]))
-    return (vis_w * vis_h) / area < min_visible
+    visible = vis_w * vis_h
+    screen_area = max(0, screen[2] - screen[0]) * max(0, screen[3] - screen[1])
+    if screen_area and visible / screen_area >= 0.9:
+        return False                                  # a window bigger than the screen (QGIS maximised on a 1280x720 PC) fills it: that is not "off screen"; moving it each poll
+                                                      # made the harness report an off-screen dialog and restart QGIS (PC trial 2, 2026-12-17)
+    return visible / area < min_visible
 
 
 def centred(rect, screen):
