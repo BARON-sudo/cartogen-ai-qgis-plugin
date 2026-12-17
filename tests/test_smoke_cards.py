@@ -3,7 +3,6 @@ a result cannot be recorded without a started row, a result line is written only
 tells the agent to type a console command (the 2026-11-13/14 run failed on exactly that)."""
 import csv
 import json
-import os
 import sys
 import tempfile
 import unittest
