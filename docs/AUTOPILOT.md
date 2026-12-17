@@ -46,3 +46,6 @@ A PASS is VERIFIED only with the watcher's window picture and layer table (and, 
 
 ## Not verified (said plainly)
 Everything is tested offline with fakes (`tests/test_autopilot.py`): the failure rules, the consent guard, QGIS control, the CLI driver against fake processes (live usage limit, early finish, idle, timeout, QGIS crash), and the whole runner against a fake package. No real desktop, no Windows, no real Codex or Gemini run has happened from the cloud session, so the first real run is the check: the Win32 window list, how well each CLI does the cards on a real screen, and the exact CLI flags (`selftest` checks the flags against `--help`). See PLAN-085.
+
+## Windows PowerShell and the newest CLI (2026-12-17)
+The tester calls the harness tools as `tool <name> --set key=value --set key2="text"`; PowerShell 5.1 strips the inner quotes of `--json '{...}'`, so JSON on the command line is no longer used (`--json-file PATH` and `--json -` still work). The selftest lists every `codex` on PATH, uses the newest, and says which others it ignored; point to one with `--codex-path PATH` or the `AUTOPILOT_CODEX` variable (same for gemini). Codex's flags are checked in `codex exec --help`.

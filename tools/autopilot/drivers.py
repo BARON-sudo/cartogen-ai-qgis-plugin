@@ -11,6 +11,7 @@ What the harness adds around the CLI process (the same safety net for every CLI 
 Nothing here has run against the real CLIs from the cloud session: the loop is tested with fake processes (tests/test_autopilot.py). The first real run is the check, see the plan."""
 import contextlib
 import json
+import shutil
 import os
 import re
 import subprocess
@@ -80,6 +81,59 @@ def parse_usage(text):
     return total
 
 
+_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def parse_version(text):
+    """(major, minor, patch) from the first x.y.z in a `--version` output, or None. Pure."""
+    m = _VERSION.search(text or "")
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def pick_newest(found):
+    """The path with the highest version from [(path, version_or_None)], first on PATH winning a tie; a path whose version could not be read comes last. None when empty. Pure.
+
+    PC run 2026-12-17: the Codex desktop app's bundled codex 0.173.0 sat earlier on PATH than the npm install of 0.178.0, so `shutil.which` found the old one and the run used it."""
+    best = None
+    for path, version in found:
+        if best is None or (version or (-1,)) > (best[1] or (-1,)):
+            best = (path, version)
+    return best[0] if best else None
+
+
+def candidates_on_path(name, path_value=None, which=shutil.which):
+    """Every runnable `name` on PATH in PATH order (not just the first), one per folder, each only once. Windows extensions are handled by `which` itself."""
+    seen, out = set(), []
+    for folder in (path_value if path_value is not None else os.environ.get("PATH", "")).split(os.pathsep):
+        if not folder:
+            continue
+        found = which(name, path=folder)
+        key = os.path.normcase(os.path.realpath(found)) if found else None
+        if found and key not in seen:
+            seen.add(key)
+            out.append(found)
+    return out
+
+
+def find_cli(name, override="", run=subprocess.run, candidates=None):
+    """(path, version, others): the CLI to use. An explicit `override` (the --codex-path flag or the AUTOPILOT_CODEX / AUTOPILOT_GEMINI environment variable) wins; otherwise the newest version on PATH.
+    `others` lists the other copies found as (path, version) so the selftest can say which one shadows which. (None, None, []) when there is none."""
+    chosen = override or os.environ.get(f"AUTOPILOT_{name.upper()}", "")
+    if chosen:
+        return chosen, _version_of(chosen, run), []
+    found = [(p, _version_of(p, run)) for p in (candidates if candidates is not None else candidates_on_path(name))]
+    best = pick_newest(found)
+    return best, dict(found).get(best) if best else None, [f for f in found if f[0] != best]
+
+
+def _version_of(path, run=subprocess.run):
+    try:
+        out = run([path, "--version"], capture_output=True, text=True, timeout=30, check=False)
+        return parse_version((out.stdout or "") + " " + (out.stderr or ""))
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 class CliDriver(Driver):
     TEMPLATES: ClassVar[dict] = {
         # {prompt} is passed as ONE argument, {package} is the package folder. Flags are the documented ones (Codex: learn.chatgpt.com/docs/non-interactive-mode: `codex exec`, `--sandbox danger-full-access`,
@@ -88,10 +142,14 @@ class CliDriver(Driver):
         "gemini": ["gemini", "--yolo", "--prompt", "{prompt}"],
     }
     HELP_FLAGS: ClassVar[dict] = {"codex": ("--sandbox", "--json"), "gemini": ("--prompt", "--yolo")}
+    # `--json` belongs to the `exec` subcommand, so Codex's flags are looked up in `codex exec --help`; `codex --help` does not list it (PC run 2026-12-17: a false "missing --json").
+    HELP_ARGS: ClassVar[dict] = {"codex": ("exec", "--help"), "gemini": ("--help",)}
 
-    def __init__(self, which="codex", template=None, extra_args=(), popen=subprocess.Popen, clock=time.monotonic, sleep=time.sleep, kill=kill_tree, env_extra=None):
+    def __init__(self, which="codex", template=None, extra_args=(), popen=subprocess.Popen, clock=time.monotonic, sleep=time.sleep, kill=kill_tree, env_extra=None, path=None):
         self.which = which
         base = list(template or self.TEMPLATES[which])
+        if path:
+            base[0] = path
         self.template = base[:-1] + list(extra_args) + base[-1:]         # extra flags go before the prompt, which stays last
         self.popen, self.clock, self.sleep, self.kill, self.env_extra = popen, clock, sleep, kill, env_extra or {}
         self.name = f"cli:{which}"

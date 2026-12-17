@@ -827,11 +827,16 @@ class TestEntryPoint(_Base):
         from unittest import mock
 
         import run_autopilot as ra
-        with mock.patch("shutil.which", lambda n: "/x/" + n):
+        with mock.patch.object(drivers, "find_cli", lambda n, override="": ("/x/" + n, (1, 0, 0), [])):
             chain = ra.build_providers(SimpleNamespace(providers="codex,gemini,haiku", codex_args="-m small -c effort=low", gemini_args=""))
         self.assertEqual([d.name for d in chain], ["cli:codex", "cli:gemini"])        # an old 'haiku' entry is refused, not honoured
         self.assertEqual(chain[0].template[-5:-1], ["-m", "small", "-c", "effort=low"])
         self.assertEqual(chain[0].template[-1], "{prompt}")
+
+    def test_the_chosen_cli_path_replaces_the_program_name_in_the_command(self):
+        d = drivers.CliDriver("codex", path="C:/npm/codex.cmd")
+        self.assertEqual(d.argv("P", "/pkg")[0], "C:/npm/codex.cmd")
+        self.assertEqual(d.argv("P", "/pkg")[-1], "P")
 
     def test_tool_subcommand_records_for_the_current_row(self):
         import io
@@ -882,3 +887,61 @@ class TestInThePackage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPowerShellQuotingAndCodexChoice(unittest.TestCase):
+    """PC run 2026-12-17: PowerShell 5.1 dropped the inner quotes of --json, the selftest looked for codex's `exec` flags in `codex --help`, and an older bundled codex shadowed the newer one."""
+
+    def test_set_pairs_need_no_json_quoting(self):
+        import run_autopilot as ra
+        args = ra.tool_arguments("{}", ["status=PASS", "note=a note, with: punctuation", "observations=saw the layer", "append=false"])
+        self.assertEqual(args, {"status": "PASS", "note": "a note, with: punctuation", "observations": "saw the layer", "append": False})
+
+    def test_json_from_a_file_and_from_stdin_and_the_old_inline_form_all_work(self):
+        import io
+
+        import run_autopilot as ra
+        f = Path(tempfile.mkdtemp(), "a.json")
+        f.write_text("\ufeff" + json.dumps({"status": "FAIL", "note": "n"}), encoding="utf-8")          # a BOM, as Windows PowerShell's Out-File writes
+        self.assertEqual(ra.tool_arguments("{}", [], str(f)), {"status": "FAIL", "note": "n"})
+        self.assertEqual(ra.tool_arguments("-", [], "", io.StringIO('{"status": "SKIP"}')), {"status": "SKIP"})
+        self.assertEqual(ra.tool_arguments('{"status": "PASS"}'), {"status": "PASS"})
+        self.assertEqual(ra.tool_arguments('{"status": "PASS"}', ["status=FAIL"]), {"status": "FAIL"})         # --set wins
+
+    def test_quotes_lost_by_powershell_give_a_message_that_names_the_fix(self):
+        import run_autopilot as ra
+        with self.assertRaises(ValueError) as cm:
+            ra.tool_arguments("{status:PASS,note:x}")
+        self.assertIn("--set", str(cm.exception))
+        with self.assertRaises(ValueError):
+            ra.tool_arguments("{}", ["no equals sign"])
+
+    def test_the_prompt_tells_the_cli_to_use_set_not_inline_json(self):
+        text = prompt.system_prompt("/pkg", entries={}, tool_cmd="python run_autopilot.py tool")
+        self.assertIn("--set key=value", text)
+        self.assertNotIn("--json '{{", text)
+
+    def test_the_newest_codex_wins_over_an_earlier_older_one_and_an_override_wins_over_both(self):
+        self.assertEqual(drivers.parse_version("codex-cli 0.178.0"), (0, 178, 0))
+        self.assertIsNone(drivers.parse_version("no version here"))
+        self.assertEqual(drivers.pick_newest([("/app/codex", (0, 173, 0)), ("/npm/codex", (0, 178, 0))]), "/npm/codex")
+        self.assertEqual(drivers.pick_newest([("/a", (0, 9, 0)), ("/b", (0, 10, 0))]), "/b")                  # numbers, not text
+        self.assertEqual(drivers.pick_newest([("/a", None), ("/b", (0, 1, 0))]), "/b")
+        self.assertEqual(drivers.pick_newest([("/first", (1, 0, 0)), ("/second", (1, 0, 0))]), "/first")
+        self.assertIsNone(drivers.pick_newest([]))
+        versions = {"/app/codex": "codex-cli 0.173.0", "/npm/codex": "codex-cli 0.178.0"}
+
+        def fake_run(argv, **_kw):
+            return SimpleNamespace(stdout=versions[argv[0]], stderr="")
+        path, version, others = drivers.find_cli("codex", run=fake_run, candidates=["/app/codex", "/npm/codex"])
+        self.assertEqual((path, version, others), ("/npm/codex", (0, 178, 0), [("/app/codex", (0, 173, 0))]))
+        self.assertEqual(drivers.find_cli("codex", override="/mine/codex", run=lambda argv, **_kw: SimpleNamespace(stdout="codex-cli 0.1.0", stderr=""))[0], "/mine/codex")
+
+    def test_every_codex_on_the_path_is_listed_once_in_path_order(self):
+        found = {"/a": "/a/codex", "/b": "/b/codex", "/c": "/a/codex"}
+        out = drivers.candidates_on_path("codex", os.pathsep.join(["/a", "/b", "", "/c", "/none"]), which=lambda name, path: found.get(path))
+        self.assertEqual(out, ["/a/codex", "/b/codex"])
+
+    def test_codex_flags_are_looked_up_in_exec_help(self):
+        self.assertEqual(drivers.CliDriver.HELP_ARGS["codex"], ("exec", "--help"))
+        self.assertEqual(drivers.CliDriver.HELP_ARGS["gemini"], ("--help",))

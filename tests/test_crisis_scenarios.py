@@ -245,5 +245,16 @@ class TestPure(unittest.TestCase):
             self.assertIn(part, text)
 
 
+class TestBootKeepsTheApplicationAlive(unittest.TestCase):
+    def test_main_keeps_the_qgis_application_object(self):
+        """Dropping boot_qgis()'s return value freed QgsApplication at once; the first QgsProject.instance().clear() then crashed with an access violation on Windows QGIS 4.2.3
+        (2026-12-17). Linux CI cannot see it, so the source is checked."""
+        import re
+        text = (ROOT / "tools" / "crisis_scenarios.py").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"^\s*rsh\.boot_qgis\(\)\s*$", text, re.M), "boot_qgis() result must be kept")
+        self.assertRegex(text, r"app = rsh\.boot_qgis\(\)")
+        self.assertIn("app.exitQgis()", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,7 +27,7 @@ def system_prompt(package, entries=None, tool_cmd="", card_text=""):
     tools = "\n".join(f"  {name} {TOOL_HELP[name]}" for name in TOOL_HELP)
     card = f"\nTHE CARD FOR THIS ROW\n{card_text}\n" if card_text else ""
     return f"""You are the tester for the Cartogen AI plugin in QGIS on this PC. The owner has authorised this whole test and is not available: do not ask questions, do not wait for confirmation, decide and act.
-You test ONE row, using your computer-use skill (screen, mouse, keyboard) and these harness tools, run from the shell as:  {tool_cmd} <tool> --json '{{...}}'
+You test ONE row, using your computer-use skill (screen, mouse, keyboard) and these harness tools, run from the shell as:  {tool_cmd} <tool> --set key=value --set key2="a value with spaces"  (one --set for each field listed below; never write JSON on the command line, Windows PowerShell removes its quotes; for a long text put it in a file inside the package and pass --json-file PATH)
 {tools}
 
 WHAT YOU MAY DO (granted once by the owner at the start): use the screen, mouse and keyboard; read and write files inside the package folder {package}; start, stop and restart QGIS through the qgis tool; change the Cartogen AI settings and QGIS project settings that the card tells you to (note each change, put it back at the end unless the card says otherwise).
