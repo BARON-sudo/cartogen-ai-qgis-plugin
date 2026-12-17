@@ -235,9 +235,9 @@ def row_files_dir(row_id):
     return f"<SHORT>\\{row_setup.code(row_id)}"
 
 
-def fill(text, package, platform=sys.platform):
+def fill(text, package, platform=sys.platform, root=None):
     """The card text with <PACKAGE> (the package folder) and <SHORT> (the short row-files root) filled in. Pure."""
-    root = row_setup.short_root(package, platform=platform)
+    root = root or row_setup.short_root(package, platform=platform)
     sep = "\\" if str(platform).startswith("win") else "/"          # the cards are written with backslashes; on a non-Windows host the joint after the short root must be that host's own (CI-live found 'short\\C6')
     return str(text).replace("<SHORT>\\", root + sep).replace("<SHORT>", root).replace("<PACKAGE>", package)
 

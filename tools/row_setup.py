@@ -405,17 +405,17 @@ def apply(card, package, root, results, skip_render=False, iface=None):
         images.extend(show_layout_pages(package, row_id, problems))
     out["notes"] = describe(row_id, files)
     out["ok"] = not problems
-    out["card"] = card_with_setup(card, package, problems)
+    out["card"] = card_with_setup(card, package, problems, root)
     return out
 
 
-def card_with_setup(card, package, problems):
+def card_with_setup(card, package, problems, root=None):
     """The card text the tester reads (the card already starts with what the script did), plus what the script could NOT do. Pure given smoke_cards (imported here to avoid a cycle at import time)."""
     import smoke_cards
-    text = smoke_cards.fill(smoke_cards.card_text(card), package)
+    text = smoke_cards.fill(smoke_cards.card_text(card), package, root=root)
     if problems:
         text += "\nTHE SCRIPT COULD NOT DO: " + "; ".join(problems) + ". If a step of the card depends on that, write SKIP with these words instead of working around it.\n"
-    return text + "\nWhen you are done write ONE line into " + os.path.join(short_root(package), SHORT_RESULT) + " in the form:  STATUS | note | what you did and saw   (STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
+    return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  STATUS | note | what you did and saw   (STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
 
 
 def show_layout_pages(package, row_id, problems):
