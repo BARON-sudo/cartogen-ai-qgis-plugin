@@ -84,7 +84,7 @@ class TestRowSetupInRealQgis(unittest.TestCase):
         self.only_the_chat_problem(self.setup_row("C5-copy-features"))
         scratch = QgsProject.instance().mapLayersByName("admin_copy")[0]
         self.assertEqual(scratch.featureCount(), 0)
-        self.assertEqual([f.name() for f in scratch.fields()], ["admin_name", "population"])
+        self.assertEqual([f.name() for f in scratch.fields() if f.name() != "fid"], ["admin_name", "population"])        # a GeoPackage always adds its own fid key
         self.assertEqual(scratch.crs(), QgsProject.instance().mapLayersByName("smoke_admin")[0].crs())
 
     def test_the_profiles_folder_is_copied_next_to_the_saved_project_for_the_layout_row(self):
