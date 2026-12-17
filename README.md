@@ -20,17 +20,23 @@
   <a href="https://cartogenai.com"><img src="https://img.shields.io/badge/website-cartogenai.com-0b6efd" alt="Website"></a>
 </p>
 
-**Community edition · Version 1.20.0 (release candidate rc12, not yet published) · GNU GPL v2 · QGIS 4.2–4.99 · [cartogenai.com](https://cartogenai.com)**
+**Community edition · Version 1.20.0 (release candidate rc18, not yet published) · GNU GPL v2 · QGIS 4.2–4.99 · [cartogenai.com](https://cartogenai.com)**
+
+<p align="center">
+  <img src="docs/images/chat-conversation.png" alt="A real conversation: a request, live tool-call progress, and a markdown-formatted reply with a table" width="380">
+  <img src="docs/images/dock-panel.png" alt="The Cartogen AI dock panel in QGIS" width="300">
+</p>
+<p align="center"><sub>Screenshots from real QGIS sessions (chat with live tool-call progress, and the dock panel). Output example: <a href="docs/case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png">flood-susceptibility sheet from the Wadi Musa case study</a>. Screenshots from the 2026-12 smoke runs are not in the repository yet; those runs are checked by CI render evidence, not by a person looking at the screen.</sub></p>
 
 Cartogen AI is built for GIS analysts, humanitarian teams, researchers, and anyone who
 needs to move from a question to a reproducible spatial result without leaving QGIS.
 The agent exposes its plan, tool calls, progress, and errors instead of returning a
 black-box answer.
 
-> **Project status (2026-12-10):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is a release candidate: `cartogen-ai-v1.20.0-rc12` (built 2026-12-10 from commit `8854a68`) is an unpublished draft pre-release, and no 1.20.0 has been published to users. Earlier text and the CHANGELOG entry that call 1.20.0 "stable" or "released" describe the 2026-12-04 draft notes, not a published release; the release state is in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md). No published release has passed a full hand test; see the hand-testing line below.
+> **Project status (2026-12-17):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is a release candidate: `cartogen-ai-v1.20.0-rc18` (built 2026-12-16 from commit `6cb5a23`, which includes PRs 816 to 834) is an unpublished draft pre-release, and no 1.20.0 has been published to users. Earlier text and the CHANGELOG entry that call 1.20.0 "stable" or "released" describe the 2026-12-04 draft notes, not a published release; the release state is in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md). No published release has passed a full hand test; see the hand-testing line below.
 > - **Tests:** 7,583 automated tests run offline, 0 failures (1,423 skipped there: the live-QGIS tests and those needing optional libraries). The QGIS ones run in CI (the `qgis-live-tests` job, QGIS 4.2.2) together with ruff, mypy and a release-zip check.
 > - **Hand testing:** rc44 to rc46 were hand-tested in desktop QGIS 4.2.3 (tool sweep: 65 of 83 rows Pass, 1 Fail, the rest Partial or Skip; 21 of 21 priority algorithms Pass); the plain-language algorithm test (385 prompts) has **not** been run. rc48 was hand-tested on 2026-10-24 (52 of 87 rows Pass, 18 Partial, 16 Fail, 1 Skip; results in [docs/HAND_TEST_RESULTS_rc48_2026-10-24.md](docs/HAND_TEST_RESULTS_rc48_2026-10-24.md)); the changes from rc49 to 1.18.0 are CI-checked only (a partial rc50 run covered 20 of its 87 rows) until the v2 hand test (a layout check script that costs no API money, plus nine rows; [docs/LEAN_HAND_TEST_PROTOCOL.md](docs/LEAN_HAND_TEST_PROTOCOL.md)) is run.
-> - **Open issues (4, checked 2026-12-10):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
+> - **Open issues (4, checked 2026-12-17):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
 > - **Not yet verified:** a clean-profile install and an in-place upgrade on a recent release candidate (last done on rc6), and the 28-tool default of rc47 against live model answers.
 > - Details: [the release smoke test](docs/RELEASE_SMOKE_TEST.md), [the implementation tracker](docs/IMPLEMENTATION_TRACKER.md), [done versus tested](docs/STATUS_DONE_VS_TESTED_2026-10-16.md).
 
