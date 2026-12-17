@@ -102,7 +102,7 @@ def _set_visible(layer, on):
 
 def _write_geojson(obj, path):
     Path(path).write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
-    return path
+    return str(path)             # QgsVectorLayer rejects a pathlib.Path (CI 2026-12-17)
 
 
 def _save_layer(run, layer, filename):
