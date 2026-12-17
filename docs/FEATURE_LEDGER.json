@@ -4953,6 +4953,30 @@
   ],
   "hand_verified": "not hand-tested; the data side ran against the real services in the cloud sandbox on 2026-12-17; the QGIS side runs in the CI live job only; not yet run on a person's Windows QGIS and rows L1 to L6 not yet run by a model",
   "hand_row": "L1-yemen-health-access to L6-middle-east-hazard-watch (computer-use package, autopilot)"
+ },
+ {
+  "id": "scripted-row-setup",
+  "feature": "Before every computer-use smoke row a script (tools/row_setup.py, driven by tools/row_driver.py inside the QGIS watcher) makes the row's private test files in a short folder, starts and saves its project with the layers the card needs, empties the chat, resets the settings the row needs and lists the files the row made; the card lists what was done and no longer tells the tester to use Save As, Add Layer, File Explorer or a long typed path; the tester writes one line into C:\\rc21test\\RESULT.txt",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "tools/row_setup.py",
+   "tools/row_driver.py",
+   "tools/smoke_cards.py",
+   "tools/smoke_watch.py",
+   "tools/autopilot/runner.py",
+   "tools/build_computer_use.py",
+   "docs/plans/PLAN-093-scripted-row-setup.md"
+  ],
+  "guards": [
+   "tests/test_row_setup.py::TestTheCards::test_no_runnable_card_tells_the_tester_to_do_a_blocked_step",
+   "tests/test_row_setup.py::TestTheTable::test_every_layer_a_row_loads_exists_in_the_shipped_files",
+   "tests/test_row_setup.py::TestTheDriver::test_it_sets_the_first_row_up_and_waits_for_the_result_and_the_evidence_before_the_next",
+   "tests/test_row_setup.py::TestTheDriver::test_in_autopilot_mode_only_a_request_sets_a_row_up_and_the_answer_is_written",
+   "tests/test_row_setup_live.py::TestRowSetupInRealQgis::test_an_empty_project_with_layers_is_saved_and_the_files_are_in_the_short_folder"
+  ],
+  "hand_verified": "not hand-tested; offline tests with fakes, and the QGIS half in the CI live job only (written without a local QGIS); not yet run on Windows, with the Claude app, or with the page viewer window",
+  "hand_row": "none: this is test tooling; its proof is the first rows of the next PC run (docs/plans/PLAN-093-scripted-row-setup.md)"
  }
 ]
 }

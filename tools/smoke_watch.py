@@ -11,13 +11,17 @@ import contextlib
 import json
 import os
 import sys
+import time
 
 import smoke_cards as cards_mod
+from row_driver import RowDriver
 from qgis.PyQt.QtCore import QTimer
 
 EXPECTED_QGIS = "4.2.3"
 POLL_MS = 3000
 HEARTBEAT_POLLS = 20          # one log line a minute
+SETTLE_S = 8.0                # after a row's screen picture is saved, wait this long before the next row's setup clears the screen
+PICTURE_WAIT_S = 40.0         # a picture that never reports back must not hold the run
 _KEEP = []          # the watcher and its timer must stay referenced, or Qt may collect them
 
 
@@ -83,6 +87,9 @@ class Watcher:
         self.log = log or (lambda text: cards_mod.start_log(results, text))
         self.seen = set(cards_mod.load_results(results))        # rows that already have a line when we start are not re-snapped
         self.polls = 0
+        self.captured = {}              # row -> when its screen picture was reported saved (or the evidence snapped, when no picture callback comes)
+        self.snapped = {}
+        self.driver = None              # RowDriver, set by start(); None in the unit tests of the evidence part
 
     def poll(self):
         """One look at the file. Returns the row ids handled. Never raises (a Qt timer must not let anything escape)."""
@@ -102,13 +109,29 @@ class Watcher:
             try:
                 if row_id != written_id:
                     self.log(f"watcher: the line for '{written_id}' is taken as row {row_id}")
-                self.capture(os.path.join(self.results, "screens", f"{row_id}.png"),
-                             done=lambda ok, how, r=row_id: self.log(f"watcher: {r} screen picture {'saved' if ok else 'NOT saved'} ({how})"))
+                self.capture(os.path.join(self.results, "screens", f"{row_id}.png"), done=lambda ok, how, r=row_id: self._picture_done(r, ok, how))
                 self.snap(row_id, str(line.get("note", "")))
+                self.snapped[row_id] = time.time()
                 self.log(f"watcher: evidence taken for {row_id} ({line.get('status', '')})")
             except Exception as e:
                 cards_mod.start_error(self.results, f"taking the evidence for {row_id}", e)
+        if self.driver is not None:
+            try:
+                self.driver.tick(self)
+            except Exception as e:                      # a Qt timer must never see an exception
+                cards_mod.start_error(self.results, "the row driver", e)
         return handled
+
+    def _picture_done(self, row_id, ok, how):
+        self.log(f"watcher: {row_id} screen picture {'saved' if ok else 'NOT saved'} ({how})")
+        self.captured[row_id] = time.time()
+
+    def evidence_complete(self, row_id, now=None, settle=SETTLE_S, wait=PICTURE_WAIT_S):
+        """True when the row's evidence is taken and its screen picture is saved (or has been waited for long enough), so the next row may clear the screen. Pure given the clock."""
+        now = time.time() if now is None else now
+        if row_id in self.captured:
+            return now - self.captured[row_id] >= settle
+        return row_id in self.snapped and now - self.snapped[row_id] >= wait
 
 
 def start(package_dir):
@@ -134,6 +157,7 @@ def start(package_dir):
     import prepare_run
     filled, _recorded = prepare_run.prepare(package_dir)       # CARDS_FILLED.md and the SKIP lines for human rows (the .bat files already ran this; it is safe to repeat)
     watcher = Watcher(results, lambda row, note: ce.snap(row, note, screenshots=False), card_ids=[c["id"] for c in cards])
+    watcher.driver = RowDriver(package_dir, results, cards, only=[r for r in os.environ.get("CARTOGEN_ONLY_ROWS", "").split(",") if r])
     timer = QTimer()
     timer.setInterval(POLL_MS)
     timer.timeout.connect(watcher.poll)

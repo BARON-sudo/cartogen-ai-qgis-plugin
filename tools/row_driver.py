@@ -1,0 +1,117 @@
+"""The row driver of the computer-use run (PLAN-093): sets the next row up with tools/row_setup.py and keeps its card at one short path. Pure apart from files and the injected `apply` / `finish`
+(QGIS is touched only inside row_setup.apply), so tests/test_row_driver.py runs it offline. The watcher in tools/smoke_watch.py owns one and calls tick() after every look at RESULTS_GUI.csv."""
+import contextlib
+import os
+import time
+
+import row_setup
+import smoke_cards as cards_mod
+
+
+class RowDriver:
+    """Sets the next row up (tools/row_setup.py) and keeps its card at one short path, so the tester only has to click and judge. Two ways to be told which row:
+    on its own (the Claude app tester: the first row with no result line, after the previous row's evidence is complete) or by the autopilot (a SETUP_REQUEST.json it writes while AUTOPILOT_MODE exists).
+    It also accepts the result as one line in <short root>\\RESULT.txt and records it. `apply` and `finish` are injected so the logic runs without QGIS (tests/test_smoke_watch_live.py)."""
+
+    def __init__(self, package, results, cards, apply=None, finish=None, log=None, clock=time.time, only=(), ready=None, grace_s=90.0):
+        self.package, self.results, self.cards, self.clock, self.only = package, results, cards, clock, tuple(only)
+        self.ready, self.grace_s, self.born = ready or row_setup.plugin_ready, grace_s, clock()
+        self.root = row_setup.short_root(package)
+        self.apply = apply or (lambda card, skip_render: row_setup.apply(card, package, self.root, results, skip_render=skip_render))
+        self.finish = finish or (lambda card, started: row_setup.finish(card, package, self.root, results, started))
+        self.log = log or (lambda text: cards_mod.start_log(results, text))
+        self.active = None               # {'card', 'started'}
+        self.last_seq = None
+        self.said_done = False
+
+    def tick(self, watcher):
+        self._ingest_short_result()
+        harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))
+        if harness:
+            request = row_setup.read_json(os.path.join(self.results, row_setup.SETUP_REQUEST))
+            if request and request.get("seq") != self.last_seq and (self.ready() or self.clock() - self.born >= self.grace_s):
+                self.last_seq = request.get("seq")
+                if self.active is not None:                          # the autopilot gave the row up (no result): the next row replaces it
+                    self._close(self.active["card"]["id"], abandoned=True)
+                card = next((c for c in self.cards if c["id"] == request.get("row")), None)
+                if card is not None:
+                    self._open(card, skip_render=bool(request.get("skip_render")), answer=request)
+                return
+        if self.active is not None:
+            row = self.active["card"]["id"]
+            if row in cards_mod.finished_rows(self.results) and watcher.evidence_complete(row, self.clock()):
+                self._close(row)
+            return
+        if harness:
+            return                                                   # the autopilot says which row; nothing on its own
+        if not self.ready() and self.clock() - self.born < self.grace_s:
+            return                                                   # the plugin is still starting: a row set up now would have no chat to empty
+        card = row_setup.next_row(self.cards, cards_mod.finished_rows(self.results), self.only)
+        if card is None:
+            if not self.said_done:
+                self.said_done = True
+                self._write_card("EVERY ROW HAS A RESULT. Nothing more to do on screen: run ANALYZE.bat (or wait for RUN_EVERYTHING to finish) and read results\\REPORT.md.\n")
+                self.log("row driver: every runnable row has a result")
+            return
+        self._open(card, skip_render=False)
+
+    def _open(self, card, skip_render, answer=None):
+        row = card["id"]
+        self.log(f"row driver: setting up {row}")
+        started = self.clock()
+        out = self.apply(card, skip_render)
+        self.active = {"card": card, "started": started}
+        for problem in out.get("problems", []):
+            self.log(f"row driver: {row}: could not: {problem}")
+        row_setup.write_json(os.path.join(self.results, row_setup.ACTIVE_ROW), {"row": row, "started": started, "project": out.get("project", "")})
+        self._write_card(out.get("card", ""))
+        if answer is not None:
+            row_setup.write_json(os.path.join(self.results, row_setup.SETUP_DONE), {"seq": answer.get("seq"), "row": row, "ok": out.get("ok", False), "notes": out.get("notes", []),
+                                                                                       "problems": out.get("problems", []), "images": out.get("images", []), "files": out.get("files", "")})
+        self.log(f"row driver: {row} is ready ({'ok' if out.get('ok') else 'with problems'}); its card is in {os.path.join(self.root, row_setup.SHORT_CARD)}")
+
+    def _close(self, row, abandoned=False):
+        card, started = self.active["card"], self.active["started"]
+        try:
+            self.finish(card, started)
+        except Exception as e:
+            cards_mod.start_error(self.results, f"finishing {row}", e)
+        self.active = None
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(self.results, row_setup.ACTIVE_ROW))
+        self.log(f"row driver: {row} closed" + (" without a result (replaced by the next request)" if abandoned else ""))
+
+    def _write_card(self, text):
+        for path in (os.path.join(self.root, row_setup.SHORT_CARD), os.path.join(self.results, "CURRENT_CARD.md")):
+            with contextlib.suppress(OSError):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+
+    def _ingest_short_result(self):
+        """A tester that cannot write results/RESULTS_GUI.csv (a long path) writes one line into <short root>\\RESULT.txt; it becomes the row's result line, once."""
+        path = os.path.join(self.root, row_setup.SHORT_RESULT)
+        if not os.path.isfile(path) or self.active is None:
+            return
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            return
+        parsed = row_setup.parse_short_result(text)
+        if parsed is None:
+            if text.strip():
+                self.log(f"row driver: RESULT.txt is not in the form STATUS | note | observations: {text.strip()[:120]!r}")
+            return
+        status, note, observations = parsed
+        row = self.active["card"]["id"]
+        folder = os.path.join(self.results, "evidence", row)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "observations.txt"), "w", encoding="utf-8") as fh:
+            fh.write((observations or note) + "\n")
+        now = self.clock()
+        cards_mod.append_result(self.results, {"row": row, "status": status, "note": note, "started": round(self.active["started"], 1), "finished": round(now, 1),
+                                               "seconds": round(now - self.active["started"], 1), "evidence_error": ""})
+        with contextlib.suppress(OSError):
+            os.replace(path, path + ".done")
+        self.log(f"row driver: result for {row} taken from RESULT.txt: {status}")

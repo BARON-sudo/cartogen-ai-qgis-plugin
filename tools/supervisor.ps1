@@ -1,5 +1,5 @@
 # Runs the whole computer-use test and brings QGIS back after a crash. Started by RUN_EVERYTHING.bat; keep its window open.
-#   1. the program-checked rows (no agent), 2. QGIS with the evidence watcher, restarted up to 8 times while rows are still unfinished, 3. the report.
+#   1. the program-checked rows (no agent), 2. QGIS with the evidence watcher, restarted up to 40 times while rows are still unfinished, 3. the report.
 param([Parameter(Mandatory = $true)][string]$Pkg)
 $ErrorActionPreference = "Continue"
 $results = Join-Path $Pkg "results"
@@ -50,7 +50,7 @@ if (-not (Test-Path (Join-Path $results "crisis\RESULTS.csv"))) {
 }
 
 $env:CARTOGEN_SMOKE_DIR = $Pkg
-for ($i = 1; $i -le 8; $i++) {
+for ($i = 1; $i -le 40; $i++) {
     $left = Unfinished
     if ($left.Count -eq 0) { Log "every runnable row has a result"; break }
     Log "starting QGIS, attempt $i, rows left: $($left.Count)"

@@ -12,6 +12,9 @@ import re
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import row_setup  # (pure half; PLAN-093: a script sets each row up, so the card says what is already done)
+
 STATUSES = ("PASS", "PARTIAL", "FAIL", "SKIP")
 CONSOLE = re.compile(r"snap\(|shot\(|begin\(|collect_evidence|Python console|exec\(open|EVIDENCE_HOWTO|\bsnap\b", re.I)
 _NO = re.compile(r"\bno (?:real )?(?:model|key|network|internet)\b|\bwithout (?:a )?(?:model|key|network|internet)\b", re.I)       # "QGIS only (no model, no key, no network)" is not a need for a model, a key or a network: A1 was flagged as needing all three
@@ -205,15 +208,16 @@ def helps(card):
     """The general rules a card relies on (the hand sheet held them; the cards had lost them). Pure."""
     body = " ".join(str(card.get(k, "")) for k in ("starts_from", "do", "expect", "pass_if"))
     out = []
-    if re.search(r"fresh chat|new chat", body, re.I):
+    scripted = bool(card.get("scripted"))        # PLAN-093: the script already saved the project, copied the files and emptied the chat
+    if not scripted and re.search(r"fresh chat|new chat", body, re.I):
         out.append("FRESH CHAT: click the New chat button in the chat's message row (next to the layer-context button); it empties the conversation and the model's memory. "
                    "Opening a different project (File > New or the row's project file) also starts a fresh chat. If the old conversation is still on screen after that, say so in the note and carry on.")
-    if re.search(r"save the project", body, re.I) or card.get("model_needed"):
+    if not scripted and (re.search(r"save the project", body, re.I) or card.get("model_needed")):
         out.append(f"SAVE FIRST: File > Save As into <PACKAGE>\\results\\outputs\\{card['id']}\\ BEFORE the first request; the plugin writes its evidence next to a saved project (an unsaved project leaves none: "
                    "rows V6, V7, V8, G6 and G7 of the 2026-12-15 run had no record for that reason).")
-    if re.search(r"a copy of", str(card.get("starts_from", "")), re.I):
+    if not scripted and re.search(r"a copy of", str(card.get("starts_from", "")), re.I):
         out.append(f"COPY: you do not need to copy files. Open the project, then File > Save As into <PACKAGE>\\results\\outputs\\{card['id']}\\ before you change anything, so the original in 3_test_files is never altered.")
-    if card.get("id") in WRITES_SOURCE_FILE:
+    if not scripted and card.get("id") in WRITES_SOURCE_FILE:
         out.append(f"WORK ON A COPY ({card['id']}): this row's tools change the data file they load (a new field, a changed value). Your files are already a private copy (see YOUR FILES), so change them freely. "
                    "The 2026-11-20 run changed smoke_data.gpkg in 3_test_files during C7 and D2 and had to restore it.")
     if re.search(r"iface\.add|\bfrom cartogen_ai\b|QgsSettings\(\)", body):
@@ -226,8 +230,14 @@ def helps(card):
 
 
 def row_files_dir(row_id):
-    """Where a row's own copy of the test files lives (made by tools/prepare_run.py before the run). Pure."""
-    return f"<PACKAGE>\\results\\work\\{row_id}\\3_test_files"
+    """Where a row's own copy of the test files lives: <SHORT>\\<row code> (made by the row setup, tools/row_setup.py, before the row). <SHORT> is a short folder (C:\\rc21test) so a
+    path typed into a chat prompt stays short; fill() puts the real folder in. Pure."""
+    return f"<SHORT>\\{row_setup.code(row_id)}"
+
+
+def fill(text, package, platform=sys.platform):
+    """The card text with <PACKAGE> (the package folder) and <SHORT> (the short row-files root) filled in. Pure."""
+    return str(text).replace("<SHORT>", row_setup.short_root(package, platform=platform)).replace("<PACKAGE>", package)
 
 
 def uses_test_files(card):
@@ -237,22 +247,27 @@ def uses_test_files(card):
 def card_text(card):
     """The text of one card (CARDS.md holds every card in this form). Pure.
 
-    Every file path to 3_test_files is pointed at the row's OWN copy, so the shared fixtures are never touched and one row cannot see another's leftovers. Why (2026-12-15 run): rows
-    were contaminated by earlier ones (duplicate layers from repeated Adds, exports of an earlier row, an old evidence folder inside the files), a copy the agent made by hand
-    could not be deleted or collided with an earlier copy's name (E4), and some rows altered the shared fixtures (C7, D2 on 2026-11-20)."""
-    text = _card_text(card)
-    if card.get("can_run") and uses_test_files(card):
-        mine = row_files_dir(card["id"])
-        text = text.replace("<PACKAGE>\\3_test_files", mine)
-        text += (f"\n\nYOUR FILES: every test file for this row is in {mine} (a private copy made before the run: change it freely; other rows never see it). "
-                 "Load files only from there, never from 3_test_files.")
-    return text
+    PLAN-093: for a row the agent runs, a script has already made the row's private copy of the test files in a SHORT folder, started and SAVED its project with the layers the hand sheet
+    told the tester to add, and emptied the chat. The card lists that under DONE FOR YOU and drops every step that needed a typed path, an Explorer double-click or a restart. Before that
+    (2026-12-15 and 2026-12-17 runs) rows were contaminated by earlier ones and most Partial results were steps the screen tool blocks on purpose."""
+    if not card.get("can_run"):
+        return _card_text(card)
+    files = row_files_dir(card["id"])
+    adj = dict(card, scripted=True, starts_from="")
+    for key in ("do", "expect", "pass_if"):
+        adj[key] = str(card.get(key, "")).replace("<PACKAGE>\\3_test_files", files)
+    adj["also_capture"] = ""                 # the watcher takes the pictures and the layer list; the script lists the files the row made; nothing is copied by hand
+    for key in ("do", "expect", "pass_if"):
+        adj[key] = row_setup.adjust_do(card["id"], adj[key], files, key)
+    return _card_text(adj, done=row_setup.describe(card["id"], files), original=card)
 
 
-def _card_text(card):
+def _card_text(card, done=None, original=None):
     lines = [f"ROW {card['id']}  -  {card['title']}", ""]
     if not card["can_run"]:
         return "\n".join([*lines, f"NOT FOR THIS AGENT: {card['why_not']}. Write SKIP with the note 'human row' (the program has already written that line)."])
+    if done:
+        lines += ["DONE FOR YOU BY THE SCRIPT (do not repeat any of it):", *(f"- {d}" for d in done), ""]
     for label, key in (("START FROM", "starts_from"), ("DO", "do"), ("EXPECT", "expect"), ("PASS ONLY IF", "pass_if"), ("EXTRA EVIDENCE (the program saves a window picture, the layer list and the plugin's tool record by itself when your result line appears; do this only if easy)", "also_capture")):
         if card.get(key):
             lines += [f"{label}: {card[key]}", ""]

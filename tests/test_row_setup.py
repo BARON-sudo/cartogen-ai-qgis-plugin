@@ -1,0 +1,293 @@
+"""Offline tests of the row setup (tools/row_setup.py, tools/row_driver.py, PLAN-093): the table of what a script does for each row, the rewritten cards (no step that needs a typed path, an
+Explorer double-click, a restart or another program), the short folder, the file report, the one-line result file, and the driver that sets rows up one after the other. The QGIS half
+(projects, layers, new chat, the page viewer) runs in tests/test_row_setup_live.py in the CI live job; nothing here claims it works on Windows."""
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import build_computer_use as bcu  # noqa: E402
+import build_full_smoke as full  # noqa: E402
+import make_full_smoke_fixtures as fx  # noqa: E402
+import row_driver  # noqa: E402
+import row_setup as rs  # noqa: E402
+import smoke_cards as sc  # noqa: E402
+
+CARDS = sc.make_cards(full.all_rows(full.load()), bcu.machine_map()[0])
+RUNNABLE = [c for c in CARDS if c["can_run"]]
+BY_ID = {c["id"]: c for c in CARDS}
+INPUTS = ROOT / "docs" / "release_smoke_assets" / "inputs"
+UNIVERSE = {p.name for p in INPUTS.iterdir()} | {p.name for p in (ROOT / "docs" / "hand_test_v2_inputs").iterdir()} | set(fx.FILES)           # every file a row can load: the shipped inputs and the generated ones
+
+
+def gpkg_layers(name):
+    with sqlite3.connect(str(INPUTS / name)) as db:
+        return {r[0] for r in db.execute("select table_name from gpkg_contents")}
+
+
+class TestTheTable(unittest.TestCase):
+    def test_every_row_in_the_table_is_a_runnable_card(self):
+        for row_id in {*rs.SETUP, *rs.DO_FIXES}:
+            self.assertIn(row_id, BY_ID, row_id)
+            self.assertTrue(BY_ID[row_id]["can_run"], row_id)
+
+    def test_every_layer_a_row_loads_exists_in_the_shipped_files(self):
+        for row_id, spec in rs.SETUP.items():
+            for item in spec.get("layers", []):
+                self.assertIn(item["file"], UNIVERSE, f"{row_id}: {item['file']}")
+                if item["file"].endswith(".gpkg"):
+                    self.assertIn(item["layer"], gpkg_layers(item["file"]), f"{row_id}: {item['layer']}")
+            names = {i["name"] for i in spec.get("layers", [])}
+            for layer in spec.get("crs", {}):
+                self.assertIn(layer, names, f"{row_id}: crs for a layer it does not load")
+            scratch = spec.get("scratch")
+            if scratch:
+                self.assertIn(scratch["like"], names, row_id)
+
+    def test_the_short_row_codes_are_unique_so_two_rows_never_share_a_folder(self):
+        codes = [rs.code(c["id"]) for c in CARDS]
+        self.assertEqual(len(codes), len(set(codes)))
+
+    def test_every_rewrite_matches_the_card_it_is_written_for(self):
+        for row_id, fixes in rs.DO_FIXES.items():
+            card = BY_ID[row_id]
+            fields = " ".join(card[k] for k in ("do", "expect", "pass_if")).replace("<PACKAGE>\\3_test_files", rs.code(row_id))
+            for pattern, _repl in fixes:
+                if pattern is not None:
+                    self.assertRegex(fields, re.compile(pattern, re.S), f"{row_id}: a card changed and its rewrite no longer matches: {pattern[:60]}")
+
+    def test_the_default_setup_is_a_saved_empty_project_and_a_table_entry_overrides_it(self):
+        self.assertEqual(rs.spec_for("C99-unknown")["project"], "empty")
+        self.assertEqual(rs.spec_for("B1-routing-plain")["project"], "start")
+        self.assertEqual(rs.spec_for("B6-mesh-to-raster")["crs"], {"smoke_mesh": "EPSG:32636"})
+        self.assertEqual(rs.spec_for("R1-H1-persona-panel")["reset"], ["persona"])
+
+
+class TestTheCards(unittest.TestCase):
+    """The point of the whole change: a screen-only tester is never told to do what the screen tool blocks."""
+
+    HAND = re.compile(r"File > Save As|Layer > Add|Add Layer|double-click|Alt\+P|iface\.add|Export > Save Features|Copy the whole|results\\work|<PACKAGE>\\3_test_files|SAVE FIRST|SAVE PATH|"
+                      r"Open that folder|File Explorer's|Restart QGIS before|close QGIS|close it and open it again|reopen it|results\\outputs\\", re.I)
+
+    def text(self, card):
+        return sc.fill(sc.card_text(card), "C:\\test", "win32")
+
+    def test_no_runnable_card_tells_the_tester_to_do_a_blocked_step(self):
+        for card in RUNNABLE:
+            hit = self.HAND.search(self.text(card))
+            self.assertIsNone(hit, f"{card['id']}: {hit.group(0) if hit else ''}")
+
+    def test_every_card_starts_with_what_the_script_did_and_names_the_short_folder(self):
+        for card in RUNNABLE:
+            text = self.text(card)
+            self.assertIn("DONE FOR YOU BY THE SCRIPT", text, card["id"])
+            self.assertIn("C:\\rc21test\\" + rs.code(card["id"]), text, card["id"])
+            self.assertNotIn("<SHORT>", text)
+            self.assertNotIn("<PACKAGE>", text)
+
+    def test_a_path_a_card_tells_the_tester_to_type_is_short(self):
+        for card in RUNNABLE:
+            for path in re.findall(r"[A-Za-z]:\\[^\s\"')]+", self.text(card)):
+                self.assertLess(len(path), 60, f"{card['id']}: {path}")
+
+    def test_a_human_row_gets_no_script_text(self):
+        human = next(c for c in CARDS if not c["can_run"])
+        self.assertNotIn("DONE FOR YOU", sc.card_text(human))
+
+    def test_the_layout_row_points_at_the_viewer_window_and_not_the_console(self):
+        text = self.text(BY_ID["A1-layout-script"])
+        self.assertIn("Layout check pages", text)
+        self.assertNotIn("exec(open", text)
+
+    def test_the_persona_row_is_reset_by_the_script_and_asks_for_no_console_line(self):
+        text = self.text(BY_ID["R1-H1-persona-panel"])
+        self.assertNotIn("QgsSettings", text)
+        self.assertIn("reset for you", text)
+
+
+class TestPureHelpers(unittest.TestCase):
+    def test_code_and_folders(self):
+        self.assertEqual(rs.code("C11-project-coordinates-and-decorations"), "C11")
+        self.assertEqual(rs.short_root("C:\\pkg", env={}, platform="win32"), "C:\\rc21test")
+        self.assertEqual(rs.short_root("/p", env={"CARTOGEN_SHORT_ROOT": "/s"}, platform="win32"), "/s")
+        self.assertEqual(rs.short_root("/p", env={}, platform="linux"), os.path.join("/p", "results", "short"))
+
+    def test_a_fresh_private_copy_replaces_a_dirty_one_and_leaves_the_original_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg, root = Path(tmp, "pkg"), Path(tmp, "short")
+            (pkg / "3_test_files" / "cartogen_evidence").mkdir(parents=True)
+            (pkg / "3_test_files" / "a.txt").write_text("fixture", encoding="utf-8")
+            (pkg / "3_test_files" / "cartogen_evidence" / "old.txt").write_text("old run", encoding="utf-8")
+            folder = rs.fresh_files(str(pkg), str(root), "C1-load")
+            self.assertEqual(folder, str(root / "C1"))
+            (root / "C1" / "a.txt").write_text("changed by the row", encoding="utf-8")
+            (root / "C1" / "extra.txt").write_text("left over", encoding="utf-8")
+            rs.fresh_files(str(pkg), str(root), "C1-load")
+            self.assertEqual((root / "C1" / "a.txt").read_text(encoding="utf-8"), "fixture")
+            self.assertFalse((root / "C1" / "extra.txt").exists())
+            self.assertFalse((root / "C1" / "cartogen_evidence").exists())
+            self.assertEqual((pkg / "3_test_files" / "a.txt").read_text(encoding="utf-8"), "fixture")
+
+    def test_the_file_report_lists_new_files_with_size_and_head_and_the_internet_line_of_a_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp, "old.csv")
+            old.write_text("a,b", encoding="utf-8")
+            os.utime(old, (1, 1))
+            Path(tmp, "dash.html").write_text("<html>\n<p>This page needs an internet connection to load its charts.</p>\n</html>", encoding="utf-8")
+            Path(tmp, "p.qgz").write_bytes(b"PK")
+            Path(tmp, "cartogen_evidence").mkdir()
+            Path(tmp, "cartogen_evidence", "x.json").write_text("{}", encoding="utf-8")
+            text = rs.file_report([tmp], time.time() - 60)
+            self.assertIn("dash.html", text)
+            self.assertIn("needs an internet connection", text)
+            self.assertNotIn("old.csv", text)
+            self.assertNotIn("p.qgz", text)
+            self.assertNotIn("x.json", text)
+            self.assertEqual(rs.file_report([tmp + "-none"], 0), "(the row made no files)")
+
+    def test_the_one_line_result_is_parsed_or_refused(self):
+        self.assertEqual(rs.parse_short_result("PASS | all good | clicked and saw it"), ("PASS", "all good", "clicked and saw it"))
+        self.assertEqual(rs.parse_short_result("partial|one step blocked"), ("PARTIAL", "one step blocked", ""))
+        self.assertEqual(rs.parse_short_result("FAIL | a | b | c with a bar")[2], "b | c with a bar")
+        for bad in ("", "MAYBE | x", "PASS", "PASS |  | x"):
+            self.assertIsNone(rs.parse_short_result(bad), bad)
+
+    def test_next_row_skips_finished_and_human_rows_and_honours_only(self):
+        cards = [{"id": "A", "can_run": True}, {"id": "H", "can_run": False}, {"id": "B", "can_run": True}, {"id": "C", "can_run": True}]
+        self.assertEqual(rs.next_row(cards, {"A"})["id"], "B")
+        self.assertEqual(rs.next_row(cards, set(), only=("C",))["id"], "C")
+        self.assertIsNone(rs.next_row(cards, {"A", "B", "C"}))
+
+
+class Watcher:
+    """The two things the driver asks the evidence watcher: is a row's evidence complete."""
+
+    def __init__(self):
+        self.done = set()
+
+    def evidence_complete(self, row, now=None):
+        return row in self.done
+
+
+class TestTheDriver(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pkg = self.tmp.name
+        self.results = os.path.join(self.pkg, "results")
+        os.makedirs(self.results)
+        self.root = os.path.join(self.tmp.name, "short")
+        os.environ["CARTOGEN_SHORT_ROOT"] = self.root
+        self.addCleanup(os.environ.pop, "CARTOGEN_SHORT_ROOT", None)
+        self.cards = [{"id": "A1-x", "can_run": True}, {"id": "B2-y", "can_run": True}]
+        self.log, self.applied, self.finished = [], [], []
+        self.clock = {"t": 1000.0}
+        self.watcher = Watcher()
+
+    def driver(self, ready=lambda: True):
+        def apply(card, skip_render):
+            self.applied.append((card["id"], skip_render))
+            return {"card": f"CARD {card['id']}", "ok": True, "problems": [], "notes": ["n"], "images": [], "files": "f", "project": "p.qgz"}
+        return row_driver.RowDriver(self.pkg, self.results, self.cards, apply=apply, finish=lambda card, started: self.finished.append(card["id"]),
+                                    log=self.log.append, clock=lambda: self.clock["t"], ready=ready, grace_s=90)
+
+    def write_result(self, row, status="PASS"):
+        sc.append_result(self.results, {"row": row, "status": status, "note": "n", "started": 1, "finished": 2, "seconds": 1, "evidence_error": ""})
+
+    def card_text(self):
+        return Path(self.root, "CARD.md").read_text(encoding="utf-8")
+
+    def test_it_sets_the_first_row_up_and_waits_for_the_result_and_the_evidence_before_the_next(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [("A1-x", False)])
+        self.assertEqual(self.card_text(), "CARD A1-x")
+        self.assertEqual(json.loads(Path(self.results, "ACTIVE_ROW.json").read_text())["row"], "A1-x")
+        d.tick(self.watcher)
+        self.assertEqual(len(self.applied), 1)                                 # no result yet: nothing changes
+        self.write_result("A1-x")
+        d.tick(self.watcher)
+        self.assertEqual(len(self.applied), 1)                                 # a result line, but the evidence is not complete: the screen is not cleared under it
+        self.watcher.done.add("A1-x")
+        d.tick(self.watcher)
+        self.assertEqual(self.finished, ["A1-x"])
+        d.tick(self.watcher)
+        self.assertEqual(self.applied[-1][0], "B2-y")
+        self.assertEqual(self.card_text(), "CARD B2-y")
+
+    def test_when_every_row_has_a_result_the_card_says_so_once(self):
+        self.write_result("A1-x")
+        self.write_result("B2-y")
+        d = self.driver()
+        d.tick(self.watcher)
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [])
+        self.assertIn("EVERY ROW HAS A RESULT", self.card_text())
+        self.assertEqual(sum("every runnable row" in line for line in self.log), 1)
+
+    def test_it_waits_for_the_plugin_but_not_forever(self):
+        d = self.driver(ready=lambda: False)
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [])
+        self.clock["t"] += 91
+        d.tick(self.watcher)
+        self.assertEqual(self.applied[0][0], "A1-x")
+
+    def test_a_result_written_as_one_line_in_the_short_folder_becomes_the_rows_result_once(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("PARTIAL | one step blocked | I clicked Settings and saw the list", encoding="utf-8")
+        d.tick(self.watcher)
+        got = sc.load_results(self.results)["A1-x"]
+        self.assertEqual((got["status"], got["note"]), ("PARTIAL", "one step blocked"))
+        self.assertIn("clicked Settings", Path(self.results, "evidence", "A1-x", "observations.txt").read_text())
+        self.assertFalse(Path(self.root, "RESULT.txt").exists())
+        d.tick(self.watcher)
+        self.assertEqual(len(sc.load_results(self.results)), 1)
+
+    def test_a_badly_written_result_file_is_left_for_the_tester_to_fix_and_logged(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("it went fine", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results), {})
+        self.assertTrue(Path(self.root, "RESULT.txt").exists())
+        self.assertTrue(any("not in the form" in line for line in self.log))
+
+    def test_in_autopilot_mode_only_a_request_sets_a_row_up_and_the_answer_is_written(self):
+        Path(self.results, row_setup_name("HARNESS_MODE")).write_text("x", encoding="utf-8")
+        d = self.driver()
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [])
+        rs.write_json(os.path.join(self.results, rs.SETUP_REQUEST), {"seq": 7, "row": "B2-y", "skip_render": True})
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [("B2-y", True)])
+        answer = json.loads(Path(self.results, rs.SETUP_DONE).read_text())
+        self.assertEqual((answer["seq"], answer["row"], answer["ok"]), (7, "B2-y", True))
+        d.tick(self.watcher)
+        self.assertEqual(len(self.applied), 1)                                 # the same request is not answered twice
+
+    def test_a_new_request_replaces_a_row_the_autopilot_gave_up(self):
+        Path(self.results, rs.HARNESS_MODE).write_text("x", encoding="utf-8")
+        d = self.driver()
+        rs.write_json(os.path.join(self.results, rs.SETUP_REQUEST), {"seq": 1, "row": "A1-x"})
+        d.tick(self.watcher)
+        rs.write_json(os.path.join(self.results, rs.SETUP_REQUEST), {"seq": 2, "row": "B2-y"})
+        d.tick(self.watcher)
+        self.assertEqual([a[0] for a in self.applied], ["A1-x", "B2-y"])
+        self.assertEqual(self.finished, ["A1-x"])                              # closed without a result, so its settings are still put back
+
+
+def row_setup_name(name):
+    return getattr(rs, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

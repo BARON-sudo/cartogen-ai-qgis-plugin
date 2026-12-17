@@ -87,10 +87,10 @@ class TestWindowsPieces(unittest.TestCase):
     def test_the_general_rules_the_cards_rely_on_are_added_where_needed(self):
         by_id = {c["id"]: c for c in _cards()}
         text = sc.card_text(by_id["B1-routing-plain"])
-        self.assertIn("FRESH CHAT", text)
-        self.assertIn("COPY:", text)
-        self.assertIn(r"<PACKAGE>\results\outputs\B1-routing-plain", text)
-        self.assertIn("SAVE FIRST", sc.card_text(by_id["D5-task-grid"]))
+        self.assertIn("A new chat was started", text)          # PLAN-093: done by the script, not by the tester
+        self.assertIn("copy of smoke_start.qgz and SAVED", text)
+        self.assertIn(r"<SHORT>\B1", text)
+        self.assertNotIn("SAVE FIRST", sc.card_text(by_id["D5-task-grid"]))
         self.assertIn("BROWSERS", sc.card_text(by_id["W5-hdx-ranked"]))
         self.assertNotIn("BROWSERS", sc.card_text(by_id["A2-settings-connections"]))
         self.assertIn("Preview pane", by_id["A1-layout-script"]["do"])
@@ -133,7 +133,7 @@ class TestCardReview20261124(unittest.TestCase):
 
     def test_the_fresh_chat_rule_matches_the_plugin_which_has_a_new_chat_button(self):
         text = sc.card_text({c["id"]: c for c in _cards()}["B1-routing-plain"])
-        self.assertIn("New chat button", text)
+        self.assertIn("A new chat was started", text)         # PLAN-093: the script empties the chat; the tester no longer hunts for the button
         self.assertNotIn("has no 'New chat' button", text)
 
     def test_every_appended_sentence_belongs_to_a_real_row_and_reaches_its_card(self):
@@ -167,9 +167,10 @@ class TestNewResultRows(unittest.TestCase):
     def test_the_filled_path_replaces_the_placeholder_in_card_text(self):
         card = {"id": "X1", "title": "t", "can_run": True, "why_not": "", "do": r'iface.addVectorLayer(r"<PACKAGE>\3_test_files\a.geojson")', "starts_from": "", "expect": "", "pass_if": "",
                 "also_capture": "", "slow": False, "machine_checked_by": [], "model_needed": False, "internet_needed": False, "files": []}
-        text = sc.card_text(card).replace("<PACKAGE>", r"C:\pkg")
-        self.assertIn(r'r"C:\pkg\results\work\X1\3_test_files\a.geojson"', text)       # the row's own copy of the files (see TestEachRowHasItsOwnFiles)
+        text = sc.fill(sc.card_text(card), r"C:\pkg", "win32")
+        self.assertIn(r'r"C:\rc21test\X1\a.geojson"', text)       # the row's own copy of the files, in the short folder (see TestEachRowHasItsOwnFiles)
         self.assertNotIn("<PACKAGE>", text)
+        self.assertNotIn("<SHORT>", text)
 
 
 class TestPrepareRun(unittest.TestCase):
@@ -266,7 +267,7 @@ class TestRecordResult(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp) / "pkg"
             (pkg / "tools").mkdir(parents=True)
-            for f in ("record_result.py", "smoke_cards.py"):
+            for f in ("record_result.py", "smoke_cards.py", "row_setup.py"):
                 shutil.copy(ROOT / "tools" / f, pkg / "tools" / f)
             (pkg / "cards.json").write_text(json.dumps([{"id": "X1"}]))
             def run(*a):
@@ -477,8 +478,7 @@ class TestTheBuiltPackage(unittest.TestCase):
         self.assertIn("CARDS_FILLED.md", prompt)
         self.assertIn("blocked by the Claude app", prompt)          # a refused action ends the row with a SKIP, it does not stall the run
         self.assertIn("you MAY change Cartogen AI's settings", prompt)
-        for need in ("results\\outputs\\<ROW>\\", "results\\RESULTS_GUI.csv", "observations.txt", "WORK ON A COPY", "row,status,note,started,finished,seconds,evidence_error",
-                     "never edit another line", "watcher.log"):
+        for need in ("C:\\rc21test\\CARD.md", "C:\\rc21test\\RESULT.txt", "STATUS | note | what you did and saw", "DONE FOR YOU BY THE SCRIPT", "watcher.log"):        # PLAN-093: a script sets rows up and the tester writes one line
             self.assertIn(need.lower(), prompt.lower(), need)
         first = self.zip.read(f"{self.top}/FIRST_MESSAGE.txt").decode()
         stamp = self.zip.read(f"{self.top}/BUILD.txt").decode().strip()
@@ -497,7 +497,7 @@ class TestTheBuiltPackage(unittest.TestCase):
         for need in ("RUN_EVERYTHING.bat", "PY.bat", "RECORD.bat", "tools/supervisor.ps1", "tools/record_result.py", "6_tools/mcp_probe.py", "6_tools/check_workflow_file.py", "2_layout_check/layout_check_script.py"):
             self.assertIn(need, names)
         sup = self.zip.read(f"{self.top}/tools/supervisor.ps1").decode()
-        for need in ("qgiscrashhandler", "$i -le 8", "run_smoke_headless.py", "analyze_smoke_run.py", "CARTOGEN_SMOKE_DIR", "RESULTS_GUI.csv"):
+        for need in ("qgiscrashhandler", "$i -le 40", "run_smoke_headless.py", "analyze_smoke_run.py", "CARTOGEN_SMOKE_DIR", "RESULTS_GUI.csv"):
             self.assertIn(need, sup)
         self.assertIn("supervisor.ps1", self.zip.read(f"{self.top}/RUN_EVERYTHING.bat").decode())
         analyze = self.zip.read(f"{self.top}/ANALYZE.bat").decode()
@@ -685,16 +685,13 @@ class TestEachRowHasItsOwnFiles(unittest.TestCase):
 
     def test_the_card_points_at_the_rows_own_copy_and_never_at_the_shared_folder(self):
         text = sc.card_text(self._card())
-        self.assertIn(r"<PACKAGE>\results\work\X1-row\3_test_files\smoke_data.gpkg", text)
+        self.assertIn(r"<SHORT>\X1-row\smoke_data.gpkg".replace("X1-row", "X1"), text)       # the short folder is named by the row code (X1)
         self.assertNotIn("<PACKAGE>\\3_test_files", text)
-        self.assertIn("YOUR FILES", text)
+        self.assertIn("your own private folder", text)
 
-    def test_a_card_that_loads_no_test_file_is_left_alone(self):
-        text = sc.card_text(self._card(do="Open Settings"))
-        self.assertNotIn("YOUR FILES", text)
-
-    def test_a_row_for_a_person_gets_no_copy(self):
-        self.assertNotIn("YOUR FILES", sc.card_text(self._card(can_run=False, why_not="needs a person")))
+    def test_every_runnable_card_names_its_private_folder_and_a_person_row_gets_none(self):
+        self.assertIn("private folder", sc.card_text(self._card(do="Open Settings")))
+        self.assertNotIn("private folder", sc.card_text(self._card(can_run=False, why_not="needs a person")))
 
     def test_prepare_run_copies_the_files_once_and_never_overwrites_a_rows_work(self):
         import prepare_run
@@ -713,6 +710,7 @@ class TestEachRowHasItsOwnFiles(unittest.TestCase):
             self.assertEqual((mine / "a.txt").read_text(encoding="utf-8"), "changed by the row")
             self.assertEqual((src / "a.txt").read_text(encoding="utf-8"), "fixture")
 
-    def test_every_model_row_says_to_save_the_project_first(self):
+    def test_every_model_row_says_to_save_the_project_first(self):        # name kept: the feature ledger guards it; since PLAN-093 the SCRIPT saves it, and the card says so
         text = sc.card_text(self._card(model_needed=True, do="Ask the assistant to buffer a layer"))
-        self.assertIn("SAVE FIRST", text)
+        self.assertIn("and SAVED", text)
+        self.assertNotIn("SAVE FIRST", text)
