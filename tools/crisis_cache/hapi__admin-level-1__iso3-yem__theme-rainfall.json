@@ -1,0 +1,195 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:32Z",
+  "kind": "hapi",
+  "params": {
+   "admin_level": "1",
+   "iso3": "YEM",
+   "theme": "rainfall"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "actual_level": 1,
+  "areas": {
+   "YE11": {
+    "as_of": "2026-11-30",
+    "name": "Ibb",
+    "rainfall_anomaly_pct": 94.4,
+    "rainfall_long_term_mm": 1.6,
+    "rainfall_mm": 1.2
+   },
+   "YE12": {
+    "as_of": "2026-11-30",
+    "name": "Abyan",
+    "rainfall_anomaly_pct": 99.0,
+    "rainfall_long_term_mm": 1.6,
+    "rainfall_mm": 1.6
+   },
+   "YE13": {
+    "as_of": "2026-11-30",
+    "name": "Sana'a City",
+    "rainfall_anomaly_pct": 100.3,
+    "rainfall_long_term_mm": 2.0,
+    "rainfall_mm": 2.0
+   },
+   "YE14": {
+    "as_of": "2026-11-30",
+    "name": "Al Bayda",
+    "rainfall_anomaly_pct": 99.0,
+    "rainfall_long_term_mm": 1.4,
+    "rainfall_mm": 1.4
+   },
+   "YE15": {
+    "as_of": "2026-11-30",
+    "name": "Ta'iz",
+    "rainfall_anomaly_pct": 99.4,
+    "rainfall_long_term_mm": 1.5,
+    "rainfall_mm": 1.5
+   },
+   "YE16": {
+    "as_of": "2026-11-30",
+    "name": "Al Jawf",
+    "rainfall_anomaly_pct": 101.0,
+    "rainfall_long_term_mm": 1.8,
+    "rainfall_mm": 1.9
+   },
+   "YE17": {
+    "as_of": "2026-11-30",
+    "name": "Hajjah",
+    "rainfall_anomaly_pct": 93.0,
+    "rainfall_long_term_mm": 2.4,
+    "rainfall_mm": 1.9
+   },
+   "YE18": {
+    "as_of": "2026-11-30",
+    "name": "Al Hodeidah",
+    "rainfall_anomaly_pct": 96.8,
+    "rainfall_long_term_mm": 1.2,
+    "rainfall_mm": 1.0
+   },
+   "YE19": {
+    "as_of": "2026-11-30",
+    "name": "Hadramawt",
+    "rainfall_anomaly_pct": 101.8,
+    "rainfall_long_term_mm": 3.0,
+    "rainfall_mm": 3.1
+   },
+   "YE20": {
+    "as_of": "2026-11-30",
+    "name": "Dhamar",
+    "rainfall_anomaly_pct": 92.3,
+    "rainfall_long_term_mm": 1.5,
+    "rainfall_mm": 1.0
+   },
+   "YE21": {
+    "as_of": "2026-11-30",
+    "name": "Shabwah",
+    "rainfall_anomaly_pct": 98.7,
+    "rainfall_long_term_mm": 2.1,
+    "rainfall_mm": 2.1
+   },
+   "YE22": {
+    "as_of": "2026-11-30",
+    "name": "Sa'dah",
+    "rainfall_anomaly_pct": 92.1,
+    "rainfall_long_term_mm": 1.6,
+    "rainfall_mm": 1.1
+   },
+   "YE23": {
+    "as_of": "2026-11-30",
+    "name": "Sana'a",
+    "rainfall_anomaly_pct": 97.7,
+    "rainfall_long_term_mm": 1.9,
+    "rainfall_mm": 1.7
+   },
+   "YE24": {
+    "as_of": "2026-11-30",
+    "name": "Aden",
+    "rainfall_anomaly_pct": 100.8,
+    "rainfall_long_term_mm": 0.9,
+    "rainfall_mm": 1.0
+   },
+   "YE25": {
+    "as_of": "2026-11-30",
+    "name": "Lahj",
+    "rainfall_anomaly_pct": 96.9,
+    "rainfall_long_term_mm": 1.3,
+    "rainfall_mm": 1.1
+   },
+   "YE26": {
+    "as_of": "2026-11-30",
+    "name": "Ma'rib",
+    "rainfall_anomaly_pct": 100.1,
+    "rainfall_long_term_mm": 2.0,
+    "rainfall_mm": 2.0
+   },
+   "YE27": {
+    "as_of": "2026-11-30",
+    "name": "Al Mahwit",
+    "rainfall_anomaly_pct": 96.8,
+    "rainfall_long_term_mm": 1.8,
+    "rainfall_mm": 1.5
+   },
+   "YE28": {
+    "as_of": "2026-11-30",
+    "name": "Al Maharah",
+    "rainfall_anomaly_pct": 102.0,
+    "rainfall_long_term_mm": 2.9,
+    "rainfall_mm": 3.1
+   },
+   "YE29": {
+    "as_of": "2026-11-30",
+    "name": "Amran",
+    "rainfall_anomaly_pct": 97.9,
+    "rainfall_long_term_mm": 2.0,
+    "rainfall_mm": 1.8
+   },
+   "YE30": {
+    "as_of": "2026-11-30",
+    "name": "Ad Dali'",
+    "rainfall_anomaly_pct": 97.5,
+    "rainfall_long_term_mm": 1.3,
+    "rainfall_mm": 1.1
+   },
+   "YE31": {
+    "as_of": "2026-11-30",
+    "name": "Raymah",
+    "rainfall_anomaly_pct": 90.1,
+    "rainfall_long_term_mm": 1.7,
+    "rainfall_mm": 1.0
+   },
+   "YE32": {
+    "as_of": "2026-11-30",
+    "name": "Socotra",
+    "rainfall_anomaly_pct": 85.0,
+    "rainfall_long_term_mm": 8.7,
+    "rainfall_mm": 6.6
+   }
+  },
+  "country": "YEM",
+  "kind": "area",
+  "label": "Rainfall anomaly (dekad)",
+  "period_end": "2026-11-30",
+  "period_start": "2026-11-21",
+  "primary": "rainfall_anomaly_pct",
+  "requested_level": 1,
+  "resource_ids": [
+   "d268db20-e38e-4dc2-a262-3fbefd73e0e4"
+  ],
+  "rolled_up": false,
+  "rolled_up_areas": [],
+  "rows_read": 3060,
+  "sources": [
+   {
+    "data_updated": "2026-12-15",
+    "dataset": "Yemen: Rainfall Indicators at Subnational Level",
+    "hdx_link": "https://data.humdata.org/dataset/902bd76c-3f3c-42ad-8547-f9c31deb7937",
+    "provider": "WFP - World Food Programme"
+   }
+  ],
+  "success": true,
+  "theme": "rainfall",
+  "truncated": false
+ }
+}

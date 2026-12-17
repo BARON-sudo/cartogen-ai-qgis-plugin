@@ -1,0 +1,123 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:49Z",
+  "kind": "hapi",
+  "params": {
+   "admin_level": "1",
+   "iso3": "LBN",
+   "theme": "food_security"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "actual_level": 1,
+  "areas": {
+   "LB1": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "Beirut",
+    "people_analysed": 272775.0,
+    "people_ipc3plus": 33807.0,
+    "share_ipc3plus_pct": 12.4
+   },
+   "LB2": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "Bekaa",
+    "people_analysed": 526990.0,
+    "people_ipc3plus": 157700.0,
+    "share_ipc3plus_pct": 29.9
+   },
+   "LB3": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "Mount Lebanon",
+    "people_analysed": 1942550.0,
+    "people_ipc3plus": 303839.0,
+    "share_ipc3plus_pct": 15.6
+   },
+   "LB4": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "El Nabatieh",
+    "people_analysed": 159148.0,
+    "people_ipc3plus": 39787.0,
+    "share_ipc3plus_pct": 25.0
+   },
+   "LB5": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "North",
+    "people_analysed": 449425.0,
+    "people_ipc3plus": 98673.0,
+    "share_ipc3plus_pct": 22.0
+   },
+   "LB6": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "South",
+    "people_analysed": 542498.0,
+    "people_ipc3plus": 107650.0,
+    "share_ipc3plus_pct": 19.8
+   },
+   "LB7": {
+    "as_of": "2025-06-30",
+    "ipc_type": "current",
+    "name": "Akkar",
+    "people_analysed": 444542.0,
+    "people_ipc3plus": 133066.0,
+    "share_ipc3plus_pct": 29.9
+   },
+   "LB8": {
+    "as_of": "2024-11-30",
+    "ipc_type": "current",
+    "name": "Baalbek-El Hermel",
+    "people_analysed": 362605.0,
+    "people_ipc3plus": 180079.0,
+    "share_ipc3plus_pct": 49.7
+   },
+   "LBN-XXX": {
+    "as_of": "2027-02-28",
+    "ipc_type": "current",
+    "name": "UNSPECIFIED",
+    "people_analysed": 5031592.0,
+    "people_ipc3plus": 1049566.0,
+    "share_ipc3plus_pct": 20.9
+   }
+  },
+  "country": "LBN",
+  "kind": "area",
+  "label": "Food insecurity (IPC phase 3+)",
+  "period_end": "2027-02-28",
+  "period_start": "2024-10-01",
+  "primary": "people_ipc3plus",
+  "requested_level": 1,
+  "resource_ids": [
+   "34b4c740-4af5-4ba0-9652-c5f2a42129e4"
+  ],
+  "rolled_up": true,
+  "rolled_up_areas": [
+   "LB1",
+   "LB2",
+   "LB3",
+   "LB4",
+   "LB5",
+   "LB6",
+   "LB7",
+   "LB8",
+   "LBN-XXX"
+  ],
+  "rows_read": 955,
+  "sources": [
+   {
+    "data_updated": "2026-12-15",
+    "dataset": "Global: Acute Food Insecurity Country Data",
+    "hdx_link": "https://data.humdata.org/dataset/7a7e7428-b8d7-4d2e-91d3-19100500e016",
+    "provider": "Integrated Food Security Phase Classification (IPC)"
+   }
+  ],
+  "success": true,
+  "theme": "food_security",
+  "truncated": false
+ }
+}

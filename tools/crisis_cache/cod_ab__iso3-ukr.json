@@ -1,0 +1,20 @@
+{
+ "_cache": {
+  "features": 27,
+  "fetched_at": "2026-12-17T17:25:34Z",
+  "file": "cod_ab__iso3-ukr.geojson.gz",
+  "kind": "cod_ab",
+  "params": {
+   "iso3": "UKR"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "admin_level": "ADM1",
+  "dataset_title": "Ukraine - Subnational Administrative Boundaries",
+  "iso3": "UKR",
+  "pcode_field": "adm1_pcode",
+  "source_url": "https://data.humdata.org/dataset/d23f529f-31e4-4021-a65b-13987e5cfb42/resource/e65466f4-bdc6-4b11-b62f-23458aacf3c3/download/ukr_admin_boundaries.geojson.zip",
+  "success": true
+ }
+}

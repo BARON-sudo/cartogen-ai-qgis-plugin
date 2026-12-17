@@ -1,0 +1,138 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:50Z",
+  "kind": "usgs",
+  "params": {
+   "bbox": "34.0,12.0,60.0,42.0",
+   "days": "30",
+   "min_magnitude": "4.5"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "days": 30,
+  "events": [
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us7000u6ij",
+    "lat": 38.2096,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u6ij",
+    "lon": 38.7375,
+    "magnitude": 4.5,
+    "time": "2026-12-16 10:45 UTC",
+    "title": "22 km NNE of Sincik, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 38.476,
+    "event_id": "us7000u5ta",
+    "lat": 39.5336,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u5ta",
+    "lon": 49.3624,
+    "magnitude": 4.7,
+    "time": "2026-12-12 07:01 UTC",
+    "title": "16 km NE of Severo-Vostotchnyi Bank, Azerbaijan",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000ugpu",
+    "lat": 13.0304,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ugpu",
+    "lon": 51.0584,
+    "magnitude": 4.7,
+    "time": "2026-12-07 15:23 UTC",
+    "title": "122 km NNE of Caluula, Somalia",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000ugi5",
+    "lat": 12.8917,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ugi5",
+    "lon": 51.2537,
+    "magnitude": 4.5,
+    "time": "2026-12-07 14:34 UTC",
+    "title": "114 km N of Bereeda, Somalia",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000ugd1",
+    "lat": 13.0959,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ugd1",
+    "lon": 51.0993,
+    "magnitude": 4.5,
+    "time": "2026-12-07 14:16 UTC",
+    "title": "130 km NNE of Caluula, Somalia",
+    "tsunami": 0
+   },
+   {
+    "alert": "green",
+    "category": "M5-6",
+    "depth_km": 10.0,
+    "event_id": "us6000ufap",
+    "lat": 40.9149,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ufap",
+    "lon": 34.2592,
+    "magnitude": 5.4,
+    "time": "2026-12-03 12:01 UTC",
+    "title": "21 km ESE of Tosya, Turkey",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000uesx",
+    "lat": 33.472,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000uesx",
+    "lon": 46.867,
+    "magnitude": 4.9,
+    "time": "2026-12-01 09:56 UTC",
+    "title": "45 km ESE of Īlām, Iran",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us6000uct0",
+    "lat": 28.7736,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000uct0",
+    "lon": 56.7447,
+    "magnitude": 4.6,
+    "time": "2026-11-22 15:05 UTC",
+    "title": "55 km S of Kūh Sefīd, Iran",
+    "tsunami": 0
+   },
+   {
+    "alert": "",
+    "category": "M4-5",
+    "depth_km": 10.0,
+    "event_id": "us7000tyvt",
+    "lat": 12.999,
+    "link": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000tyvt",
+    "lon": 57.818,
+    "magnitude": 4.6,
+    "time": "2026-11-17 23:25 UTC",
+    "title": "Owen Fracture Zone region",
+    "tsunami": 0
+   }
+  ],
+  "min_magnitude": 4.5,
+  "source": "USGS Earthquake Hazards Program, earthquake.usgs.gov (public domain; reviewed and automatic solutions mixed)",
+  "success": true,
+  "truncated": false
+ }
+}

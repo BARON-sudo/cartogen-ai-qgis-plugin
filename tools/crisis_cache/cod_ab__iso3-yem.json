@@ -1,0 +1,20 @@
+{
+ "_cache": {
+  "features": 22,
+  "fetched_at": "2026-12-17T17:25:26Z",
+  "file": "cod_ab__iso3-yem.geojson.gz",
+  "kind": "cod_ab",
+  "params": {
+   "iso3": "YEM"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "admin_level": "ADM1",
+  "dataset_title": "Yemen - Subnational Administrative Boundaries",
+  "iso3": "YEM",
+  "pcode_field": "adm1_pcode",
+  "source_url": "https://data.humdata.org/dataset/6b2656e2-b915-4671-bfed-468d5edcd80a/resource/459e6961-fe89-47e4-ae26-2c3ef3a5c2cc/download/yem_admin_boundaries.geojson.zip",
+  "success": true
+ }
+}

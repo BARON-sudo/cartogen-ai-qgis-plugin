@@ -1,0 +1,17 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:54Z",
+  "kind": "eonet",
+  "params": {
+   "bbox": "34.0,12.0,60.0,42.0",
+   "days": "30"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "days": 30,
+  "events": [],
+  "status": "open",
+  "success": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "_cache": {
+  "features": 18,
+  "fetched_at": "2026-12-17T17:25:44Z",
+  "file": "cod_ab__iso3-irq.geojson.gz",
+  "kind": "cod_ab",
+  "params": {
+   "iso3": "IRQ"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "admin_level": "ADM1",
+  "dataset_title": "Iraq - Subnational Administrative Boundaries",
+  "iso3": "IRQ",
+  "pcode_field": "adm1_pcode",
+  "source_url": "https://data.humdata.org/dataset/488bb3cd-3ce9-49d3-862a-3ce7975c63e1/resource/a89d1d6b-0ac7-4927-916f-b44d791641bc/download/irq_admin_boundaries.geojson.zip",
+  "success": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "_cache": {
+  "features": 14,
+  "fetched_at": "2026-12-17T17:25:40Z",
+  "file": "cod_ab__iso3-syr.geojson.gz",
+  "kind": "cod_ab",
+  "params": {
+   "iso3": "SYR"
+  },
+  "trimmed": true
+ },
+ "payload": {
+  "admin_level": "ADM1",
+  "dataset_title": "Syrian Arab Republic - Subnational Administrative Boundaries",
+  "iso3": "SYR",
+  "pcode_field": "adm1_pcode",
+  "source_url": "https://data.humdata.org/dataset/356a63e9-90aa-4b9c-a938-58ef24469c00/resource/b6cac0a7-f44c-47d3-831a-43cdfeb83c85/download/syr_admin_boundaries.geojson.zip",
+  "success": true
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "_cache": {
+  "fetched_at": "2026-12-17T17:25:42Z",
+  "kind": "hapi",
+  "params": {
+   "admin_level": "1",
+   "iso3": "SYR",
+   "theme": "rainfall"
+  },
+  "trimmed": false
+ },
+ "payload": {
+  "actual_level": 1,
+  "areas": {
+   "SY01": {
+    "as_of": "2026-11-30",
+    "name": "Damascus",
+    "rainfall_anomaly_pct": 48.4,
+    "rainfall_long_term_mm": 13.6,
+    "rainfall_mm": 4.0
+   },
+   "SY02": {
+    "as_of": "2026-11-30",
+    "name": "Aleppo",
+    "rainfall_anomaly_pct": 86.0,
+    "rainfall_long_term_mm": 12.9,
+    "rainfall_mm": 10.4
+   },
+   "SY03": {
+    "as_of": "2026-11-30",
+    "name": "Rural Damascus",
+    "rainfall_anomaly_pct": 62.5,
+    "rainfall_long_term_mm": 9.1,
+    "rainfall_mm": 3.8
+   },
+   "SY04": {
+    "as_of": "2026-11-30",
+    "name": "Homs",
+    "rainfall_anomaly_pct": 97.5,
+    "rainfall_long_term_mm": 7.8,
+    "rainfall_mm": 7.5
+   },
+   "SY05": {
+    "as_of": "2026-11-30",
+    "name": "Hama",
+    "rainfall_anomaly_pct": 79.4,
+    "rainfall_long_term_mm": 13.1,
+    "rainfall_mm": 9.4
+   },
+   "SY06": {
+    "as_of": "2026-11-30",
+    "name": "Lattakia",
+    "rainfall_anomaly_pct": 73.8,
+    "rainfall_long_term_mm": 32.9,
+    "rainfall_mm": 23.0
+   },
+   "SY07": {
+    "as_of": "2026-11-30",
+    "name": "Idleb",
+    "rainfall_anomaly_pct": 73.1,
+    "rainfall_long_term_mm": 17.9,
+    "rainfall_mm": 11.8
+   },
+   "SY08": {
+    "as_of": "2026-11-30",
+    "name": "Al-Hasakeh",
+    "rainfall_anomaly_pct": 148.4,
+    "rainfall_long_term_mm": 13.3,
+    "rainfall_mm": 22.1
+   },
+   "SY09": {
+    "as_of": "2026-11-30",
+    "name": "Deir-ez-Zor",
+    "rainfall_anomaly_pct": 133.7,
+    "rainfall_long_term_mm": 7.1,
+    "rainfall_mm": 11.2
+   },
+   "SY10": {
+    "as_of": "2026-11-30",
+    "name": "Tartous",
+    "rainfall_anomaly_pct": 72.7,
+    "rainfall_long_term_mm": 39.3,
+    "rainfall_mm": 27.2
+   },
+   "SY11": {
+    "as_of": "2026-11-30",
+    "name": "Ar-Raqqa",
+    "rainfall_anomaly_pct": 127.7,
+    "rainfall_long_term_mm": 8.9,
+    "rainfall_mm": 12.8
+   },
+   "SY12": {
+    "as_of": "2026-11-30",
+    "name": "Dar'a",
+    "rainfall_anomaly_pct": 51.9,
+    "rainfall_long_term_mm": 12.0,
+    "rainfall_mm": 3.8
+   },
+   "SY13": {
+    "as_of": "2026-11-30",
+    "name": "As-Sweida",
+    "rainfall_anomaly_pct": 60.9,
+    "rainfall_long_term_mm": 8.6,
+    "rainfall_mm": 3.3
+   },
+   "SY14": {
+    "as_of": "2026-11-30",
+    "name": "Quneitra",
+    "rainfall_anomaly_pct": 42.9,
+    "rainfall_long_term_mm": 22.8,
+    "rainfall_mm": 6.9
+   }
+  },
+  "country": "SYR",
+  "kind": "area",
+  "label": "Rainfall anomaly (dekad)",
+  "period_end": "2026-11-30",
+  "period_start": "2026-11-21",
+  "primary": "rainfall_anomaly_pct",
+  "requested_level": 1,
+  "resource_ids": [
+   "a2984219-0ecc-442d-843c-f42e4f5ada50"
+  ],
+  "rolled_up": false,
+  "rolled_up_areas": [],
+  "rows_read": 675,
+  "sources": [
+   {
+    "data_updated": "2026-12-15",
+    "dataset": "Syrian Arab Republic: Rainfall Indicators at Subnational Level",
+    "hdx_link": "https://data.humdata.org/dataset/7f866980-92df-427d-997d-4aab0bf4f968",
+    "provider": "WFP - World Food Programme"
+   }
+  ],
+  "success": true,
+  "theme": "rainfall",
+  "truncated": false
+ }
+}

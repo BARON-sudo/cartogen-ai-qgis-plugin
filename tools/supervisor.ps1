@@ -43,6 +43,12 @@ if (-not (Test-Path (Join-Path $results "RESULTS.csv"))) {
     Log "program-checked rows finished, exit code $LASTEXITCODE (see results\headless.log, SUMMARY.md)"
 }
 
+if (-not (Test-Path (Join-Path $results "crisis\RESULTS.csv"))) {
+    Log "running the live crisis scenarios (real data, a snapshot only where a service fails)"
+    & (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\crisis_scenarios.py") --out (Join-Path $results "crisis") --plugin-src (Join-Path $Pkg "plugin") *> (Join-Path $results "crisis.log")
+    Log "live crisis scenarios finished, exit code $LASTEXITCODE (see results\crisis.log, results\crisis\SUMMARY.md)"
+}
+
 $env:CARTOGEN_SMOKE_DIR = $Pkg
 for ($i = 1; $i -le 8; $i++) {
     $left = Unfinished

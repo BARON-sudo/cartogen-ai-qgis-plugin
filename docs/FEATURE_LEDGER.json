@@ -4934,6 +4934,25 @@
   ],
   "hand_verified": "not hand-tested; reproduced and fixed headless in QGIS 4.2.3 on 2026-12-17 (title needed 23 mm in a 17 mm bar before, fits after); the page look was not seen by a person",
   "hand_row": "none: a measurement covered by the CI live job"
+ },
+ {
+  "id": "live-crisis-scenarios",
+  "feature": "Six live crisis-data scenarios (Yemen, Ukraine, Syria, Iraq, Lebanon, regional hazard watch): real open data fetched at run time, a dated snapshot only when a service fails, a density map, situation report and dashboard each, with provenance and attribution",
+  "issues": [],
+  "since": "rc20",
+  "sources": [
+   "tools/crisis_data.py",
+   "tools/crisis_scenarios.py",
+   "docs/CRISIS_SCENARIOS.json"
+  ],
+  "guards": [
+   "tests/test_crisis_scenarios.py::TestSpec::test_figures_whose_licence_forbids_a_copy_are_live_only_and_have_no_snapshot",
+   "tests/test_crisis_scenarios.py::TestAcquire::test_a_failing_service_falls_back_to_the_snapshot_and_says_why",
+   "tests/test_crisis_scenarios.py::TestSnapshots::test_facility_snapshots_hold_points_with_a_type_and_a_name_only",
+   "tests/test_crisis_scenarios_live.py::TestCrisisScenarios::test_every_scenario_passes_from_the_snapshots_and_writes_its_products"
+  ],
+  "hand_verified": "not hand-tested; the data side ran against the real services in the cloud sandbox on 2026-12-17; the QGIS side runs in the CI live job only; not yet run on a person's Windows QGIS and rows L1 to L6 not yet run by a model",
+  "hand_row": "L1-yemen-health-access to L6-middle-east-hazard-watch (computer-use package, autopilot)"
  }
 ]
 }
