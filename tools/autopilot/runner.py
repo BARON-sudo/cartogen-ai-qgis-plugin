@@ -13,10 +13,10 @@ import analyze_smoke_run
 import prepare_run
 import smoke_cards
 
-from . import consent, contamination, failures, prompt
+from . import consent, contamination, failures, prompt, steps
 from .agent_tools import ToolBox, log_size, wait_for_evidence
 from .consent import ConsentError, PathGuard, load_grant
-from .drivers import Budget
+from .drivers import Budget, DriverResult
 from .qgis_ctl import profile_ini, restore_profile, snapshot_profile, wait_for
 from .state import RunState, next_row
 
@@ -37,6 +37,8 @@ class Config:
     max_total_attempts: int = 0         # 0 = 3 per runnable card
     restart_every: int = contamination.RESTART_EVERY
     manage_qgis: bool = True
+    verdict_mode: bool = True           # the agent runs no harness tools and ends with a RESULT line (PC trial 3); False = the old tool-calling prompt
+    harness_steps: bool = True          # rows with a script the harness can run itself (steps.py) are run by it, the agent only looks at the pictures
 
 
 class Monitor:
@@ -170,10 +172,24 @@ class Runner:
         toolbox = ToolBox(self.package, card, self.guard, qgis=self.qgis, clock=self.clock)
         with open(os.path.join(self.auto_dir, "current_row.json"), "w", encoding="utf-8") as fh:
             json.dump({"row": row_id, "started": toolbox.started, "attempt": attempt}, fh)
-        sys_prompt = prompt.system_prompt(self.package, self.playbook, tool_cmd=f"{sys.executable} {os.path.join(self.package, 'tools', 'run_autopilot.py')} tool", card_text=toolbox.t_read_card())
+        pre = steps.pre_steps(card, self.package, self.cfg.qgis_dir) if self.cfg.harness_steps else None
+        if pre and pre["verdict"]:                                    # the harness already knows the answer: no agent, no cost
+            status, note, observations = pre["verdict"]
+            toolbox.call("record_result", {"status": status, "note": note, "observations": observations})
+            res = DriverResult()
+            self._save_transcript(row_id, attempt, "harness", res)
+            return self._finish_attempt(card, row_id, res, since)
+        if self.cfg.verdict_mode:
+            toolbox.verdict_mode, toolbox.images = True, (pre or {}).get("images", [])
+            sys_prompt = prompt.verdict_prompt(self.package, card_text=toolbox.t_read_card(), harness_notes=(pre or {}).get("notes", ""))
+        else:
+            sys_prompt = prompt.system_prompt(self.package, self.playbook, tool_cmd=f"{sys.executable} {os.path.join(self.package, 'tools', 'run_autopilot.py')} tool", card_text=toolbox.t_read_card())
         monitor = Monitor(self.qgis, self.cfg.hung_limit_s) if self.cfg.manage_qgis else None
         res = driver.run_row(card, toolbox, sys_prompt, budget, monitor=monitor)
         self._save_transcript(row_id, attempt, driver.name, res)
+        return self._finish_attempt(card, row_id, res, since)
+
+    def _finish_attempt(self, card, row_id, res, since):
         if res.ok and not smoke_cards.load_results(self.results).get(row_id):
             res.kind, res.detail = failures.NO_RESULT, res.detail or "no line was written"
         if res.ok:

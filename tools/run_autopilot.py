@@ -93,7 +93,7 @@ def build_providers(a):
 
 def cmd_run(a):
     qdir = a.qgis or qgis_ctl.find_qgis()
-    cfg = runner.Config(a.package, qgis_dir=qdir, max_wait_s=a.max_wait * 60, hung_limit_s=a.hung_limit, only_rows=tuple(x for x in a.only.split(",") if x), manage_qgis=not a.no_qgis,
+    cfg = runner.Config(a.package, qgis_dir=qdir, max_wait_s=a.max_wait * 60, hung_limit_s=a.hung_limit, only_rows=tuple(x for x in a.only.split(",") if x), manage_qgis=not a.no_qgis, verdict_mode=not a.tool_prompt, harness_steps=not a.no_harness_steps,
                         row_budget=drivers.Budget(max_seconds=a.row_minutes * 60, idle_seconds=a.idle_minutes * 60))
     ctl = qgis_ctl.QgisController(a.package, qdir)
     r = runner.Runner(cfg, build_providers(a), ctl)
@@ -191,6 +191,8 @@ def main(argv=None):
     r.add_argument("--hung-limit", type=float, default=480, help="seconds of Not Responding before QGIS is restarted")
     r.add_argument("--row-minutes", type=float, default=25, help="wall-clock limit per attempt (slow rows get 3x)")
     r.add_argument("--idle-minutes", type=float, default=15, help="no output from the CLI for this long = stuck")
+    r.add_argument("--tool-prompt", action="store_true", help="old mode: the agent calls the harness tools itself (each call opens a console window on Windows; PC trial 3 failed that way)")
+    r.add_argument("--no-harness-steps", action="store_true", help="do not let the harness run script rows itself (tools/autopilot/steps.py)")
     r.add_argument("--no-qgis", action="store_true", help="do not start/stop QGIS (it is managed elsewhere)")
     t = sub.add_parser("tool")
     t.add_argument("name")

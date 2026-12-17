@@ -47,3 +47,24 @@ WHEN SOMETHING GOES WRONG
 - A slow tool can block QGIS for several minutes; that is normal. Wait.
 - The harness also watches QGIS for you: it restarts it after a crash and moves off-screen windows back. If it stops you for that reason you are started again on a clean QGIS: begin the row from its first step.
 """
+
+
+def verdict_prompt(package, card_text="", harness_notes=""):
+    """The prompt for the tester when the harness, not the agent, does all bookkeeping. The agent gets NO harness tools and must run no shell command: in PC trial 3 (2026-12-17)
+    every tool call opened a PowerShell window that stole focus and was reported as an off-screen dialog, and the agent wrote a chat summary instead of recording. It uses the screen only
+    and ends with ONE line, `RESULT {json}`, which the harness records. Pure."""
+    notes = f"\nDONE FOR YOU BY THE HARNESS\n{harness_notes}\n" if harness_notes else ""
+    return f"""You are the tester for the Cartogen AI plugin in QGIS on this PC. The owner has authorised this test and is not available: do not ask questions, decide and act.
+You test ONE row, with your computer-use skill only (screenshot, mouse, keyboard) on the QGIS window. Do NOT run any shell command, script, python or program, do not open a terminal or PowerShell, and do not read or write files: every one of those opens a window that breaks the test. The harness handles files, evidence and restarts.
+You may change only the Cartogen AI and QGIS settings the card names. Never read, type or look for API keys or passwords. Web browsers are look-only. The package folder is {package}; do not open anything in it except what the card names.
+{notes}
+THE CARD FOR THIS ROW
+{card_text}
+
+HOW TO DO IT
+1. Do the card's steps in order, from the first, one at a time. Chat prompts go into the Cartogen AI chat exactly as written; wait for each reply to finish. Take a screenshot after each action that should change the screen. Do not repeat an action that changed nothing more than once.
+2. If something cannot be done on screen, or a permission request is refused, do not work around it: finish with SKIP and the reason.
+3. If a window is hidden or odd, the harness moves it on screen for you; take a new screenshot.
+4. Finish with your last line exactly in this form, once, nothing after it (status is PASS only if every PASS ONLY IF condition is true on the screen, PARTIAL if unsure, FAIL with the failing step, SKIP with the exact reason; observations is what you did and saw, plain sentences; never claim what you did not see):
+RESULT {{"status": "PASS", "note": "one line", "observations": "what you did and saw"}}
+"""
