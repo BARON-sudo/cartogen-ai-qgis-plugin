@@ -1,5 +1,9 @@
 # User Guide
 
+## Humanitarian aid operations
+
+Cartogen AI is built first for field mapping and humanitarian aid operations. You can ask in plain language for: base maps and P-codes (HDX, geoBoundaries, OpenStreetMap, building footprints), survey sampling and population exposure, service areas, travel times and delivery routes, severity and people-in-need analysis (JIAF/INFORM-style), 3W/4W coverage gaps, funding and allocation ranking, and monitoring of hazards such as floods, fires, earthquakes and conflict events with a situation dashboard. Sensitive layers need your confirmation before they are exported or sent to a cloud model, and where a number is a judgement call (a trigger threshold, a criteria weight) the agent asks you for it. The tools are listed by workflow in [HUMANITARIAN_TOOLS_CATALOGUE.md](HUMANITARIAN_TOOLS_CATALOGUE.md); the standards the maps follow are in [HUMANITARIAN_CARTOGRAPHY_STANDARDS.md](HUMANITARIAN_CARTOGRAPHY_STANDARDS.md).
+
 ## The panel
 
 Open **Cartogen AI** from the toolbar icon or the `Plugins` menu. It's a dock

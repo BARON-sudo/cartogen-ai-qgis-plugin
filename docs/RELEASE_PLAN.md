@@ -1,7 +1,7 @@
 # Cartogen AI: Development, Testing, and Release Plan
 
 Repository: https://github.com/http-solution/cartogen-ai-qgis-plugin (public, GPL-2.0)
-Current version and stage: 1.20.0 · **release candidate, not published** (every 1.20.0 release so far, rc1 to rc11, is an unpublished draft pre-release; the last published release is cartogen-ai-v1.18.5)
+Current version and stage: 1.20.0 · **release candidate, not published** (every 1.20.0 release so far, rc1 to rc18, is an unpublished draft pre-release; the last published release is cartogen-ai-v1.18.5)
 Release approver: the repository owner
 Upstream dependency: none. This repository is the single source; it is not a fork or variant of anything. (`.github/workflows/sync-to-private.yml` is an inactive scaffold for a possible future private mirror and has no target.)
 Target platform: QGIS 4.2 to 4.99 (Qt 6) only.
@@ -50,7 +50,7 @@ Current candidate
 | Field | Value |
 |---|---|
 | Version and stage | 1.20.0 · release candidate (unpublished) |
-| Candidate tag | `cartogen-ai-v1.20.0-rc11` (draft, pre-release; built 2026-12-09) |
+| Candidate tag | `cartogen-ai-v1.20.0-rc18` (draft, pre-release; built 2026-12-16 from `6cb5a23`; an older rc18 draft built from `37c0dd3` is superseded). The rows below from Source SHA to Artifact checksum still describe rc11 and were not re-recorded for rc18 |
 | Source SHA | `8d76b96e3607753cb2b0b7fcab36270f30144484` (`main` after the audit fixes AUD-01, 02, 04, 08, 18; CI green on every job, including the live QGIS 4.2.2 job and Windows) |
 | Upstream SHA | none |
 | Build link | https://github.com/http-solution/cartogen-ai-qgis-plugin/actions/runs/48306206826 (`release` workflow, succeeded; first run with the AUD-18 input checks) |
