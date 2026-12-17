@@ -191,7 +191,9 @@ class TestPrepareRun(unittest.TestCase):
             prepare_run = self._package(tmp)
             filled, recorded = prepare_run.prepare(tmp)
             text = Path(filled).read_text(encoding="utf-8")
-            self.assertIn(os.path.abspath(tmp), text)               # abspath, not resolve(): on Windows the temp folder has a short 8.3 name (RUNNER~1) that resolve() expands and the code rightly does not
+            # scripted rows now point at the short row folder, not the long package path (PLAN-093)
+            self.assertIn("A1", text)
+            self.assertNotIn("<SHORT>", text)
             self.assertNotIn("<PACKAGE>", text)
             self.assertEqual(recorded, ["H1"])
             lines = (Path(tmp) / "results" / "RESULTS_GUI.csv").read_text(encoding="utf-8").splitlines()
