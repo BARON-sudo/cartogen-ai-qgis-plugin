@@ -5,6 +5,18 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10:** the `[1.20.0]` entry below and its table row say "Stable release" and "Released". No 1.20.0 has been published: the last published release is 1.18.5, and 1.20.0 exists only as unpublished draft pre-releases (rc12 is the newest). The entry is kept as written (it is the draft release notes); see `docs/RELEASE_PLAN.md` for the real state.
 
+## Unreleased -- 1.20.0 release candidates rc12 to rc18 (2026-12-09 to 2026-12-16)
+
+Added 2026-12-17. These candidates are private draft pre-releases; none is published. The newest, `cartogen-ai-v1.20.0-rc18`, is built from commit `6cb5a23`. Summary by pull request number:
+
+- **Safety and audit fixes (rc12 to rc13, PRs 801 to 810):** no self-approved undo or overwrite; QGIS classes blocked in scripts; scripts get database layers only as a copy; attaching a file runs as the chat's task; no tool runs inside another; a removed layer stops the loop; a stopped MCP server runs nothing; a QGIS crash on layer removal mid-read is fixed.
+- **Stop and untick (PR 812):** Stop and an untick end the model call in flight, including Ollama.
+- **Smoke-run fixes (rc15 to rc18, PRs 816 to 825, 832):** flood design refuses sources from earlier turns; obfuscation is described in plain words; task-grid refusal and no-CRS errors tell the model to ask; the persona chosen in onboarding survives Settings OK; GDACS honours "last week"; the layout scale bar is sized from the map scale and the layout frame renders headless; the dock header shrinks on narrow docks; the You-message source is logged.
+- **Test tooling (PRs 824 to 833):** smoke cards checked against the plugin text, tools and fixtures; evidence for unsaved projects; reports group non-passing rows by cause; an autopilot runner for the live hand test through Codex or Gemini CLI; rows that check a tool count as verified by CI live-QGIS evidence, while rows about model choices or how a page looks do not.
+- **Chat router (PR 834):** a router over two or more CLI accounts is built and unit-tested but held back from Settings until the next release.
+
+Not verified: no full hand test has been run on these candidates. Remaining before a stable 1.20.0: the first run of the CLI test runner on the owner's PC, a Windows QGIS layout check, and the owner's sign-off. See `docs/RELEASE_PLAN.md`.
+
 **Recent releases at a glance:**
 
 | Version | Date | Summary |

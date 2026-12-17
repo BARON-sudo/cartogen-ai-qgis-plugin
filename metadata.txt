@@ -12,7 +12,7 @@ version=1.20.0
 author=Alaa Alshoubaki
 email=cartogenai@gmail.com
 
-about=Cartogen AI is a spatial AI agent for QGIS. Describe what you want in plain language; it plans the steps, calls real QGIS tools and Processing algorithms on your open project, and shows every step so you can inspect and confirm it -- not just suggestions.
+about=Cartogen AI is a spatial AI agent for QGIS. Built for GIS analysts, field mapping and humanitarian aid operations. Describe what you want in plain language; it plans the steps, calls real QGIS tools and Processing algorithms on your open project, and shows every step so you can inspect and confirm it -- not just suggestions.
     WHAT IT DOES
     - Hundreds of QGIS actions by plain request: vector and raster analysis, Processing algorithms, styling and labels, attribute editing, data download, Excel, CAD and GeoPackage export.
     - Humanitarian and field workflows: severity and need analysis, service areas and routes, P-code checks, sampling and survey tools, earthquake, conflict and disaster alert feeds.
