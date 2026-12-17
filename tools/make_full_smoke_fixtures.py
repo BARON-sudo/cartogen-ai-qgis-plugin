@@ -255,6 +255,7 @@ def write_all(out_dir):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    # A flag is never an output folder: `--help` used to be taken as the folder name and wrote 26 files into a folder called "--help".
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
         raise SystemExit(__doc__)
     print("\n".join(write_all(sys.argv[1])))

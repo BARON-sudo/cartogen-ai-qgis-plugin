@@ -953,8 +953,22 @@ def generate_spatial_report(title, insights, source_layers=None):
                 lines.extend(f"  - {_format_lineage_entry(h)}" for h in entry["history"])
             lines.extend(f"  - Data source: {source_record.describe(r)}" for r in entry.get("data_sources", []))
         report += "\n\n" + "\n".join(lines)
+        # Smoke run 2026-12-15, row W3: the report held the 'Data source:' lines but the model's reply summarised them away, so the person who asked
+        # for a source check saw none. The tool result tells the model to keep the section, in the one place it reads.
+        return {"message": "Report generated successfully. Show the 'Data Sources & Provenance' section of the report as it is, including every 'Data source:' line.",
+                "report": report}
+    if _asks_about_sources(title, insights):
+        # Same row: a source check on a project where no layer carries a record printed no source line at all, which reads as "checked, fine".
+        report += ("\n\n### Data Sources & Provenance\n- Data source: no source record is stored for any layer in this project "
+                   "(the layers were loaded directly, or fetched before records were kept), so the origin of the data cannot be stated from the project.")
 
     return {"message": "Report generated successfully.", "report": report}
+
+
+def _asks_about_sources(title, insights):
+    """True when the report is about where the data came from (words a source check uses); an ordinary report is left unchanged."""
+    text = f"{title} {insights}".lower()
+    return any(w in text for w in ("source", "provenance", "licence", "license", "where the data", "data came from"))
 
 
 _MAX_DASHBOARD_POPUP_FIELDS = 15

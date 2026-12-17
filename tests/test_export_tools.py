@@ -225,6 +225,19 @@ class TestGenerateSpatialReportProvenance(unittest.TestCase):
         self.assertIn("Data Sources & Provenance", res["report"])
         self.assertIn("YEM_ADM1_boundary", res["report"])
 
+    def test_a_source_check_with_no_record_still_says_so_and_an_ordinary_report_is_unchanged(self):
+        # Smoke run 2026-12-15, row W3: no record meant no 'Data source:' line, which reads as "checked, fine".
+        res = generate_spatial_report("Source check", "Where the data came from.")
+        self.assertIn("Data source: no source record is stored", res["report"])
+        plain = generate_spatial_report("Flood Impact", "1200 households affected.")
+        self.assertNotIn("Data source", plain["report"])
+
+    def test_the_reply_is_told_to_keep_the_data_source_lines(self):
+        import cartogen_ai.core.agent.tools.export_tools as et
+        with patch.object(et, "_layers_with_source_records", return_value=["B"]):
+            res = generate_spatial_report("T", "x")
+        self.assertIn("every 'Data source:' line", res["message"])
+
     def test_naming_layers_wins_over_the_default(self):
         import cartogen_ai.core.agent.tools.export_tools as et
         with patch.object(et, "_layers_with_source_records", return_value=["other"]):
