@@ -103,6 +103,11 @@ EXCLUDE_DIRS = {
 # site/ is the documentation-site generator, theme and authored pages (GitHub Pages); like tools/ it has no caller inside an installed
 # plugin. Root-only for the same reason as tools/ above.
 EXCLUDE_ROOT_ONLY_DIRS = {"agent", "ui", "tools", "site"}
+# The only top-level folders an installed plugin carries. Added 2026-12-17 after the rc19 review found a tracked folder literally named
+# "--help" (26 smoke fixtures, written when `make_full_smoke_fixtures.py --help` took the flag as an output directory) in every candidate
+# zip since it was committed (5019496): the exclusion lists above only name what is known to be unwanted, so a new stray folder shipped
+# silently. This is the inverse check: anything else at the root is an error, so a stray folder fails the build instead of shipping.
+ALLOWED_ROOT_DIRS = {"src", "docs"}
 # Binary documents and data. Their only users in this repository are tests and the runbook, which read them from the checkout.
 EXCLUDE_EXTS = {".pyc", ".zip", ".tmp", ".docx", ".pdf", ".tif", ".tiff", ".gpkg", ".qgz"}
 # Internal dev docs/scripts/config that have no purpose inside an installed QGIS
@@ -244,6 +249,10 @@ def package_plugin():
             dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS and not d.endswith(".egg-info") and not is_hidden(d)]
             if root == script_dir:
                 dirs[:] = [d for d in dirs if d not in EXCLUDE_ROOT_ONLY_DIRS]
+                stray = sorted(d for d in dirs if d not in ALLOWED_ROOT_DIRS)
+                if stray:
+                    raise SystemExit(f"[Release] Unexpected top-level folder(s) would ship in the zip: {stray}. "
+                                     "Remove them, add them to EXCLUDE_DIRS, or (only if the plugin needs them) to ALLOWED_ROOT_DIRS.")
 
             for file in files:
                 if (

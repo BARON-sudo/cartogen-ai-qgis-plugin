@@ -178,4 +178,6 @@ All of it is invented for testing and describes no real place or event.
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1].startswith("-"):
+        raise SystemExit(__doc__)
     main(sys.argv[1] if len(sys.argv) > 1 else "fixtures")

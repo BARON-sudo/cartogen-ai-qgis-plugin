@@ -142,3 +142,34 @@ class TestZonalStatisticsImportModule(unittest.TestCase):
                     if re.search(r"from qgis\.core import[^\n]*QgsZonalStatistics", text):
                         bad.append(name)
         self.assertEqual(bad, [])
+
+
+class TestNoStrayTopLevelFolderShips(unittest.TestCase):
+    """rc19 review: a tracked folder named "--help" (smoke fixtures from a mistyped CLI call) shipped in every candidate zip."""
+
+    def test_the_build_refuses_an_unexpected_top_level_folder(self):
+        import tempfile
+        import shutil
+        tmp = tempfile.mkdtemp()
+        try:
+            for name in ("plugin_upload.py", "metadata.txt"):
+                shutil.copy(os.path.join(ROOT, name), tmp)
+            os.makedirs(os.path.join(tmp, "src"))
+            os.makedirs(os.path.join(tmp, "stray_folder"))
+            with open(os.path.join(tmp, "stray_folder", "a.txt"), "w") as fh:
+                fh.write("x")
+            spec = importlib.util.spec_from_file_location("pu_tmp", os.path.join(tmp, "plugin_upload.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            with self.assertRaises(SystemExit) as cm:
+                mod.package_plugin()
+            self.assertIn("stray_folder", str(cm.exception))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_the_real_repo_root_has_no_unexpected_folder(self):
+        pu = _load()
+        dirs = [d for d in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, d))
+                and d not in pu.EXCLUDE_DIRS and d not in pu.EXCLUDE_ROOT_ONLY_DIRS and not pu.is_hidden(d)
+                and not d.endswith(".egg-info")]
+        self.assertEqual(sorted(set(dirs) - pu.ALLOWED_ROOT_DIRS), [])
