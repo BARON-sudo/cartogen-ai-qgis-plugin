@@ -3,9 +3,10 @@
 ## Humanitarian aid operations
 
 Cartogen AI is built first for field mapping and humanitarian aid operations. You can ask in plain language for: base maps and P-codes (HDX, geoBoundaries, OpenStreetMap, building footprints), survey sampling and population exposure, service areas, travel times and delivery routes, severity and people-in-need analysis (JIAF/INFORM-style), 3W/4W coverage gaps, funding and allocation ranking, and monitoring of hazards such as floods, fires, earthquakes and conflict events with a situation dashboard. Sensitive layers need your confirmation before they are exported or sent to a cloud model, and where a number is a judgement call (a trigger threshold, a criteria weight) the agent asks you for it. <p align="center"><img src="images/layout-sitrep-yemen-health.png" alt="Situation-report layout: health facilities per governorate in Yemen" width="640"></p>
-<p align="center"><img src="images/dock-welcome-humanitarian.png" alt="The Cartogen AI panel on first open, with humanitarian example requests" width="360"></p>
 
-The first image is a layout the plugin made from public data (geoBoundaries and OpenStreetMap via HDX); the second is the panel as it opens, with example requests. The tools are listed by workflow in [HUMANITARIAN_TOOLS_CATALOGUE.md](HUMANITARIAN_TOOLS_CATALOGUE.md); the standards the maps follow are in [HUMANITARIAN_CARTOGRAPHY_STANDARDS.md](HUMANITARIAN_CARTOGRAPHY_STANDARDS.md).
+That layout was made by the plugin from public data (geoBoundaries and OpenStreetMap via HDX). Follow the whole example, step by step, in [HUMANITARIAN_WALKTHROUGH.md](HUMANITARIAN_WALKTHROUGH.md).
+
+**More guides:** [Providers and connections](PROVIDERS_AND_CONNECTIONS.md) (including working offline with Ollama) · [Settings reference](SETTINGS_REFERENCE.md) · [Outputs and layouts](OUTPUTS_AND_LAYOUTS.md) · [Integrations](INTEGRATIONS.md) (Processing Toolbox, MCP server, workflow files) · [Tools by task](TOOLS_BY_TASK.md) · [Testing and CI](TESTING_AND_AUTOPILOT.md).
 
 ## The panel
 
