@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>Spatial AI for QGIS — plan it, run it, inspect the work.</strong><br>
-  Describe a mapping or analysis task in plain language and Cartogen AI turns it into
+  Built for field mapping and humanitarian aid operations. Describe a mapping or analysis task in plain language and Cartogen AI turns it into
   visible, real operations against your open QGIS project.
 </p>
 
@@ -20,25 +20,61 @@
   <a href="https://cartogenai.com"><img src="https://img.shields.io/badge/website-cartogenai.com-0b6efd" alt="Website"></a>
 </p>
 
-**Community edition · Version 1.20.0 (release candidate rc12, not yet published) · GNU GPL v2 · QGIS 4.2–4.99 · [cartogenai.com](https://cartogenai.com)**
+**Community edition · Version 1.20.0 (release candidate rc18, not yet published) · GNU GPL v2 · QGIS 4.2–4.99 · [cartogenai.com](https://cartogenai.com)**
+
+<p align="center">
+  <img src="docs/images/chat-conversation.png" alt="A real conversation: a request, live tool-call progress, and a markdown-formatted reply with a table" width="380">
+  <img src="docs/images/dock-panel.png" alt="The Cartogen AI dock panel in QGIS" width="300">
+</p>
+<p align="center"><sub>Screenshots from real QGIS sessions (chat with live tool-call progress, and the dock panel). Output example: <a href="docs/case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png">flood-susceptibility sheet from the Wadi Musa case study</a>. Screenshots from the 2026-12 smoke runs are not in the repository yet; those runs are checked by CI render evidence, not by a person looking at the screen.</sub></p>
 
 Cartogen AI is built for GIS analysts, humanitarian teams, researchers, and anyone who
 needs to move from a question to a reproducible spatial result without leaving QGIS.
 The agent exposes its plan, tool calls, progress, and errors instead of returning a
 black-box answer.
 
-> **Project status (2026-12-10):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is a release candidate: `cartogen-ai-v1.20.0-rc12` (built 2026-12-10 from commit `8854a68`) is an unpublished draft pre-release, and no 1.20.0 has been published to users. Earlier text and the CHANGELOG entry that call 1.20.0 "stable" or "released" describe the 2026-12-04 draft notes, not a published release; the release state is in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md). No published release has passed a full hand test; see the hand-testing line below.
+> **Project status (2026-12-17):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is a release candidate: `cartogen-ai-v1.20.0-rc18` (built 2026-12-16 from commit `6cb5a23`, which includes PRs 816 to 834) is an unpublished draft pre-release, and no 1.20.0 has been published to users. Earlier text and the CHANGELOG entry that call 1.20.0 "stable" or "released" describe the 2026-12-04 draft notes, not a published release; the release state is in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md). No published release has passed a full hand test; see the hand-testing line below.
 > - **Tests:** 7,583 automated tests run offline, 0 failures (1,423 skipped there: the live-QGIS tests and those needing optional libraries). The QGIS ones run in CI (the `qgis-live-tests` job, QGIS 4.2.2) together with ruff, mypy and a release-zip check.
 > - **Hand testing:** rc44 to rc46 were hand-tested in desktop QGIS 4.2.3 (tool sweep: 65 of 83 rows Pass, 1 Fail, the rest Partial or Skip; 21 of 21 priority algorithms Pass); the plain-language algorithm test (385 prompts) has **not** been run. rc48 was hand-tested on 2026-10-24 (52 of 87 rows Pass, 18 Partial, 16 Fail, 1 Skip; results in [docs/HAND_TEST_RESULTS_rc48_2026-10-24.md](docs/HAND_TEST_RESULTS_rc48_2026-10-24.md)); the changes from rc49 to 1.18.0 are CI-checked only (a partial rc50 run covered 20 of its 87 rows) until the v2 hand test (a layout check script that costs no API money, plus nine rows; [docs/LEAN_HAND_TEST_PROTOCOL.md](docs/LEAN_HAND_TEST_PROTOCOL.md)) is run.
-> - **Open issues (4, checked 2026-12-10):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
+> - **Open issues (4, checked 2026-12-17):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
 > - **Not yet verified:** a clean-profile install and an in-place upgrade on a recent release candidate (last done on rc6), and the 28-tool default of rc47 against live model answers.
 > - Details: [the release smoke test](docs/RELEASE_SMOKE_TEST.md), [the implementation tracker](docs/IMPLEMENTATION_TRACKER.md), [done versus tested](docs/STATUS_DONE_VS_TESTED_2026-10-16.md).
+
+## Humanitarian aid operations
+
+Humanitarian work is the first use case Cartogen AI is built for. Describe the job in plain language and the agent plans it,
+runs real QGIS operations on your project, and shows each step, so the result can be checked before it goes into a situation
+report, a funding decision or a field plan.
+
+**What it is used for**
+
+- **Rapid crisis and base mapping**: Admin boundaries and P-codes from HDX and geoBoundaries, OpenStreetMap features, building footprints, satellite imagery search, change detection and damage exposure, mapping task grids for field teams
+- **Assessments and field data**: Survey sampling frames, WorldPop population exposure, survey indicator aggregation, tables pulled from PDF and Word reports
+- **Logistics and access**: Service areas and travel times, road speed and barrier handling, hub siting, location-allocation, delivery routes, critical-link analysis
+- **Severity and needs (JIAF/INFORM-style)**: Composite severity indexes, people in need, 3W/4W presence and coverage gaps, hotspot and trend analysis, JIAF steps
+- **Allocation and prioritisation**: Multi-criteria ranking, FTS funding data, sector coverage reports, allocation envelopes
+- **Anticipatory action and monitoring**: Forecast triggers, GDACS alerts, NASA EONET and FIRMS fires, USGS earthquakes, UCDP conflict events, recurring monitoring workflows, an HTML situation dashboard
+
+**Built for the field and for Do No Harm**
+- Humanitarian standards in the output: automatic humanitarian map looks, a map product QA checklist, dataset status and provenance records, and P-code and schema validation.
+- Sensitive data stays protected: sensitive layers are tagged and need an explicit confirmation before they are exported or sent anywhere, and point data can be geo-privacy obfuscated.
+- Works with limited connectivity: a local Ollama model runs fully offline, and the plugin follows the QGIS proxy settings.
+- Judgement calls stay with you: when a trigger threshold, criteria weight or design effect is a choice, the tool asks you for it and repeats it in the result.
+
+The full list of tools by workflow is in [Humanitarian tools](#humanitarian-tools). The guides are
+[docs/HUMANITARIAN_TOOLS_CATALOGUE.md](docs/HUMANITARIAN_TOOLS_CATALOGUE.md),
+[docs/HUMANITARIAN_MAPPING_TASK_REFERENCE.md](docs/HUMANITARIAN_MAPPING_TASK_REFERENCE.md) and
+[docs/HUMANITARIAN_CARTOGRAPHY_STANDARDS.md](docs/HUMANITARIAN_CARTOGRAPHY_STANDARDS.md).
 
 ## What it does
 
 - **Multi-provider**: OpenRouter, Google Gemini, or a local
   Ollama server — switch anytime, bring your own API key (OpenRouter has a free tier;
-  Ollama is free and fully local).
+  Ollama is free and fully local). You can also connect a command-line agent you already
+  sign in to (Claude Code or Codex) from **Plugins > Cartogen AI > Connections...**; the key is
+  never stored in plain text (QGIS Auth Manager or session memory only). A chat router that
+  spreads requests over two or more CLI accounts is built and unit-tested (PLAN-088) but is
+  hidden from Settings until the next release, because it could not be checked in a live QGIS yet.
 - **Native QGIS Processing Provider**: Registered under `QgsApplication.processingRegistry()`
   (`cartogen_ai.processing`), exposing native algorithms (e.g. `OptimalHubSitingAlgorithm`,
   `CalculateServiceAreaAlgorithm`) directly to the QGIS Processing Toolbox, Graphical Model Designer,
@@ -788,10 +824,11 @@ repository is tier-gated.
 
 ## Installation
 
-**From the release zip** (recommended). The current build is the
-[1.16.0-rc37 pre-release](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases/tag/cartogen-ai-v1.16.0-rc37); the release
-also carries a `SHA256.txt` file to check your download against. It is a pre-release, so expect rough edges and report
-them as issues.
+**From the release zip** (recommended). The latest **published** release is
+[1.18.5](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases/tag/cartogen-ai-v1.18.5); each release
+carries a `SHA256.txt` file to check your download against. Version 1.20.0 (currently rc18) is a private draft and is not
+published yet; when it is, it will appear on the [releases page](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases).
+Requires QGIS 4.2 or newer.
 1. In QGIS: `Plugins` → `Manage and Install Plugins…` → `Install from ZIP`.
 2. Select `cartogen_ai.zip` (or the versioned archive under `dist/`). From a GitHub release,
    download the attached asset `cartogen_ai_v<version>.zip`, **not** GitHub's auto-generated
@@ -946,6 +983,12 @@ python docs/generate_tools_reference.py
 # Build the release zip (reads the version from metadata.txt)
 python plugin_upload.py
 ```
+
+**Testing and CI.** Every push and pull request runs the offline suite (Ubuntu and Windows, Python 3.10 and 3.11), `ruff`,
+`mypy`, a secret scan, a release-zip packaging check, and the `qgis-live-tests` job, which runs the Qt and layout tests inside
+official QGIS Docker images. A feature that only breaks in a real QGIS session, or that depends on how a page looks or on a model's
+choice, still needs a person's check; see [docs/RELEASE_SMOKE_TEST.md](docs/RELEASE_SMOKE_TEST.md). Before you push, run
+`python tools/ledger_guard.py` and `tools/local_ci.sh --offline` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 CI runs the same test suite automatically on every push/PR — see
 [.github/workflows/tests.yml](.github/workflows/tests.yml). See
