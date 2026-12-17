@@ -160,7 +160,9 @@ def count_and_density(run, iso, boundaries, pcode_field, facilities):
     """Facilities per admin 1 unit and per 1,000 km2 (ellipsoidal area). Returns the result layer or None."""
     import processing
     from qgis.core import QgsDistanceArea, QgsFeature, QgsProject, QgsVectorLayer
-    counted = processing.run("native:countpointsinpolygon", {"POLYGONS": boundaries, "POINTS": facilities, "WEIGHT": "", "CLASSFIELD": "", "FIELD": "facilities", "OUTPUT": "TEMPORARY_OUTPUT"})["OUTPUT"]
+    # CI 2026-12-17: COD-AB outlines (live and simplified alike) can hold invalid rings, and Processing refuses them; repair a copy for the count, the project layer stays as published.
+    fixed = processing.run("native:fixgeometries", {"INPUT": boundaries, "METHOD": 1, "OUTPUT": "TEMPORARY_OUTPUT"})["OUTPUT"]
+    counted = processing.run("native:countpointsinpolygon", {"POLYGONS": fixed, "POINTS": facilities, "WEIGHT": "", "CLASSFIELD": "", "FIELD": "facilities", "OUTPUT": "TEMPORARY_OUTPUT"})["OUTPUT"]
     name_field = "adm1_name" if boundaries.fields().indexFromName("adm1_name") >= 0 else pcode_field
     da = QgsDistanceArea()
     da.setSourceCrs(boundaries.crs(), QgsProject.instance().transformContext())
