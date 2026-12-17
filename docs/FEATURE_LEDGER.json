@@ -4918,6 +4918,22 @@
   ],
   "hand_verified": "not verified: offline tests with fake backends only; no real CLI, login or second account was run.",
   "hand_row": "none: needs two signed-in accounts, which CI and the cloud sandbox do not have; the routing logic itself is covered offline"
+ },
+ {
+  "id": "layout-title-fits-bar",
+  "feature": "A long layout title shrinks to fit its title bar instead of being cut (A3 portrait, 40+ characters)",
+  "issues": [],
+  "since": "rc19",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/layout_style.py"
+  ],
+  "guards": [
+   "tests/test_layout_title_fit.py::TestTitlePointSize::test_it_takes_the_largest_size_that_fits",
+   "tests/test_layout_title_fit_live.py::TestTitleFits::test_a_long_title_on_a3_portrait_fits_its_bar",
+   "tests/test_layout_title_fit_live.py::TestTitleFits::test_a_short_title_keeps_the_full_size"
+  ],
+  "hand_verified": "not hand-tested; reproduced and fixed headless in QGIS 4.2.3 on 2026-12-17 (title needed 23 mm in a 17 mm bar before, fits after); the page look was not seen by a person",
+  "hand_row": "none: a measurement covered by the CI live job"
  }
 ]
 }

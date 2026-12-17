@@ -151,6 +151,7 @@
   }
  },
  "not_hand_testable": {
+    "layout-title-fits-bar": "the title text is measured against its bar in CI on real QGIS fonts (the long title needs no more height than the bar has); what a person would add is how the page looks, which this smoke run does not judge",
     "cli-router": "routing, cool-down and failover are decided by plain logic and are fully covered by offline tests with fake backends; the part only a person with two signed-in accounts can see (that two login folders stay separate) is not something this smoke run can set up",
     "smoke-card-drift-guard": "a comparison of the test cards with the plugin source and fixtures; it runs in CI and there is nothing for a person to look at on a screen",
     "smoke-report-likely-cause": "a section of the smoke report built from the agent\u0027s own notes; it runs in CI and there is nothing for a person to look at on a screen",
