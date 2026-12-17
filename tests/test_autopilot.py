@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_computer_use as bcu  # noqa: E402
 import build_full_smoke as full  # noqa: E402
 import smoke_cards as sc  # noqa: E402
-from autopilot import agent_tools, consent, contamination, drivers, failures, prompt, qgis_ctl, report, runner, state  # noqa: E402
+from autopilot import agent_tools, consent, contamination, drivers, failures, prompt, qgis_ctl, report, runner, state, steps  # noqa: E402
 
 _ALL_CARDS = sc.make_cards(full.all_rows(full.load()), bcu.machine_map()[0])
 CARDS = [c for c in _ALL_CARDS if c["can_run"]][:4] + [c for c in _ALL_CARDS if not c["can_run"]][:1]
@@ -549,7 +549,7 @@ def failing(kind, detail="x"):
 class TestRunner(_Base):
     def make(self, providers, **cfg):
         self.qgis = FakeQgis(self.results)
-        c = runner.Config(self.pkg, qgis_dir=self.qgis_dir, evidence_timeout_s=0.05, watcher_timeout_s=0.5, only_rows=tuple(cfg.pop("only", ())), **cfg)
+        c = runner.Config(self.pkg, qgis_dir=self.qgis_dir, evidence_timeout_s=0.05, watcher_timeout_s=0.5, only_rows=tuple(cfg.pop("only", ())), **{"harness_steps": False, "verdict_mode": False, **cfg})
         self.clock = {"t": time.time()}
 
         def sleep(s):
@@ -887,6 +887,102 @@ class TestInThePackage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVerdictProtocolAndHarnessSteps(_Base):
+    """PC trial 3 (2026-12-17): every harness tool call the agent made opened a PowerShell window, and it wrote a chat summary instead of recording. The agent now runs no tools and
+    ends with a RESULT line; the harness records it and runs script rows itself."""
+
+    def test_parse_verdict_reads_the_last_result_line_of_a_json_stream_and_of_plain_text(self):
+        line = 'RESULT {"status": "PASS", "note": "ok", "observations": "I opened Settings and saw the groups"}'
+        stream = json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Done.\n" + line}}) + "\n" + json.dumps({"type": "turn.completed"})
+        self.assertEqual(drivers.parse_verdict(stream)[0], "PASS")
+        self.assertEqual(drivers.parse_verdict("noise\n" + line + "\n")[1], "ok")
+        self.assertIsNone(drivers.parse_verdict('RESULT {"status": "PASS", "note": "one line", "observations": "x"}'))          # the prompt's own example, echoed back
+        self.assertIsNone(drivers.parse_verdict("no verdict here"))
+
+    def test_the_driver_records_the_agents_result_line_itself(self):
+        clock = [1000.0]
+        line = 'RESULT {"status": "PASS", "note": "all steps behaved", "observations": "opened Settings, saw the headings, closed them"}\n'
+
+        class Proc:
+            pid = 1
+
+            def __init__(self, sink):
+                sink.write(line.encode())
+                sink.flush()
+
+            def poll(self):
+                return 0
+
+            def kill(self):
+                pass
+        box = agent_tools.ToolBox(self.pkg, CARDS[0], consent.PathGuard(consent.load_grant(self.pkg)), clock=time.time)
+        box.verdict_mode = True
+        d = drivers.CliDriver("codex", popen=lambda argv, stdout=None, **k: Proc(stdout), clock=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s))
+        res = d.run_row(CARDS[0], box, "P", drivers.Budget())
+        self.assertTrue(res.ok, res.detail)
+        self.assertEqual(sc.load_results(self.results)[CARDS[0]["id"]]["status"], "PASS")
+
+    def test_images_go_before_a_double_dash_and_the_prompt_stays_last(self):
+        argv = drivers.CliDriver("codex").argv("PROMPT", "/pkg", ["/a.png", "/b.png"])
+        self.assertEqual(argv[-2:], ["--", "PROMPT"])
+        self.assertEqual(argv[argv.index("--image") + 1], "/a.png")
+        self.assertEqual(drivers.CliDriver("codex").argv("PROMPT", "/pkg")[-1], "PROMPT")
+
+    def test_the_verdict_prompt_gives_the_agent_no_tools_and_asks_for_one_result_line(self):
+        text = prompt.verdict_prompt("C:/pkg", card_text="the card", harness_notes="the harness ran X")
+        self.assertIn("Do NOT run any shell command", text)
+        self.assertIn("RESULT {", text)
+        self.assertIn("the harness ran X", text)
+        self.assertNotIn("--set", text)
+
+    def test_script_rows_are_found_and_run_by_the_harness(self):
+        card = next(c for c in _ALL_CARDS if c["id"] == "A1-layout-script")
+        self.assertTrue(steps.script_path(card, "C:\\pkg").endswith("layout_check_script.py"))
+        self.assertEqual(steps.script_path(CARDS[0] if "exec(open" not in CARDS[0]["do"] else {"do": ""}, "C:\\pkg"), "")
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            out = os.path.join(self.pkg, "results", "outputs", card["id"])
+            with open(os.path.join(out, "layout_check.json"), "w", encoding="utf-8") as fh:
+                json.dump({"passed": 9, "failed": [], "checks": []}, fh)
+            open(os.path.join(out, "page1.png"), "wb").close()
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        pre = steps.pre_steps(card, self.pkg, self.qgis_dir, run=fake_run, platform="win32")
+        self.assertIsNone(pre["verdict"])
+        self.assertEqual(len(pre["images"]), 1)
+        self.assertIn("9 checks passed", pre["notes"])
+        self.assertTrue(calls[0][0].endswith("python-qgis.bat"))
+        self.assertIn("Do not run it again", pre["notes"])
+
+    def test_a_failed_check_is_recorded_by_the_harness_without_the_agent(self):
+        card = next(c for c in _ALL_CARDS if c["id"] == "A1-layout-script")
+
+        def fake_run(cmd, **kw):
+            out = os.path.join(self.pkg, "results", "outputs", card["id"])
+            with open(os.path.join(out, "layout_check.json"), "w", encoding="utf-8") as fh:
+                json.dump({"passed": 7, "failed": ["L4", "L7"], "checks": []}, fh)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        pre = steps.pre_steps(card, self.pkg, self.qgis_dir, run=fake_run, platform="win32")
+        self.assertEqual(pre["verdict"][0], "FAIL")
+        self.assertIn("L4", pre["verdict"][1])
+
+    def test_a_script_that_wrote_nothing_is_a_fail_not_a_hang(self):
+        card = next(c for c in _ALL_CARDS if c["id"] == "A1-layout-script")
+        pre = steps.pre_steps(card, self.pkg, self.qgis_dir, run=lambda cmd, **kw: SimpleNamespace(returncode=1, stdout="boom", stderr=""), platform="win32")
+        self.assertEqual(pre["verdict"][0], "FAIL")
+
+    def test_the_launcher_keeps_the_application_referenced_and_exits_it(self):
+        src = steps.launcher_source("S.py", "OUT", "PLUGIN")
+        compile(src, "launcher", "exec")
+        self.assertIn("app = QgsApplication(", src)
+        self.assertIn("app.exitQgis()", src)
+
+    def test_the_runner_uses_the_verdict_protocol_by_default(self):
+        self.assertTrue(runner.Config("x").verdict_mode)
+        self.assertTrue(runner.Config("x").harness_steps)
 
 
 class TestTrial2Fixes(unittest.TestCase):

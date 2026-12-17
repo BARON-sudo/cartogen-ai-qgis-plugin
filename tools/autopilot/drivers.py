@@ -134,6 +134,43 @@ def _version_of(path, run=subprocess.run):
         return None
 
 
+def _agent_texts(stream):
+    """The text of the agent's messages in a `codex exec --json` stream, plus the raw stream for CLIs that print plain text. Pure."""
+    parts = []
+    for raw in (stream or "").splitlines():
+        line = raw.strip()
+        if line.startswith("{"):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            item = obj.get("item") if isinstance(obj, dict) else None
+            for holder in (item, obj):
+                if isinstance(holder, dict) and isinstance(holder.get("text"), str):
+                    parts.append(holder["text"])
+                    break
+        else:
+            parts.append(line)
+    return "\n".join(parts)
+
+
+def parse_verdict(stream):
+    """(status, note, observations) from the LAST `RESULT {json}` line the agent wrote, or None. The prompt example is `RESULT {"status": "PASS", ...}`; a copy of the prompt echoed
+    back has the placeholder note 'one line' and is ignored. Pure."""
+    found = None
+    for text in (_agent_texts(stream), stream or ""):
+        for m in re.finditer(r"RESULT\s*(\{[^\n]*\})", text):
+            try:
+                obj = json.loads(m.group(1))
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get("status") and obj.get("note") != "one line":
+                found = (str(obj["status"]), str(obj.get("note", "")), str(obj.get("observations", "")))
+        if found:
+            break
+    return found
+
+
 class CliDriver(Driver):
     TEMPLATES: ClassVar[dict] = {
         # {prompt} is passed as ONE argument, {package} is the package folder. Flags are the documented ones (Codex: learn.chatgpt.com/docs/non-interactive-mode: `codex exec`, `--sandbox danger-full-access`,
@@ -157,8 +194,12 @@ class CliDriver(Driver):
         self.popen, self.clock, self.sleep, self.kill, self.env_extra = popen, clock, sleep, kill, env_extra or {}
         self.name = f"cli:{which}"
 
-    def argv(self, prompt, package):
-        return [p.replace("{prompt}", prompt).replace("{package}", package) if "{" in p else p for p in self.template]
+    def argv(self, prompt, package, images=()):
+        argv = [p.replace("{prompt}", prompt).replace("{package}", package) if "{" in p else p for p in self.template]
+        if images and self.which == "codex":
+            # `--image` takes a list of files, so `--` ends it before the prompt. Unverified against codex 0.178 on the PC.
+            argv = argv[:-1] + [a for img in images for a in ("--image", img)] + ["--", argv[-1]]
+        return argv
 
     def run_row(self, card, toolbox, system_prompt, budget, monitor=None):
         res = DriverResult()
@@ -168,7 +209,7 @@ class CliDriver(Driver):
         env = dict(os.environ, AUTOPILOT_PACKAGE=toolbox.package, AUTOPILOT_ROW=card["id"], **self.env_extra)
         try:
             with open(out_path, "wb") as sink:
-                proc = self.popen(self.argv(system_prompt, toolbox.package), stdout=sink, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, cwd=toolbox.package)
+                proc = self.popen(self.argv(system_prompt, toolbox.package, getattr(toolbox, "images", ())), stdout=sink, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, cwd=toolbox.package)
         except FileNotFoundError:
             res.kind, res.detail = failures.AUTH, f"{self.which} is not installed or not on PATH"
             return res
@@ -176,7 +217,7 @@ class CliDriver(Driver):
             res.kind, res.detail = failures.UNKNOWN, f"could not start {self.which}: {e}"
             return res
         start = last_growth = last_monitor = self.clock()
-        last_size, recorded_at = 0, None
+        last_size, recorded_at, last_size_v = 0, None, -1
         while True:
             self.sleep(budget.poll_seconds)
             now = self.clock()
@@ -186,6 +227,10 @@ class CliDriver(Driver):
                 tail = _tail(out_path)
                 if QUOTA_LIVE.search(tail) and failures.classify(tail) == failures.USAGE_LIMIT:
                     return self._stop(proc, res, out_path, failures.USAGE_LIMIT, "usage limit in the live output")
+            if recorded_at is None and getattr(toolbox, "verdict_mode", False) and size != last_size_v:
+                last_size_v = size
+                if parse_verdict(_read(out_path)):
+                    recorded_at = now                            # the agent's RESULT line is out: give the CLI a moment to exit, then record it ourselves
             if recorded_at is None and _recorded_on_disk(toolbox):
                 recorded_at = now
             code = proc.poll()
@@ -208,6 +253,12 @@ class CliDriver(Driver):
         res.transcript.append(out[-4000:])
         res.usage = parse_usage(out)
         res.steps = out.count('"item.completed"') or out.count("\n")
+        if getattr(toolbox, "verdict_mode", False) and not _recorded_on_disk(toolbox):
+            verdict = parse_verdict(out)
+            if verdict:
+                text, is_error = toolbox.call("record_result", {"status": verdict[0], "note": verdict[1] or "see observations", "observations": verdict[2]})
+                if is_error:
+                    res.transcript.append("harness could not record the agent's RESULT: " + text)
         if _recorded_on_disk(toolbox):
             toolbox.recorded = toolbox.recorded or "recorded"
             return res

@@ -40,6 +40,8 @@ class ToolBox:
         self.started = clock()
         self.recorded = None            # the status once record_result has run
         self.wait_evidence = wait_evidence
+        self.images = []                # pictures the harness attaches to the agent's message
+        self.verdict_mode = False       # True: the agent runs no tools and ends with a RESULT line that the driver records
 
     # --- dispatch
     def call(self, name, args):
