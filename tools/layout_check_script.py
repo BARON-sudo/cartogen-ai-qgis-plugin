@@ -290,7 +290,10 @@ def run(output_dir=None, quiet=False):  # noqa: C901 -- one flat list of indepen
             pdf = os.path.join(out, "signed.pdf")
             accepted = export_layout(res2["layout_name"], pdf, purpose="publication")
             return blocked and bool(accepted.get("success")), {"refused": blocked, "refusal_problems": refused.get("problems", []),
-                                                               "accepted_with_review": bool(accepted.get("success"))}, [pdf]
+                                                               "accepted_with_review": bool(accepted.get("success")),
+                                                               # A1 on the PC (2026-12-17, GUI console) read accepted_with_review=false with nothing to say why; CI's headless run passes. Say what the export answered.
+                                                               "accepted_answer_keys": sorted(accepted), "accepted_error": str(accepted.get("error", ""))[:300],
+                                                               "accepted_problems": [str(p)[:200] for p in accepted.get("problems", [])]}, [pdf]
         record("L8", "publication export is refused without a reviewer sign-off and accepted with one", "refused with 'sign-off'; accepted with review", sign_off)
 
         # ---- L9 profile edited after the layout was made

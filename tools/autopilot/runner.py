@@ -2,6 +2,7 @@
 
 Exit codes: 0 every runnable row has a result and nothing is UNSUPPORTED or unrun; 1 finished but the report shows UNSUPPORTED / unrun / failed program rows; 3 stopped by a failure only the owner
 can fix (key, bad request, no consent); 75 parked until a provider's quota resets (run the same command again, it resumes)."""
+import contextlib
 import json
 import os
 import sys
@@ -12,6 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import analyze_smoke_run
 import prepare_run
 import smoke_cards
+
+import row_setup
 
 from . import consent, contamination, failures, prompt, steps
 from .agent_tools import ToolBox, log_size, wait_for_evidence
@@ -38,6 +41,8 @@ class Config:
     restart_every: int = contamination.RESTART_EVERY
     manage_qgis: bool = True
     verdict_mode: bool = True           # the agent runs no harness tools and ends with a RESULT line (PC trial 3); False = the old tool-calling prompt
+    setup_requests: bool = True         # ask the watcher inside QGIS to set each row up (tools/row_setup.py); False in the offline tests that have no watcher
+    setup_timeout_s: float = 300.0      # how long to wait for the watcher to set a row up (the layout-check row renders pages)
     harness_steps: bool = True          # rows with a script the harness can run itself (steps.py) are run by it, the agent only looks at the pictures
 
 
@@ -146,6 +151,12 @@ class Runner:
             self.say("WARNING: no 3_test_files folder to snapshot")
         snapshot_profile(self.ini, self.auto_dir)
         prepare_run.prepare(self.package)                               # CARDS_FILLED.md and the SKIP lines for human rows
+        for name in (row_setup.SETUP_REQUEST, row_setup.SETUP_DONE, row_setup.ACTIVE_ROW):
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(self.results, name))
+        if self.cfg.setup_requests:
+            with open(os.path.join(self.results, row_setup.HARNESS_MODE), "w", encoding="utf-8") as fh:
+                fh.write("the autopilot is driving: the watcher in QGIS sets a row up only when asked (SETUP_REQUEST.json)\n")
         if problems:
             contamination.restore_inputs(self.package)
         return self.start_qgis()
@@ -163,6 +174,24 @@ class Runner:
             self.say(f"every provider is cooling down; waiting {int(wait)} s")
             self.sleep(min(wait + 1, 600))
 
+    def request_setup(self, card, skip_render):
+        """Asks the watcher inside QGIS to set the row up (private files, saved project, layers, empty chat; tools/row_setup.py) and waits for its answer. Returns the answer dict or None."""
+        if not (self.cfg.manage_qgis and self.cfg.setup_requests):
+            return None
+        done_path = os.path.join(self.results, row_setup.SETUP_DONE)
+        with contextlib.suppress(OSError):
+            os.remove(done_path)
+        seq = int(self.clock() * 1000)
+        row_setup.write_json(os.path.join(self.results, row_setup.SETUP_REQUEST), {"seq": seq, "row": card["id"], "skip_render": bool(skip_render)})
+
+        def answered():
+            answer = row_setup.read_json(done_path)
+            return bool(answer) and answer.get("seq") == seq
+        if not wait_for(answered, self.cfg.setup_timeout_s, 2.0, sleep=self.sleep):
+            self.say(f"{card['id']}: the watcher did not answer the setup request in {int(self.cfg.setup_timeout_s)} s")
+            return None
+        return row_setup.read_json(done_path)
+
     def run_attempt(self, card, driver):
         row_id = card["id"]
         since = log_size(self.results)
@@ -173,6 +202,9 @@ class Runner:
         with open(os.path.join(self.auto_dir, "current_row.json"), "w", encoding="utf-8") as fh:
             json.dump({"row": row_id, "started": toolbox.started, "attempt": attempt}, fh)
         pre = steps.pre_steps(card, self.package, self.cfg.qgis_dir) if self.cfg.harness_steps else None
+        setup = self.request_setup(card, skip_render=bool(pre))
+        if setup and setup.get("problems"):
+            self.state.event(f"{row_id}: setup problems: " + "; ".join(setup["problems"])[:300])
         if pre and pre["verdict"]:                                    # the harness already knows the answer: no agent, no cost
             status, note, observations = pre["verdict"]
             toolbox.call("record_result", {"status": status, "note": note, "observations": observations})
@@ -180,8 +212,9 @@ class Runner:
             self._save_transcript(row_id, attempt, "harness", res)
             return self._finish_attempt(card, row_id, res, since)
         if self.cfg.verdict_mode:
-            toolbox.verdict_mode, toolbox.images = True, (pre or {}).get("images", [])
-            sys_prompt = prompt.verdict_prompt(self.package, card_text=toolbox.t_read_card(), harness_notes=(pre or {}).get("notes", ""))
+            toolbox.verdict_mode, toolbox.images = True, list((pre or {}).get("images", [])) + list((setup or {}).get("images", []))
+            notes = " ".join(x for x in ((pre or {}).get("notes", ""), ("The script could not do: " + "; ".join(setup["problems"]) + ". Say SKIP with these words if a step depends on it.") if setup and setup.get("problems") else "") if x)
+            sys_prompt = prompt.verdict_prompt(self.package, card_text=toolbox.t_read_card(), harness_notes=notes)
         else:
             sys_prompt = prompt.system_prompt(self.package, self.playbook, tool_cmd=f"{sys.executable} {os.path.join(self.package, 'tools', 'run_autopilot.py')} tool", card_text=toolbox.t_read_card())
         monitor = Monitor(self.qgis, self.cfg.hung_limit_s) if self.cfg.manage_qgis else None
@@ -323,6 +356,8 @@ class Runner:
     def finish(self, hit_cap=False):
         from . import report
         self.say("writing the report" + (" (stopped at the attempt cap)" if hit_cap else ""))
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(self.results, row_setup.HARNESS_MODE))      # a later run with the Claude app must find the watcher driving the rows again
         text, counts, machine = analyze_smoke_run.build_report(self.results, self.cards)
         text += report.section(self.results, self.state, self.cards)
         with open(os.path.join(self.results, "REPORT.md"), "w", encoding="utf-8") as fh:

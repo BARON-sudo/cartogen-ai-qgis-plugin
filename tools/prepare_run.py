@@ -41,14 +41,14 @@ def prepare(package_dir):
     text = "\n\n---\n\n".join(cards_mod.card_text(c) for c in cards) + "\n"
     filled = os.path.join(package_dir, "CARDS_FILLED.md")
     with open(filled, "w", encoding="utf-8") as fh:
-        fh.write(text.replace("<PACKAGE>", package_dir))
-    copied = make_row_copies(package_dir, cards)
+        fh.write(cards_mod.fill(text, package_dir))
+    # PLAN-093: the row setup makes a fresh private copy in the short folder before each row (tools/row_setup.py); the long-path copies are no longer used
     recorded = cards_mod.record_human_rows(results, cards)
     csv_path = os.path.join(results, "RESULTS_GUI.csv")
     if not os.path.isfile(csv_path):                                    # a package with no human rows still gets its header, so the agent only ever appends
         with open(csv_path, "w", encoding="utf-8", newline="") as fh:
             csv.DictWriter(fh, cards_mod.RESULT_FIELDS).writeheader()
-    cards_mod.start_log(results, f"prepare_run: CARDS_FILLED.md written ({len(cards)} cards), {len(recorded)} human rows recorded as SKIP, {len(copied)} private file copies made")
+    cards_mod.start_log(results, f"prepare_run: CARDS_FILLED.md written ({len(cards)} cards), {len(recorded)} human rows recorded as SKIP, private file copies are made per row by the row setup")
     return filled, recorded
 
 

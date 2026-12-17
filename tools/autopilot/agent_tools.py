@@ -58,7 +58,7 @@ class ToolBox:
 
     # --- tools
     def t_read_card(self):
-        return smoke_cards.card_text(self.card).replace("<PACKAGE>", self.package)
+        return smoke_cards.fill(smoke_cards.card_text(self.card), self.package)
 
     def t_fs_read(self, path):
         real = self.guard.check(self._abs(path))

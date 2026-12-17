@@ -549,7 +549,7 @@ def failing(kind, detail="x"):
 class TestRunner(_Base):
     def make(self, providers, **cfg):
         self.qgis = FakeQgis(self.results)
-        c = runner.Config(self.pkg, qgis_dir=self.qgis_dir, evidence_timeout_s=0.05, watcher_timeout_s=0.5, only_rows=tuple(cfg.pop("only", ())), **{"harness_steps": False, "verdict_mode": False, **cfg})
+        c = runner.Config(self.pkg, qgis_dir=self.qgis_dir, evidence_timeout_s=0.05, watcher_timeout_s=0.5, setup_requests=False, only_rows=tuple(cfg.pop("only", ())), **{"harness_steps": False, "verdict_mode": False, **cfg})
         self.clock = {"t": time.time()}
 
         def sleep(s):
