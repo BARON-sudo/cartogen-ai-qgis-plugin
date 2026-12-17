@@ -901,7 +901,14 @@ the folder directly on GitHub.
 
 | Doc | Covers |
 |---|---|
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Chat, Task Manager, memory, file attachments, settings, live hazard monitoring — with screenshots |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | The panel, chat, Task Manager, memory, file attachments, sensitive data, live hazard monitoring — with screenshots |
+| [docs/HUMANITARIAN_WALKTHROUGH.md](docs/HUMANITARIAN_WALKTHROUGH.md) | Start here for humanitarian work: a health-facility situation report for Yemen from public data, step by step, with the finished layout, bulletin and dashboard |
+| [docs/PROVIDERS_AND_CONNECTIONS.md](docs/PROVIDERS_AND_CONNECTIONS.md) | OpenRouter, Gemini, Ollama (offline), Claude Code / Codex / Antigravity logins, the chat router's status, how keys are stored |
+| [docs/SETTINGS_REFERENCE.md](docs/SETTINGS_REFERENCE.md) | Every Settings section and the other dialogs (layer picker, memory, personas, onboarding) |
+| [docs/OUTPUTS_AND_LAYOUTS.md](docs/OUTPUTS_AND_LAYOUTS.md) | Print layout templates (standard, sitrep, epi bulletin, access map, engineering sheet), humanitarian map looks, HTML dashboards, exports |
+| [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | Processing Toolbox algorithms, the local MCP server, workflow files |
+| [docs/TOOLS_BY_TASK.md](docs/TOOLS_BY_TASK.md) | All 365 tools grouped by area with a one-line description (generated); parameters are in [TOOLS_REFERENCE.md](docs/TOOLS_REFERENCE.md) |
+| [docs/TESTING_AND_AUTOPILOT.md](docs/TESTING_AND_AUTOPILOT.md) | Offline tests, CI, live QGIS tests, hand and smoke tests, the autopilot runner |
 | [docs/TOOLS_REFERENCE.md](docs/TOOLS_REFERENCE.md) | All 365 tools, auto-generated from the live registry |
 | [docs/WORKFLOW_FILES.md](docs/WORKFLOW_FILES.md) | Sharing an analysis as a workflow file: export, open, what it can and cannot do, the file format |
 | [Wiki](https://github.com/http-solution/cartogen-ai-qgis-plugin/wiki) | The documentation (architecture, security and privacy, tool reference by category, development guides), generated from the documents in this repository by `site/build_wiki.py` and pushed to the wiki by `.github/workflows/docs-site.yml` on every merge to `main`; edits made in the browser are overwritten, so correct the source files. The HTML build in [site/](site/) is kept only as a link check; GitHub Pages is no longer deployed. |
