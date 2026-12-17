@@ -897,6 +897,7 @@ def _apply_layout_style(layout, layout_mm, project, today, template, sources, br
     for name, fn in (
             ("title", lambda: _style_title(layout, branding, warnings)),
             ("logo", lambda: _add_logo(layout, layout_mm, branding, warnings)),
+            ("title fit", lambda: fit_title_text(layout.itemById("TITLE"))),
             ("map frame", lambda: _style_map_frame(layout, layout_mm)),
             ("info row", lambda: _style_info(layout, today)),
             ("body panel", lambda: _style_body(layout, layout_mm)),
@@ -925,6 +926,42 @@ def _style_title(layout, branding=None, warnings=None):
     label.setMarginX(3.0)
     label.setMarginY(1.0)
     label.setVAlign(Qt.AlignmentFlag.AlignVCenter)
+    fit_title_text(label)
+
+
+TITLE_MIN_PT = 10.0
+
+
+def title_point_size(fits, start=None, minimum=TITLE_MIN_PT, step=1.0):
+    """The largest title size, from `start` down to `minimum` in `step` points, for which `fits(size)` is true; the minimum when none is. Pure.
+    Found headless 2026-12-17 (docs screenshots): a 40-character title on an A3 portrait layout wrapped to two lines at 20 pt and the second line
+    was cut by the 14 mm title bar, because the bar's size was fixed and only the text was not."""
+    size = float(TYPE_SCALE["title"] if start is None else start)
+    while size > minimum:
+        if fits(size):
+            return size
+        size -= step
+    return float(minimum)
+
+
+def fit_title_text(label):
+    """Shrinks the TITLE label's text until the title (wrapped if need be) sits inside its bar, never below TITLE_MIN_PT. A title that already
+    fits keeps the full size. Never raises: a measurement that fails leaves the text as it was."""
+    try:
+        text = label.text()
+        fmt = label.textFormat()
+        box_h = label.rect().height() - 2 * label.marginY() - 0.5
+        width = label.rect().width()
+
+        def fits(size):
+            return measured_text_height_mm(text, width, fmt.font(), size, label.marginX(), 0.0) <= box_h
+
+        size = title_point_size(fits)
+        if abs(size - fmt.size()) > 1e-6:
+            fmt.setSize(size)
+            label.setTextFormat(fmt)
+    except Exception as exc:
+        log_event("layout_title_fit_failed", tag="Tools", error_class=type(exc).__name__, error=True)
 
 
 def _add_logo(layout, layout_mm, branding, warnings):
