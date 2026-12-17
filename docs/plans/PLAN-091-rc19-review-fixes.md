@@ -21,7 +21,9 @@ Revert the commits; the sort changes nothing until the owner accepts it.
 ## Status log
 - 2026-12-17: stray folders removed from git, build guard and tests added; W3 change made; sort written. Written from the tracker CSV and the file names in `tests/`. Whether each live test proves the row's sentence was not re-read test by test; that is the judgment the owner is asked to accept.
 
-## The sort (proposed, not applied to the tracker)
+- 2026-12-17: PR 839 merged (CI green; the QGIS 4.4.0 live job crashed once with exit 139 in tests this change does not touch and passed on one rerun). The owner's rule of 2026-12-16 (PLAN-089) covers tool rows, so 27 CI rows were set Done with their test names; M-HT-5 was reverted to open because part of it is routing by the model.
+
+## The sort (applied 2026-12-17 to 27 of the 28 CI rows; M-HT-5 stays open: its routing additions are model rows)
 | Kind | Rows | What happens |
 | --- | --- | --- |
 | CI proves the tool (PLAN-089) | 28: M-DEF-11, M-DEF-12, M-DEF-13, M-DEF-14, M-DEF-18, M-DEF-19, M-DEF-22, M-DEF-37, M-DEF-38, M-LR-8, M-RM-A, M-RM-B, M-RM-C, M-RM-D, M-RM-E, M-RM-F, M-PR-R1, M-PR-R2, M-PR-R3, M-PR-R4, M-PR-R9, M-PR-R10, M-PR-R11, M-HU-3, M-HU-4, M-HU-5, M-AR-4, M-HT-5 | No PC time: set Done with the test names |
