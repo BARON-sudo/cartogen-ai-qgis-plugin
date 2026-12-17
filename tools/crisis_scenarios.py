@@ -460,12 +460,16 @@ def main(argv=None):
     if not cd.ensure_plugin_on_path(a.plugin_src):
         sys.exit("cannot find the cartogen_ai package: pass --plugin-src <folder that holds it>")
     import run_smoke_headless as rsh
-    rsh.boot_qgis()
+    # The returned QgsApplication must stay referenced for the whole run. The first version dropped it (`rsh.boot_qgis()` as a bare statement), so Python freed
+    # the application object at once and the first QgsProject.instance().clear() in run_scenario hit freed memory: an access violation on the owner's Windows
+    # QGIS 4.2.3 PC (2026-12-17, both live and cache mode, no SUMMARY.md). Linux CI survived the same use-after-free by luck. run_smoke_headless.py keeps `app`.
+    app = rsh.boot_qgis()
     cache_dir = cd.CACHE_DIR if cd.CACHE_DIR.is_dir() else HERE / "crisis_cache"
     spec = json.loads(cd.SPEC_FILE.read_text(encoding="utf-8")) if cd.SPEC_FILE.is_file() else json.loads((HERE.parent / "docs" / "CRISIS_SCENARIOS.json").read_text(encoding="utf-8"))
     summaries = run_all(spec, a.out, set(a.only.split(",")) if a.only else None, a.mode, cache_dir)
     failed = [s["id"] for s in summaries if s["status"] != "PASS"]
     print("\n" + ("ALL PASS" if not failed else "FAILED: " + ", ".join(failed)), f"({len(summaries)} scenarios, output in {a.out})")
+    app.exitQgis()
     return 1 if failed else 0
 
 
