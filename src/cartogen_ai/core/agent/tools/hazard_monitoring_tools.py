@@ -534,11 +534,19 @@ def _gdacs_event_list():
     from ...net import describe_download_failure
     explicit = _GDACS_EVENTLIST_URL + "?" + urllib.parse.urlencode({"eventlist": "EQ;TC;FL;VO;DR;WF", "alertlevel": "Green;Orange;Red"}, safe=";")
     last = None
+    not_json = None
     for url in (_GDACS_EVENTLIST_URL, explicit):
         try:
             req = _net_build_request(url, headers={'User-Agent': 'QGIS-AI-Assistant'})
             with urlopen_with_retry(req, timeout=30) as response:
-                return json.loads(_read_capped(response).decode()), None
+                body = _read_capped(response)
+            try:
+                return json.loads(body.decode()), None
+            except ValueError:
+                # Seen in CI on 2026-12-18 (L6 chat path): the site answered, but not with JSON. That used to surface as "check the internet
+                # connection and the proxy", which is wrong (the connection worked) and hid the cause. Try the other URL form, then say what came back.
+                not_json = f"{len(body)} bytes starting {body[:60].decode('utf-8', 'replace')!r}"
+                continue
         except urllib.error.HTTPError as e:
             last = e
             if e.code != 400:
@@ -546,6 +554,8 @@ def _gdacs_event_list():
         except Exception as e:
             last = e
             break
+    if not_json and last is None:
+        return None, f"GDACS API request failed. www.gdacs.org answered, but not with event data ({not_json}). Try again later; no alerts were assumed."
     return None, f"GDACS API request failed. {describe_download_failure(last, _GDACS_EVENTLIST_URL)}"
 
 
