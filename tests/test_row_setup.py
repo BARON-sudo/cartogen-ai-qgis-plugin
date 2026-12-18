@@ -4,6 +4,7 @@ Explorer double-click, a restart or another program), the short folder, the file
 import json
 import os
 import re
+import contextlib
 import sqlite3
 import sys
 import tempfile
@@ -28,7 +29,7 @@ UNIVERSE = {p.name for p in INPUTS.iterdir()} | {p.name for p in (ROOT / "docs" 
 
 
 def gpkg_layers(name):
-    with sqlite3.connect(str(INPUTS / name)) as db:
+    with contextlib.closing(sqlite3.connect(str(INPUTS / name))) as db:           # `with connection` only commits; closing() releases the file
         return {r[0] for r in db.execute("select table_name from gpkg_contents")}
 
 

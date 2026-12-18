@@ -81,6 +81,16 @@ def _stable_details(details):
     return details
 
 
+@contextlib.contextmanager
+def _closing_connection(path):
+    conn = sqlite3.connect(path)
+    try:
+        with conn:  # commit on success, roll back on error
+            yield conn
+    finally:
+        conn.close()
+
+
 class SpatialMemoryManager:
     """Manages short-term and long-term memory with sidecar SQLite database storage."""
 
@@ -106,29 +116,34 @@ class SpatialMemoryManager:
         home_dir = os.path.expanduser("~")
         return os.path.join(home_dir, "cartogen_ai_spatial_memory.sqlite")
 
+    def _connect(self):
+        """Opens the sidecar DB as a context manager that commits on success, rolls back on error and ALWAYS closes.
+        Why: the old pattern (connect ... commit ... close inside a try) skipped close() when a statement raised (locked or
+        read-only file), leaving the handle open -- on Windows that keeps the sidecar file locked until QGIS exits, and the test
+        run showed 'unclosed database' ResourceWarnings. sqlite3's own `with conn` only commits and never closes."""
+        return _closing_connection(self._db_path)
+
     def _init_db(self):
         try:
-            conn = sqlite3.connect(self._db_path)
-            cursor = conn.cursor()
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS spatial_notes (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    scope TEXT,
-                    key TEXT UNIQUE,
-                    value TEXT,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS spatial_actions (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    action TEXT,
-                    details TEXT,
-                    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            conn.commit()
-            conn.close()
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS spatial_notes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        scope TEXT,
+                        key TEXT UNIQUE,
+                        value TEXT,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS spatial_actions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        action TEXT,
+                        details TEXT,
+                        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
         except Exception as e:
             log_event("sqlite_init_failed", tag="MemoryManager", error_class=type(e).__name__, error=True)
 
@@ -145,14 +160,12 @@ class SpatialMemoryManager:
 
         # Persist in SQLite sidecar DB
         try:
-            conn = sqlite3.connect(self._db_path)
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT OR REPLACE INTO spatial_notes (scope, key, value) VALUES (?, ?, ?)",
-                ("project", key, value)
-            )
-            conn.commit()
-            conn.close()
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "INSERT OR REPLACE INTO spatial_notes (scope, key, value) VALUES (?, ?, ?)",
+                    ("project", key, value)
+                )
         except Exception as e:
             log_event("sqlite_store_failed", tag="MemoryManager", error_class=type(e).__name__, error=True)
 
@@ -175,11 +188,9 @@ class SpatialMemoryManager:
         self._in_memory_project_notes = {}
 
         try:
-            conn = sqlite3.connect(self._db_path)
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM spatial_notes WHERE scope = 'project'")
-            conn.commit()
-            conn.close()
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM spatial_notes WHERE scope = 'project'")
         except Exception as e:
             log_event("sqlite_clear_failed", tag="MemoryManager", error_class=type(e).__name__, error=True)
 
@@ -206,11 +217,10 @@ class SpatialMemoryManager:
             return dict(self._in_memory_project_notes)
 
         try:
-            conn = sqlite3.connect(self._db_path)
-            cursor = conn.cursor()
-            cursor.execute("SELECT key, value FROM spatial_notes WHERE scope = 'project'")
-            rows = cursor.fetchall()
-            conn.close()
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT key, value FROM spatial_notes WHERE scope = 'project'")
+                rows = cursor.fetchall()
             for k, v in rows:
                 self._in_memory_project_notes[k] = v
         except Exception as e:
@@ -304,11 +314,9 @@ class SpatialMemoryManager:
             self._in_memory_actions = self._in_memory_actions[-50:]
 
         try:
-            conn = sqlite3.connect(self._db_path)
-            cursor = conn.cursor()
-            cursor.execute("INSERT INTO spatial_actions (action, details) VALUES (?, ?)", (action, details))
-            conn.commit()
-            conn.close()
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute("INSERT INTO spatial_actions (action, details) VALUES (?, ?)", (action, details))
         except Exception as e:
             log_warning(f"Failed to log spatial action to SQLite: {e}", tag="MemoryManager")
 
