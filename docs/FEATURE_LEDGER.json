@@ -4347,7 +4347,7 @@
   },
   {
     "id": "hdx-resource-loader",
-    "feature": "load_hdx_resource puts one file of an HDX dataset on the map: the model names the dataset and optionally a resource; the file address is read from HDX's own record (never from the model) and only a file hosted by data.humdata.org, or a HOT OpenStreetMap export on HOT's S3 host production-raw-data-api.s3.amazonaws.com (https, exact host; the reply and layer record then carry the OSM ODbL attribution), is fetched (a link to any other site, a request-only dataset and a dataset with nothing openable are refused with the reason); the size HDX lists decides the Apply card because HDX refuses the HEAD probe; the file is loaded by add_layer_from_path on the main thread; the reply and the layer's source record carry the dataset's publisher, licence as HDX lists it (with its plain-words reading), dates, caveats and the other files, never a file address. search_hdx_datasets now returns resource ids, sizes, dates, a hosted flag and a next step",
+    "feature": "load_hdx_resource puts one file of an HDX dataset on the map: the model names the dataset and optionally a resource; the file address is read from HDX's own record (never from the model) and only a file hosted by data.humdata.org, or a HOT OpenStreetMap export on HOT's S3 host production-raw-data-api.s3.amazonaws.com (a zip is opened by its one data file, chosen from the archive: HOT's zips also hold README, config and metadata.json) (https, exact host; the reply and layer record then carry the OSM ODbL attribution), is fetched (a link to any other site, a request-only dataset and a dataset with nothing openable are refused with the reason); the size HDX lists decides the Apply card because HDX refuses the HEAD probe; the file is loaded by add_layer_from_path on the main thread; the reply and the layer's source record carry the dataset's publisher, licence as HDX lists it (with its plain-words reading), dates, caveats and the other files, never a file address. search_hdx_datasets now returns resource ids, sizes, dates, a hosted flag and a next step",
     "issues": [],
     "since": "1.20.0",
     "sources": [
@@ -4357,6 +4357,8 @@
     "guards": [
       "tests/test_hdx_resource_tool.py::TestChoosing::test_only_a_file_hosted_by_hdx_counts_as_hosted",
       "tests/test_hdx_resource_tool.py::TestChoosing::test_a_hot_export_on_hots_s3_host_is_hosted_but_look_alikes_are_not",
+      "tests/test_zip_geodata_member.py::TestZipMemberChoice::test_the_data_file_is_chosen_not_the_boundary_or_readme",
+      "tests/test_zip_geodata_member.py::TestZipLoadsLive::test_a_hot_style_zip_loads_as_a_two_point_layer",
       "tests/test_hdx_resource_tool.py::TestNetworkPhase::test_a_hot_export_is_downloaded_flagged_as_osm_and_its_address_is_not_in_the_reply",
       "tests/test_hdx_resource_tool.py::TestNetworkPhase::test_a_link_to_another_site_is_refused_and_not_fetched",
       "tests/test_hdx_resource_tool.py::TestNetworkPhase::test_a_file_that_hdx_lists_as_large_returns_the_apply_card_without_a_head_request",

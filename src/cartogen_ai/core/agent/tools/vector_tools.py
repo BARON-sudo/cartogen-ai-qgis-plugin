@@ -778,13 +778,42 @@ RASTER_EXTENSIONS = (".tif", ".tiff", ".geotiff", ".img", ".asc", ".jp2", ".png"
 MESH_EXTENSIONS = (".nc", ".grb", ".grb2", ".grib", ".grib2", ".2dm", ".slf")
 
 
+_ZIP_MEMBER_RANK = {".gpkg": 4, ".shp": 3, ".geojson": 2, ".kml": 1}
+_ZIP_MEMBER_SKIP = ("clipping_boundary", "readme", "license", "licence", "metadata", "config")
+
+
+def zip_geodata_members(local_path):
+    """The geodata files inside a .zip, best first, as the names GDAL's /vsizip/ takes. [] when it cannot be read or holds none. Pure file read, no QGIS.
+
+    A HOT OpenStreetMap export zip (HDX 'hotosm_<iso>_health_facilities_*_geojson.zip') holds the data file (health_facilities.geojson or .gpkg, checked against the live HDX files 2026-12-18) next to README.txt, config.yaml and a 110 KB
+    metadata.json, so opening the bare archive leaves GDAL with several candidates and it reports the layer invalid (Alaa's run of the 2026-12-18 build: 'The download is a zip archive, not a single geodata file').
+    Choosing the one data file and opening it by its inner name is the fix. Boundary, readme and licence files and folder entries are never chosen; a GeoPackage beats a
+    shapefile beats GeoJSON beats KML, and points beat other geometries when the name says so."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(local_path) as z:
+            names = [i.filename for i in z.infolist() if not i.is_dir() and not i.filename.startswith("__MACOSX")]
+    except (OSError, zipfile.BadZipFile):
+        return []
+    found = []
+    for n in names:
+        base = n.lower().rsplit("/", 1)[-1]
+        rank = _ZIP_MEMBER_RANK.get("." + base.rsplit(".", 1)[-1]) if "." in base else None
+        if rank and not any(k in base for k in _ZIP_MEMBER_SKIP):
+            found.append((-rank, 0 if "point" in base else 1, n))
+    return [n for _r, _p, n in sorted(found)]
+
+
 def archive_source(local_path, ext):
     """OGR source string for a file: a .zip is read in place through GDAL's /vsizip/ (a zipped shapefile or GeoPackage opens without
     unzipping to disk, read-only, so a hostile archive cannot write anywhere); a .kmz is tried as itself first because the KML
     drivers read it directly. Everything else is the path unchanged. Added rc42 (coverage audit 2026-10-14, 'open a zipped
-    shapefile'); before it a .zip was sent to the vector reader as a plain file and reported invalid. Pure string logic."""
+    shapefile'); before it a .zip was sent to the vector reader as a plain file and reported invalid. When the zip holds more than one file the
+    best geodata file is named inside the archive (zip_geodata_members); a zip with one member, or none this can pick, is opened as before."""
     if ext == ".zip" and not str(local_path).startswith("/vsi"):
-        return "/vsizip/" + str(local_path).replace("\\", "/")
+        base = "/vsizip/" + str(local_path).replace("\\", "/")
+        members = zip_geodata_members(local_path)
+        return f"{base}/{members[0]}" if members else base
     return local_path
 
 
