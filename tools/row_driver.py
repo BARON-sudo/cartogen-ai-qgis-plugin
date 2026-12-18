@@ -25,6 +25,8 @@ class RowDriver:
         self.said_done = False
 
     def tick(self, watcher):
+        if self._redo(watcher):
+            return
         self._ingest_short_result()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))
         if harness:
@@ -54,6 +56,39 @@ class RowDriver:
                 self.log("row driver: every runnable row has a result")
             return
         self._open(card, skip_render=False)
+
+    def _redo(self, watcher):
+        """results/REDO_ROW.txt holding a row code or id (B5 or B5-chat-formatting) sets that row up again from scratch whatever state the driver is in (idle after a result, or on another row):
+        its old result line is dropped, the watcher forgets it so the new line gets fresh evidence, and the row is opened like a first time. Used when a row has to be repeated (for
+        example after the connection was switched) without anyone running a command. The file is removed once taken. Returns True when it acted."""
+        path = os.path.join(self.results, row_setup.REDO_ROW)
+        if not os.path.isfile(path):
+            return False
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                want = fh.read().strip().splitlines()[0].strip()
+        except (OSError, IndexError):
+            want = ""
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        card = next((c for c in self.cards if c["id"] == want or row_setup.code(c["id"]) == row_setup.code(want)), None) if want else None
+        if card is None or not card.get("can_run"):
+            self.log(f"row driver: REDO_ROW.txt asked for {want!r}, which is not a runnable row")
+            return False
+        row = card["id"]
+        if self.active is not None:
+            self._close(self.active["card"]["id"], abandoned=True)
+        ids = {row, row_setup.code(row)}
+        dropped = row_setup.drop_result(self.results, ids)
+        for name in ("seen", "captured", "snapped"):
+            holder = getattr(watcher, name, None)
+            if holder is not None:
+                for i in ids:
+                    holder.discard(i) if isinstance(holder, set) else holder.pop(i, None)
+        self.said_done = False
+        self.log(f"row driver: redoing {row} ({dropped} old result line(s) dropped)")
+        self._open(card, skip_render=False)
+        return True
 
     def _open(self, card, skip_render, answer=None):
         row = card["id"]

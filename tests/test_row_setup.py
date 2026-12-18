@@ -222,6 +222,36 @@ class TestTheDriver(unittest.TestCase):
         self.assertEqual(self.applied[-1][0], "B2-y")
         self.assertEqual(self.card_text(), "CARD B2-y")
 
+    def test_a_redo_file_sets_a_finished_row_up_again_and_forgets_its_old_result(self):
+        self.write_result("A1-x")
+        self.write_result("B2-y")
+        self.watcher.seen = {"A1-x", "B2-y"}
+        d = self.driver()
+        d.tick(self.watcher)                                                   # everything finished: idle
+        self.assertEqual(self.applied, [])
+        Path(self.results, "REDO_ROW.txt").write_text("B2\n", encoding="utf-8")      # the short code is enough
+        d.tick(self.watcher)
+        self.assertEqual(self.applied, [("B2-y", False)])
+        self.assertEqual(self.card_text(), "CARD B2-y")
+        self.assertEqual(sorted(sc.load_results(self.results)), ["A1-x"])      # the old line is gone, the other row's kept
+        self.assertEqual(self.watcher.seen, {"A1-x"})
+        self.assertFalse(Path(self.results, "REDO_ROW.txt").exists())
+        self.assertTrue(Path(self.results, "RESULTS_GUI.csv.redo.bak").is_file())
+        d.tick(self.watcher)
+        self.assertEqual(len(self.applied), 1)                                 # it stays open until its new result and evidence arrive
+
+    def test_a_redo_while_another_row_is_open_replaces_it_and_a_wrong_name_is_only_logged(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.results, "REDO_ROW.txt").write_text("nope", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(len(self.applied), 1)
+        self.assertTrue(any("not a runnable row" in line for line in self.log))
+        Path(self.results, "REDO_ROW.txt").write_text("B2-y", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual([a[0] for a in self.applied], ["A1-x", "B2-y"])
+        self.assertEqual(self.finished, ["A1-x"])
+
     def test_when_every_row_has_a_result_the_card_says_so_once(self):
         self.write_result("A1-x")
         self.write_result("B2-y")

@@ -26,6 +26,7 @@ SETUP_REQUEST = "SETUP_REQUEST.json"      # written by the autopilot runner: "se
 SETUP_DONE = "SETUP_DONE.json"            # the watcher's answer
 ACTIVE_ROW = "ACTIVE_ROW.json"            # the row the watcher has set up and that has no result line yet
 HARNESS_MODE = "AUTOPILOT_MODE"           # exists while the autopilot drives the rows: the watcher then sets up only on request
+REDO_ROW = "REDO_ROW.txt"               # results/REDO_ROW.txt holding a row code or id (B5): the driver forgets that row's result and sets it up again, with no hand step
 SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for results\\RESULTS_GUI.csv writes one line here: STATUS | note | observations
 SHORT_CARD = "CARD.md"                    # the card of the row that is open now, always at this one short path
 
@@ -240,6 +241,26 @@ def next_row(cards, finished, only=()):
         if card.get("can_run") and card["id"] not in finished and (not only or card["id"] in only):
             return card
     return None
+
+
+def drop_result(results, row_ids):
+    """Removes the result lines of the given rows from RESULTS_GUI.csv (the old file is kept as RESULTS_GUI.csv.redo.bak) so a redone row is no longer 'finished'. Returns how many lines went. Pure apart from files."""
+    import csv
+    path = os.path.join(results, "RESULTS_GUI.csv")
+    if not os.path.isfile(path):
+        return 0
+    with open(path, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fields, rows = reader.fieldnames, list(reader)
+    keep = [r for r in rows if r.get("row") not in row_ids]
+    if len(keep) == len(rows):
+        return 0
+    shutil.copyfile(path, path + ".redo.bak")
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(keep)
+    return len(rows) - len(keep)
 
 
 def write_json(path, data):
