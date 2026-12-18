@@ -20,6 +20,7 @@ CONSOLE = re.compile(r"snap\(|shot\(|begin\(|collect_evidence|Python console|exe
 _NO = re.compile(r"\bno (?:real )?(?:model|key|network|internet)\b|\bwithout (?:a )?(?:model|key|network|internet)\b", re.I)       # "QGIS only (no model, no key, no network)" is not a need for a model, a key or a network: A1 was flagged as needing all three
 HUMAN_ONLY = re.compile(r"fluent|GeoDa|MCP client|Antigravity|Claude Code, Codex|second tool", re.I)
 HUMAN_IDS = {
+    "C44-remove-layer-mid-tool": "its card has an unfilled <layer> and needs a layer of several hundred thousand features whose removal in the Layers panel is timed by hand while the statistics run; the test files hold no such layer (2026-12-18 run), so it stays a person's row",
     "V1-update": "it needs an older plugin version to update from, which this package does not contain",
     "C18-persona-upgrade": "it needs an older plugin build to install the new one over, which this package does not contain",
     "F3-check-evidence": "it checks the results file of the hand package, not this package (ANALYZE.bat makes this package's report)",

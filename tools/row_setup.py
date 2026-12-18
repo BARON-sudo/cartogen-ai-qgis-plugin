@@ -93,6 +93,8 @@ SETUP = {
     "C26-r2-routing": {"layers": [vec("smoke_districts_cases.geojson")]},
     "C27-geocode-protected": {"layers": [vec("smoke_clients.geojson"), vec("smoke_clinics.geojson")]},
     "C41-audit-safety": {"layers": [data("smoke_points")]},
+    # C42 asks for a PostGIS layer, which this PC does not have; a GeoPackage layer is what the script sandbox copies just the same, and the script (not the tester) counts the features before and after.
+    "C42-script-db-copy": {"layers": [data("smoke_points")], "count": "smoke_points"},
     "D4-network-access": {"layers": [net("smoke_roads"), net("smoke_facilities"), net("smoke_points_4326"), net("smoke_admin_dup"), ras("smoke_dem.tif", "smoke_dem")]},
     "D5-task-grid": {"layers": [vec("smoke_big_area.geojson"), data("smoke_admin")]},
     "E2-obfuscate": {"layers": [vec("smoke_multipoint.geojson"), data("smoke_admin"), net("smoke_points_4326")]},
@@ -101,6 +103,10 @@ SETUP = {
 
 # Text the card shows INSTEAD of the hand sheet's "START FROM" paragraph, and rewrites of steps that need the keyboard for a path (the second element must occur in the card, tests prove it).
 DO_FIXES = {
+    "C42-script-db-copy": [(r"<name>", "smoke_points"),
+                           (r"\(3\) Refresh the layer and check its feature count, in QGIS and in the database\.", "(3) send: How many features does smoke_points have now? (Do not open the table or the database yourself: the script counted the features before and counts them again after, and records both.)"),
+                           (r"\(3\) the database table still has every row\.", "(3) the reply gives the same feature count as the number the script gave in the list above."),
+                           (r"\(3\) the row count is unchanged\.", "(3) the count in the reply equals the script's count above.")],
     "A1-layout-script": [(None, ("The script has already run the layout check and shows its pages in the window titled 'Layout check pages' (Next and Previous buttons, one page picture at a time). Click through ALL pages and look at each: "
                                  "footer complete and inside the page, legend entries not cut, logo left of the title, sign-off readable, disclaimer not overlapping. The table of checks (L1 to L10) is in the box under the picture: "
                                  "any line starting FAIL decides the row, say which. Do not open the console, File Explorer or any .pdf. If the window is missing, give SKIP with the reason."))],
@@ -425,15 +431,36 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     if spec["render"] and not skip_render:
         images.extend(show_layout_pages(package, row_id, problems))
     out["notes"] = describe(row_id, files)
+    if spec.get("count"):
+        out["notes"].append(_count_note(row_id, spec["count"], results, "before"))
     out["ok"] = not problems
-    out["card"] = card_with_setup(card, package, problems, root)
+    out["card"] = card_with_setup(card, package, problems, root, extra=out["notes"][-1:] if spec.get("count") else ())
     return out
 
 
-def card_with_setup(card, package, problems, root=None):
+def _feature_count(name):
+    """Features of the loaded layer called `name` as its own provider reports them (None when it is not loaded)."""
+    from qgis.core import QgsProject
+    found = QgsProject.instance().mapLayersByName(name)
+    return found[0].dataProvider().featureCount() if found else None
+
+
+def _count_note(row_id, name, results, when):
+    """Counts the layer's features, writes the number into the row's evidence (feature_counts.txt) and returns the sentence for the card. The tester never opens a database."""
+    n = _feature_count(name)
+    folder = os.path.join(results, "evidence", row_id)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "feature_counts.txt"), "a", encoding="utf-8") as fh:
+        fh.write(f"{when}: {name} has {n} features\n")
+    return f"The script counted {n} features in {name} before the test (and counts them again afterwards)."
+
+
+def card_with_setup(card, package, problems, root=None, extra=()):
     """The card text the tester reads (the card already starts with what the script did), plus what the script could NOT do. Pure given smoke_cards (imported here to avoid a cycle at import time)."""
     import smoke_cards
     text = smoke_cards.fill(smoke_cards.card_text(card), package, root=root)
+    for line in extra:
+        text = text.replace("\n\nDO:", f"\n- {line}\n\nDO:", 1)
     if problems:
         text += "\nTHE SCRIPT COULD NOT DO: " + "; ".join(problems) + ". If a step of the card depends on that, write SKIP with these words instead of working around it.\n"
     return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  STATUS | note | what you did and saw   (STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
@@ -522,6 +549,9 @@ def finish(card, package, root, results, started):
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "files_made.txt"), "w", encoding="utf-8") as fh:
         fh.write(report + "\n")
+    if spec.get("count"):
+        with contextlib.suppress(Exception):
+            _count_note(row_id, spec["count"], results, "after")
     with contextlib.suppress(Exception):
         reset_settings(spec["after"])
     close_viewers()
