@@ -76,6 +76,12 @@ class TestWorkflowShape(unittest.TestCase):
         self.assertIn("needs: build", self._job("publish"))
         self.assertIn("tools/release_gate.py", self._job("gate"))
 
+    def test_the_gate_runs_a_script_from_the_dispatching_commit_not_the_candidate(self):
+        gate = self._job("gate")
+        checkout = gate.split("actions/checkout@v5", 1)[1].split("- name:", 1)[0]
+        code = [ln.strip() for ln in checkout.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        self.assertFalse([ln for ln in code if ln.startswith("ref:")], code)
+
     def test_checkouts_keep_no_credential(self):
         self.assertEqual(WORKFLOW.count("actions/checkout@"), WORKFLOW.count("persist-credentials: false"))
 

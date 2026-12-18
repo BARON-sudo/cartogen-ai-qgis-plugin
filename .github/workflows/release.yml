@@ -48,8 +48,9 @@ jobs:
           printf '%s' "$INPUT_TAG" | grep -qE '^cartogen-ai-v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$' || { echo "tag must look like cartogen-ai-v1.20.0-rc11, got: $INPUT_TAG"; exit 1; }
       - uses: actions/checkout@v5
         with:
-          # The gate script comes from the commit that is being released; the checkout keeps no token.
-          ref: ${{ inputs.ref }}
+          # The gate script comes from the commit the workflow was dispatched from (the default branch), NOT from the candidate being
+          # released: a candidate must not be able to supply the script that judges it (CodeQL, "untrusted checkout", 2026-12-18).
+          # The checkout keeps no token.
           persist-credentials: false
       - name: Require the real-QGIS and plain test checks for this exact commit
         env:
