@@ -65,6 +65,10 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
         r = self.call(agent, "load_hdx_resource", dataset="hotosm_yem_health_facilities", confirmed=True)
         self.assertTrue(isinstance(r, dict) and r.get("success"), r)
         fac = r.get("layer_name")
+        fl, bl = p.mapLayersByName(fac)[0], p.mapLayersByName(bnd)[0]
+        from qgis.core import QgsWkbTypes
+        print("[L1] facility layer: geom", QgsWkbTypes.displayString(fl.wkbType()), "n", fl.featureCount(), "crs", fl.crs().authid(), "extent", fl.extent().toString(2),
+              "| boundary: geom", QgsWkbTypes.displayString(bl.wkbType()), "n", bl.featureCount(), "crs", bl.crs().authid(), "extent", bl.extent().toString(2))
         self.assertGreater(p.mapLayersByName(fac)[0].featureCount(), 1000)
 
         r = self.call(agent, "run_allowlisted_processing_algorithm", alg_id="native:countpointsinpolygon",
