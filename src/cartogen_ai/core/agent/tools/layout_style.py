@@ -566,6 +566,7 @@ def profile_footer_lines(branding):
 
 FOOTER_LINE_FACTOR = 1.25      # line pitch / font size for the small footer text; a body panel uses the more generous 1.35
 FOOTER_PAD_MM = 0.6            # box padding added to the wrapped lines; 1.0 left a four-line landscape footer (note, sources, credits, disclaimer) 0.4 mm short
+FOOTER_RENDER_FACTOR = 1.12    # QGIS's own text renderer sets small italic text about 10 percent looser than Qt's font metrics (measured below); the box is sized for the renderer, not for the metrics
 FOOTER_CLEARANCE_MM = 0.5      # gap kept between the grown footer and the item above it
 FOOTER_FIT_SLACK_MM = FOOTER_PAD_MM   # a shortfall no bigger than the padding is not a shortfall: the pad is breathing room, not text. The owner's
                                       # 1.18.0 export of an A4 landscape footer showed every line while the layout still warned "may not fit" (PLAN-021 WP-B)
@@ -608,7 +609,9 @@ def footer_needed_mm(label):
     width = label.rect().width()
     size = label.textFormat().size() or TYPE_SCALE["footer"]
     try:
-        return measured_text_height_mm(label.text(), width, label.textFormat().font(), size, label.marginX(), label.marginY()) + FOOTER_PAD_MM
+        # 2026-12-18, real QGIS 4.2.3 headless, landscape A4 change report (rc21 row C20 "footer clipped"): Qt's metrics said 15.0 mm and the box was 15.0 mm, but the layout exporter drew the
+        # five footer lines about 10 percent taller, so the last line ran off the bottom of the page (ink on the last pixel row). The measure is scaled to what is actually drawn.
+        return measured_text_height_mm(label.text(), width, label.textFormat().font(), size, label.marginX(), label.marginY()) * FOOTER_RENDER_FACTOR + FOOTER_PAD_MM
     except Exception as _exc:
         log_event("swallowed_exception", tag="Tools", tool="footer_needed_mm", error_class=type(_exc).__name__, error=True)
         return footer_height_mm(label.text(), width, size)
