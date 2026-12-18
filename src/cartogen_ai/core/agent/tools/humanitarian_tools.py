@@ -1828,15 +1828,22 @@ def _download_to_file(url, dest, chunk=1 << 20):
 
 
 def _pick_worldpop_dataset(datasets, iso3, year):
-    """(dataset, error): the WorldPop dataset for `year`, or the most recent one when no year is given. `error` names the years that exist when
-    the asked-for year has no dataset. Pure."""
+    """(dataset, error): the WorldPop dataset for `year`, or the most recent one WITH a downloadable file when no year is given. `error`
+    names the years that can actually be downloaded. Pure."""
+    # Yemen (2026-12-18 report): the listing's newest entry had no files, so the default pick failed with "no downloadable file"
+    # while older years were fine. Only datasets that carry a file are candidates, so the default is the newest usable year and the
+    # error text never offers a year that would fail again.
+    usable = [d for d in datasets if d.get("files")]
+    available = sorted({str(d.get("popyear")) for d in usable})
     if year:
-        matches = [d for d in datasets if str(d.get("popyear")) == str(year)]
+        matches = [d for d in usable if str(d.get("popyear")) == str(year)]
         if not matches:
-            available = sorted({str(d.get("popyear")) for d in datasets})
-            return None, f"No WorldPop dataset for {iso3} in {year}. Available years: {available}"
+            return None, (f"No downloadable WorldPop dataset for {iso3} in {year}. Years with a file: {available}. "
+                          f"Retry with one of these (the latest is {available[-1] if available else 'none'}) and tell the user which year was used.")
         return matches[0], None
-    return max(datasets, key=lambda d: str(d.get("popyear", ""))), None
+    if not usable:
+        return None, f"WorldPop dataset for {iso3} has no downloadable file listed."
+    return max(usable, key=lambda d: str(d.get("popyear", ""))), None
 
 
 def _worldpop_window_refusal(window_error, iso3, file_url):
