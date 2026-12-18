@@ -5053,6 +5053,79 @@
   ],
   "hand_verified": "not verified: offline tests (and CI-live for the metadata) only; the rc21 PC run's own cause was not seen in a log, so this closes the code paths that could produce the report",
   "hand_row": "C26-r2-routing"
+ },
+ {
+  "id": "release-requires-green-checks",
+  "feature": "a release is only built for a commit whose plain and real-QGIS CI checks all succeeded; only the publish job can write, behind an approval-protected environment",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   ".github/workflows/release.yml",
+   "tools/release_gate.py",
+   "docs/plans/PLAN-099-external-audit-1.20.0.md"
+  ],
+  "guards": [
+   "tests/test_release_gate.py::TestGateDecision::test_a_missing_live_qgis_check_refuses",
+   "tests/test_release_gate.py::TestWorkflowShape::test_only_the_publish_job_can_write",
+   "tests/test_release_gate.py::TestGateDecision::test_every_required_check_is_a_real_job_name_in_tests_yml"
+  ],
+  "hand_verified": "not verified in a real QGIS session or a real workflow run: offline tests only (CI-live runs the unchanged net and plugin tests)",
+  "hand_row": "none: a workflow dispatch or a real QGIS session would be needed and is not available in the cloud"
+ },
+ {
+  "id": "url-fetch-pinned-to-vetted-address",
+  "feature": "a model-named URL is fetched over a connection bound to the address that was vetted, so DNS rebinding cannot reach an internal host (no proxy in use)",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/net.py",
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "docs/plans/PLAN-099-external-audit-1.20.0.md"
+  ],
+  "guards": [
+   "tests/test_net_pinning.py::TestRebinding::test_a_name_that_turns_internal_after_the_check_is_refused_and_never_connected",
+   "tests/test_net_pinning.py::TestRebinding::test_the_safe_opener_pins_the_connection",
+   "tests/test_net_pinning.py::TestAddressRule::test_non_public_ranges_are_refused_including_wrapped_and_carrier_nat"
+  ],
+  "hand_verified": "not verified in a real QGIS session or a real workflow run: offline tests only (CI-live runs the unchanged net and plugin tests)",
+  "hand_row": "none: a workflow dispatch or a real QGIS session would be needed and is not available in the cloud"
+ },
+ {
+  "id": "raw-diagnostics-private-and-structured-exceptions",
+  "feature": "the API trace is written to a private profile folder (owner-only, 7-day retention), never beside the project, and exception paths log class and code site instead of printing tracebacks",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/api_trace.py",
+   "src/cartogen_ai/core/logger.py",
+   "src/cartogen_ai/core/services/task_runner.py",
+   "docs/plans/PLAN-099-external-audit-1.20.0.md"
+  ],
+  "guards": [
+   "tests/test_diagnostics_privacy.py::TestTraceLocation::test_the_orchestrator_uses_the_private_folder_and_not_the_project_resolver",
+   "tests/test_diagnostics_privacy.py::TestRetention::test_old_files_are_purged_when_a_trace_starts_and_recent_ones_kept",
+   "tests/test_diagnostics_privacy.py::TestExceptionLogging::test_no_module_prints_a_raw_traceback_to_stderr"
+  ],
+  "hand_verified": "not verified in a real QGIS session or a real workflow run: offline tests only (CI-live runs the unchanged net and plugin tests)",
+  "hand_row": "none: a workflow dispatch or a real QGIS session would be needed and is not available in the cloud"
+ },
+ {
+  "id": "wheel-carries-runtime-json-and-imagery-split",
+  "feature": "the wheel declares every runtime JSON file, and requirements.txt no longer includes the imagery package (requirements-imagery.txt)",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "pyproject.toml",
+   "requirements.txt",
+   "requirements-imagery.txt",
+   "docs/plans/PLAN-099-external-audit-1.20.0.md"
+  ],
+  "guards": [
+   "tests/test_wheel_resources.py::TestWheelCarriesRuntimeJson::test_every_json_file_under_the_packages_is_packaged",
+   "tests/test_requirements_split.py::TestRequirementsSplit::test_the_normal_install_file_has_no_imagery_package"
+  ],
+  "hand_verified": "not verified in a real QGIS session or a real workflow run: offline tests only (CI-live runs the unchanged net and plugin tests)",
+  "hand_row": "none: a workflow dispatch or a real QGIS session would be needed and is not available in the cloud"
  }
 ]
 }
