@@ -20,3 +20,4 @@ Revert the pull request.
 
 ## Status log
 - 2026-12-18: fixed and tested headlessly (real S3 download not run in the cloud sandbox).
+- 2026-12-18 (later): Alaa's run of the new build: the HOT file was fetched but "Invalid layer ... zip archive". The real HOT zips (checked against HDX, hotosm_yem_health_facilities) hold health_facilities.geojson/.gpkg plus README.txt, config.yaml and metadata.json, so GDAL could not pick one. `vector_tools.zip_geodata_members` now chooses the data file and `archive_source` opens it by its inner name (/vsizip/zip/inner). Tests: tests/test_zip_geodata_member.py (unit, plus a live real-GDAL load).
