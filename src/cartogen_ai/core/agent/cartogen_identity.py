@@ -252,12 +252,12 @@ class CartogenIdentityClient:
                 start_dt = datetime.strptime(item["period_start"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
                 end_dt = datetime.strptime(item["period_end"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
                 start, end = start_dt.timestamp(), end_dt.timestamp()
-                credits, seats = item["included_credits"], item["seats"]
+                included_credits, seats = item["included_credits"], item["seats"]
                 if start_dt.strftime("%Y-%m-%d %H:%M:%S") != item["period_start"] or end_dt.strftime("%Y-%m-%d %H:%M:%S") != item["period_end"]:
                     continue
             except (KeyError, TypeError, ValueError, OverflowError, OSError):
                 continue
-            if (type(credits) is int and credits >= 0 and type(seats) is int and seats > 0
+            if (type(included_credits) is int and included_credits >= 0 and type(seats) is int and seats > 0
                     and start <= now < end and end > start):
                 valid.append(dict(item))
         return valid
