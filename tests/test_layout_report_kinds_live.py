@@ -156,6 +156,21 @@ class TestReportLayouts(unittest.TestCase):
                     self.assertLessEqual(needed, body.rect().height() + 0.01, f"text needs {needed:.1f} mm, box is {body.rect().height():.1f} mm")
                     self.assertLessEqual(body.pos().y() + needed, footer.pos().y(), "the text runs over the footer")
 
+    def test_every_report_footer_holds_all_its_lines_and_ends_on_the_page(self):
+        """rc21 row C20 (2026-12-18): the landscape change report's footer got 13 mm for five lines that draw about 17 mm, so the last line ran off the page. Reproduced in a headless QGIS 4.2.3."""
+        from cartogen_ai.core.agent.tools import layout_style as ls
+        from cartogen_ai.core.agent.tools.layout_tools import create_print_layout
+        for template in ls.REPORT_TEMPLATES:
+            for orientation in ("Landscape", "Portrait"):
+                with self.subTest(template=template, orientation=orientation):
+                    result = create_print_layout("Report", template=template, page_orientation=orientation, body_text="Test",
+                                                 key_figures_from={"layer_name": "fields", "label_field": "name", "value_field": "lost_ha", "top_n": 2}, sources=["Cartogen smoke fixtures"])
+                    layout = QgsProject.instance().layoutManager().layoutByName(result["layout_name"])
+                    footer = layout.itemById("FOOTER")
+                    page_h = layout.pageCollection().page(0).pageSize().height()
+                    self.assertLessEqual(footer.pos().y() + footer.rect().height(), page_h)
+                    self.assertGreaterEqual(footer.rect().height() + 0.01, ls.footer_needed_mm(footer), "the footer box is shorter than its text")
+
     def test_the_bulletin_legend_leaves_out_the_base_layer_a_visible_look_layer_was_made_from(self):
         """rc9 Windows run, row C25: the base layer was in the bulletin legend next to the rate layer made from it, and its own symbol showed through the hatch."""
         from cartogen_ai.core.agent.lineage import tag_layer_lineage

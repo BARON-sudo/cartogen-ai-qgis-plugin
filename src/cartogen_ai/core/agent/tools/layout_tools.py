@@ -376,7 +376,9 @@ def _page_geometry(page_orientation, report=False):
         # standing disclaimer footer below, without touching any of the
         # map/legend/scalebar/title numbers confirmed against a live
         # full-Yemen export.
-        body_y, body_h = legend_y + legend_h + 4, (104 if report else 78)
+        # report body 104 -> 98 mm (2026-12-18, real QGIS 4.2.3 headless, rc21 row C20 "change report footer clipped"): at 104 mm the panel ended 2 mm above the footer, so the footer could not grow
+        # upward, got 13 mm for five lines that need about 17, and the last disclaimer line ran off the page. The text panel is fitted to its real box, so it simply gives up the reading guide first.
+        body_y, body_h = legend_y + legend_h + 4, (98 if report else 78)
         info_y, info_h = map_y + map_h + 2, info_row_h
         scalebar_y, scalebar_h = info_y + info_h + 3, 12
         north_x, north_y = map_x + map_w - 12, scalebar_y
