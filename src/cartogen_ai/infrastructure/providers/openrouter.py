@@ -1,11 +1,10 @@
 import contextlib
 import json
-import time
 from .base import (
     ModelChainMixin,
     BaseAiProvider, post_with_retry, get_with_retry, DEFAULT_MAX_TOKENS,
     extract_openai_style_usage, format_http_error, key_in_use_note, format_request_exception,
-    HTTPError, RequestException,
+    HTTPError, RequestException, wait_unless_stopped,
 )
 from ...core.model_selector import filter_chat_model_ids
 
@@ -202,7 +201,8 @@ class OpenRouterClient(ModelChainMixin, BaseAiProvider):
             self._emit_status(
                 f"All models rate limited. Waiting {RATE_LIMIT_WAIT_SECONDS}s before retry..."
             )
-            time.sleep(RATE_LIMIT_WAIT_SECONDS)
+            if wait_unless_stopped(RATE_LIMIT_WAIT_SECONDS):
+                return {"ok": False, "error": "Stopped by the user while waiting out a rate limit."}
 
         return {"ok": False, "error": "All models rate limited after multiple retries"}
 
