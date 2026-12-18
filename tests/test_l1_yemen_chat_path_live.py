@@ -41,7 +41,11 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
         self.addCleanup(QgsProject.instance().clear)
 
     def call(self, agent, name, **args):
+        args.pop("confirmed", None)             # the model can never confirm; the person's click does (execute_confirmed)
         res = agent._execute_tool(name, json.dumps(args))
+        if isinstance(res, dict) and (res.get("status") == "PREVIEW_REQUIRED" or res.get("requires_confirmation")):
+            print(f"\n[L1] {name} asked the person to confirm; confirming as a click would")
+            res = agent.execute_confirmed(name, json.dumps(args))
         print(f"\n[L1] {name} -> {json.dumps(res, default=str)[:700]}")
         return res
 
