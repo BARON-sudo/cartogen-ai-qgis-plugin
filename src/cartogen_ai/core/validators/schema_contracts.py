@@ -19,7 +19,7 @@ Contract JSON shape:
   "required_fields": [
     {
       "aliases": ["<name1>", "<name2>", ...],
-      "type": "<QVariant type name, e.g. String/LongLong/Double/DateTime/Bool>",
+      "type": "<field type word, e.g. String/LongLong/Double/DateTime/Bool>",
       "allowed_values": [...],   # optional -- a controlled-vocabulary/domain check
       "description": "..."
     }
@@ -37,10 +37,10 @@ this codebase's own existing tools for the same data. Matching is
 case-insensitive, mirroring fetch_hdx_admin_boundaries_network_phase's own
 pcode-field detection (`k.lower() == f"adm{level_num}_pcode"`).
 
-Field type checking compares against QVariant.<type name> -- the exact
+Field type checking compares against QMetaType.Type.<type name> -- the exact
 enum vocabulary already used elsewhere in this codebase
 (_qvariant_type_for_dtype in tools/vector_tools.py maps pandas dtypes to
-QVariant.Bool/LongLong/Double/DateTime/String) -- rather than a
+QMetaType.Type.Bool/LongLong/Double/QDateTime/QString) -- rather than a
 provider-dependent field.typeName() string, which varies by data source
 (shapefile vs. memory vs. GeoPackage) in ways this project has no live
 QGIS install to verify against.
@@ -56,14 +56,15 @@ call, never inferred.
 import json
 import pathlib
 
+from ..field_types import field_type
+
 _CONTRACTS_DIR = pathlib.Path(__file__).parent / "contracts"
 
 try:
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import QMetaType  # noqa: F401 -- only probes that QGIS is present; field_type imports it when called
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
-    QVariant = None
 
 def _features(layer, label):
     """layer.getFeatures() sliced so QGIS keeps repainting and Stop works (tools/_chunked.py). Imported when called, not at import time:
@@ -132,14 +133,14 @@ def validate_layer_schema(layer, contract_name):
 
         expected_type_name = spec.get("type")
         if expected_type_name and QGIS_AVAILABLE:
-            expected = getattr(QVariant, expected_type_name, None)
+            expected = field_type(expected_type_name)
             # An unrecognized type name in the contract is left unchecked
             # rather than silently reported as a mismatch -- a typo in the
             # contract JSON shouldn't masquerade as a real data problem.
             if expected is not None:
                 idx = layer.fields().indexFromName(matched_name)
                 actual_field = layer.fields().field(idx)
-                if actual_field.type() != expected:
+                if actual_field.dataType() != expected:
                     type_mismatches.append({
                         "field": matched_name,
                         "expected_type": expected_type_name,

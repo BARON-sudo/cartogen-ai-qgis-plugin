@@ -329,11 +329,12 @@ class TestNewTools(unittest.TestCase):
         finally:
             os.remove(path)
 
-    @patch("cartogen_ai.core.agent.tools.vector_tools.QVariant", create=True)
-    def test_qvariant_type_for_dtype_maps_common_pandas_dtypes(self, mock_qvariant):
+    @patch("cartogen_ai.core.agent.tools.vector_tools.QMetaType", create=True)
+    def test_qvariant_type_for_dtype_maps_common_pandas_dtypes(self, mock_qmetatype):
         pd = pytest_importorskip_pandas(self)
-        mock_qvariant.LongLong, mock_qvariant.Double = "LongLong", "Double"
-        mock_qvariant.DateTime, mock_qvariant.Bool, mock_qvariant.String = "DateTime", "Bool", "String"
+        types = mock_qmetatype.Type
+        types.LongLong, types.Double = "LongLong", "Double"
+        types.QDateTime, types.Bool, types.QString = "DateTime", "Bool", "String"
         df = pd.DataFrame({
             "i": [1, 2], "f": [1.5, 2.5], "s": ["a", "b"], "b": [True, False],
         })

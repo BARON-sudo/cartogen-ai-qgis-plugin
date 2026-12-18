@@ -137,7 +137,7 @@ def main():
         QgsProject, QgsVectorLayer, QgsRasterLayer, QgsFeature,
         QgsGeometry, QgsPointXY, QgsField, QgsApplication,
     )
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import QMetaType, QVariant
 
     def local_env_factory():
         return {
@@ -150,6 +150,7 @@ def main():
             "QgsField": QgsField,
             "QgsApplication": QgsApplication,
             "QVariant": QVariant,
+            "QMetaType": QMetaType,
         }
 
     try:

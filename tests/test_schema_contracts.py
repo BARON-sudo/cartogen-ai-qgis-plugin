@@ -24,6 +24,9 @@ class FakeField:
     def type(self):
         return self._qvariant_type
 
+    def dataType(self):
+        return self._qvariant_type
+
     def typeName(self):
         return self._type_name
 
@@ -119,9 +122,8 @@ class TestValidateLayerSchemaBasics(unittest.TestCase):
 
 class TestValidateLayerSchemaTypeChecking(unittest.TestCase):
     @patch("cartogen_ai.core.validators.schema_contracts.QGIS_AVAILABLE", True)
-    @patch("cartogen_ai.core.validators.schema_contracts.QVariant", create=True)
-    def test_type_mismatch_is_reported(self, mock_qvariant):
-        mock_qvariant.String = "QV_STRING"
+    @patch("cartogen_ai.core.validators.schema_contracts.field_type", side_effect={"String": "QV_STRING"}.get)
+    def test_type_mismatch_is_reported(self, _field_type):
         layer = FakeLayer([
             FakeField("admin2_pcode", qvariant_type="QV_INT", type_name="Integer"),
             FakeField("admin2_name", qvariant_type="QV_STRING"),
@@ -133,9 +135,8 @@ class TestValidateLayerSchemaTypeChecking(unittest.TestCase):
         self.assertEqual(result["type_mismatches"][0]["field"], "admin2_pcode")
 
     @patch("cartogen_ai.core.validators.schema_contracts.QGIS_AVAILABLE", True)
-    @patch("cartogen_ai.core.validators.schema_contracts.QVariant", create=True)
-    def test_matching_types_pass(self, mock_qvariant):
-        mock_qvariant.String = "QV_STRING"
+    @patch("cartogen_ai.core.validators.schema_contracts.field_type", side_effect={"String": "QV_STRING"}.get)
+    def test_matching_types_pass(self, _field_type):
         layer = FakeLayer([
             FakeField("admin2_pcode", qvariant_type="QV_STRING"),
             FakeField("admin2_name", qvariant_type="QV_STRING"),
@@ -148,7 +149,7 @@ class TestValidateLayerSchemaTypeChecking(unittest.TestCase):
     def test_type_checking_skipped_when_qgis_unavailable(self):
         # QGIS_AVAILABLE is False in this dev environment by default (no
         # qgis.PyQt import) -- a field-presence-only check must still work
-        # and must not crash trying to resolve a QVariant type name.
+        # and must not crash trying to resolve a field type name.
         layer = FakeLayer([
             FakeField("admin2_pcode"),
             FakeField("admin2_name"),

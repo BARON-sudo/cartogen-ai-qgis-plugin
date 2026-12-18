@@ -8,16 +8,17 @@ from unittest.mock import MagicMock, patch
 from cartogen_ai.core.agent.tools import analysis_tools as at
 
 
-class _QVariant:
-    Double = 6
-    String = 10
+class _QMetaType:
+    class Type:
+        Double = 6
+        QString = 10
 
 
 def _qgis_stubs():
     core = types.ModuleType("qgis.core")
     core.QgsField = lambda name, kind: (name, kind)
     qt = types.ModuleType("qgis.PyQt.QtCore")
-    qt.QVariant = _QVariant
+    qt.QMetaType = _QMetaType
     pyqt = types.ModuleType("qgis.PyQt")
     pyqt.QtCore = qt
     qgis = types.ModuleType("qgis")
@@ -85,7 +86,7 @@ class TestScoreWrites(unittest.TestCase):
     def test_the_presence_gap_status_is_a_text_field(self):
         layer = _layer()
         self.assertIsNone(at._write_presence_gap_status_to_layer(layer, ROWS, [{"unit": "Taiz"}], [{"unit": "Al-Dhale"}], [], "gap_status"))
-        self.assertEqual(layer.addAttribute.call_args.args[0], ("gap_status", _QVariant.String))
+        self.assertEqual(layer.addAttribute.call_args.args[0], ("gap_status", _QMetaType.Type.QString))
         values = {c.args[0]: c.args[2] for c in layer.changeAttributeValue.call_args_list}
         self.assertEqual(values, {3: "gap", 1: "covered"})
 

@@ -19,7 +19,7 @@ try:
         QgsField, QgsPointXY, QgsSpatialIndex, QgsUnitTypes, QgsLabelObstacleSettings,
         QgsProcessingFeatureSourceDefinition, QgsDistanceArea, Qgis
     )
-    from qgis.PyQt.QtCore import QVariant, Qt
+    from qgis.PyQt.QtCore import QMetaType, Qt
     from qgis.PyQt.QtGui import QColor, QFont
     QGIS_AVAILABLE = True
 except ImportError:
@@ -1069,14 +1069,14 @@ def _qvariant_type_for_dtype(dtype):
     and pandas extension dtypes correctly."""
     import pandas as pd
     if pd.api.types.is_bool_dtype(dtype):
-        return QVariant.Bool
+        return QMetaType.Type.Bool
     if pd.api.types.is_integer_dtype(dtype):
-        return QVariant.LongLong
+        return QMetaType.Type.LongLong
     if pd.api.types.is_float_dtype(dtype):
-        return QVariant.Double
+        return QMetaType.Type.Double
     if pd.api.types.is_datetime64_any_dtype(dtype):
-        return QVariant.DateTime
-    return QVariant.String
+        return QMetaType.Type.QDateTime
+    return QMetaType.Type.QString
 
 
 def _load_excel_as_geometry_layer(file_path, name, sheet_name, x_field, y_field, wkt_field, crs):

@@ -14,6 +14,7 @@ Rules every tool here follows:
 The pure helpers (value coercion, previews, field specs) are unit-tested offline; the tools themselves by
 tests/test_attribute_edit_tools_live.py, whose first CI run is its first execution (written without a QGIS install)."""
 from ...validators.expression_screen import screen_expression
+from ...field_types import field_type as qgis_field_type
 from .registry import register_tool
 
 try:
@@ -291,8 +292,7 @@ def add_field(layer_name, field_name, field_type="string"):
     if layer.fields().indexOf(field_name) >= 0:
         return {"error": f"Field '{field_name}' already exists."}
     from qgis.core import QgsField
-    from qgis.PyQt.QtCore import QVariant
-    qtype = getattr(QVariant, word)   # same enum access as _edit_session.add_numeric_field, which CI exercises
+    qtype = qgis_field_type(word)   # same enum access as _edit_session.add_numeric_field, which CI exercises
     from ._edit_session import EditError, edit_command
     try:
         with edit_command(layer, "Cartogen AI: add field") as owned:

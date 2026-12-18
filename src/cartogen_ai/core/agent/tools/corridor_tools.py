@@ -18,7 +18,7 @@ try:
         QgsCategorizedSymbolRenderer, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsDistanceArea, QgsFeature,
         QgsField, QgsGeometry, QgsLineSymbol, QgsProject, QgsRasterLayer, QgsRendererCategory, QgsVectorLayer, QgsWkbTypes,
     )
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import QMetaType
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
@@ -147,7 +147,7 @@ def split_lines_by_zones(line_layer, zone_layer, output_name=None):
         result_layer = QgsVectorLayer(f"LineString?crs={lines_layer.crs().authid()}", out_name, "memory")
         require_valid_layer(result_layer)
         provider = result_layer.dataProvider()
-        provider.addAttributes([QgsField("status", QVariant.String), QgsField("length_km", QVariant.Double), QgsField("segment", QVariant.Int)])
+        provider.addAttributes([QgsField("status", QMetaType.Type.QString), QgsField("length_km", QMetaType.Type.Double), QgsField("segment", QMetaType.Type.Int)])
         result_layer.updateFields()
         back = QgsCoordinateTransform(metric, lines_layer.crs(), QgsProject.instance()) if metric != lines_layer.crs() else None
         features = []
