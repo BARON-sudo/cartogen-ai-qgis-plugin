@@ -195,19 +195,29 @@ if __name__ == "__main__":
 class TestSplitOutPieces(unittest.TestCase):
     """LR-21: pieces split out of fetch_worldpop_population_network_phase, tested on their own."""
 
-    DATASETS: ClassVar[list] = [{"popyear": 2019}, {"popyear": 2020}, {"popyear": 2018}]
+    DATASETS: ClassVar[list] = [{"popyear": 2019, "files": ["a"]}, {"popyear": 2020, "files": ["b"]}, {"popyear": 2018, "files": ["c"]}]
 
     def test_the_latest_year_is_the_default_and_a_named_year_is_found(self):
         from cartogen_ai.core.agent.tools.humanitarian_tools import _pick_worldpop_dataset
-        self.assertEqual(_pick_worldpop_dataset(self.DATASETS, "YEM", None), ({"popyear": 2020}, None))
-        self.assertEqual(_pick_worldpop_dataset(self.DATASETS, "YEM", "2018"), ({"popyear": 2018}, None))
+        self.assertEqual(_pick_worldpop_dataset(self.DATASETS, "YEM", None), ({"popyear": 2020, "files": ["b"]}, None))
+        self.assertEqual(_pick_worldpop_dataset(self.DATASETS, "YEM", "2018"), ({"popyear": 2018, "files": ["c"]}, None))
 
     def test_a_missing_year_names_the_years_that_exist(self):
         from cartogen_ai.core.agent.tools.humanitarian_tools import _pick_worldpop_dataset
         dataset, error = _pick_worldpop_dataset(self.DATASETS, "YEM", "2001")
         self.assertIsNone(dataset)
-        self.assertIn("No WorldPop dataset for YEM in 2001", error)
+        self.assertIn("No downloadable WorldPop dataset for YEM in 2001", error)
         self.assertIn("['2018', '2019', '2020']", error)
+
+    def test_default_skips_a_newest_entry_with_no_file(self):
+        # Yemen report 2026-12-18: newest listing entry had no files and the default pick failed outright.
+        from cartogen_ai.core.agent.tools.humanitarian_tools import _pick_worldpop_dataset
+        data = [{"popyear": 2020, "files": ["b"]}, {"popyear": 2021, "files": []}]
+        self.assertEqual(_pick_worldpop_dataset(data, "YEM", None), (data[0], None))
+        dataset, error = _pick_worldpop_dataset(data, "YEM", "2021")
+        self.assertIsNone(dataset)
+        self.assertIn("['2020']", error)
+        self.assertIn("no downloadable file", _pick_worldpop_dataset([{"popyear": 2021}], "YEM", None)[1])
 
     def test_the_window_refusal_says_not_to_retry_and_how_to_download_once(self):
         from cartogen_ai.core.agent.tools import humanitarian_tools as ht
