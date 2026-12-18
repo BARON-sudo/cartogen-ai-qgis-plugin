@@ -30,7 +30,8 @@ class TestReadOnlySqlOnProjectLayers(unittest.TestCase):
         from cartogen_ai.core.agent.tools.db_and_workflow_tools import execute_read_only_sql
         result = execute_read_only_sql("SELECT admin_name, population FROM smoke_admin ORDER BY population DESC")
         self.assertTrue(result.get("success"), result)
-        self.assertEqual(result["provider"], "virtual")
+        self.assertEqual(result["provider"], "memory")           # always a snapshot (a live virtual layer crashed QGIS 4.4.0 against the canvas render)
+        self.assertTrue(result["snapshot"])
         self.assertEqual(result["feature_count"], 3)
         rows = [f["admin_name"] for f in QgsProject.instance().mapLayersByName("sql_query_result")[0].getFeatures()]
         self.assertEqual(rows, ["B", "A", "C"])

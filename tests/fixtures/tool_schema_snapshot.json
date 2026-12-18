@@ -1069,6 +1069,15 @@
    "layer_name"
   ]
  },
+ "check_watershed_second_surface": {
+  "properties": [
+   "basin_layer",
+   "radius_km"
+  ],
+  "required": [
+   "basin_layer"
+  ]
+ },
  "classify_facilities_by_access": {
   "properties": [
    "default_speed",
@@ -1105,6 +1114,19 @@
   "required": [
    "input_layer",
    "mask_layer"
+  ]
+ },
+ "compare_flood_depth_rasters": {
+  "properties": [
+   "max_mean_abs_depth_m",
+   "min_fit",
+   "plugin_depth_raster",
+   "reference_depth_raster",
+   "wet_threshold_m"
+  ],
+  "required": [
+   "plugin_depth_raster",
+   "reference_depth_raster"
   ]
  },
  "compare_with_hecras_results": {
@@ -1396,14 +1418,17 @@
  },
  "delineate_watershed": {
   "properties": [
+   "burn_depth_m",
    "dem_layer",
    "lat",
    "layer_prefix",
    "location",
    "lon",
    "radius_km",
+   "reference_area_km2",
    "return_period_years",
-   "snap_distance_m"
+   "snap_distance_m",
+   "stream_layer"
   ],
   "required": []
  },
@@ -1791,6 +1816,19 @@
    "file_path"
   ]
  },
+ "fetch_atlas14_rainfall": {
+  "properties": [
+   "duration_hours",
+   "lat",
+   "lon",
+   "return_period_years",
+   "series"
+  ],
+  "required": [
+   "lat",
+   "lon"
+  ]
+ },
  "fetch_building_footprints": {
   "properties": [
    "bbox",
@@ -1831,6 +1869,7 @@
   "properties": [
    "bbox",
    "country",
+   "days",
    "layer_name",
    "min_alert_level"
   ],
@@ -1846,6 +1885,23 @@
    "iso3"
   ]
  },
+ "fetch_hapi_data": {
+  "properties": [
+   "admin_level",
+   "boundary_code_field",
+   "boundary_layer",
+   "commodity",
+   "country",
+   "end_date",
+   "layer_name",
+   "start_date",
+   "theme"
+  ],
+  "required": [
+   "country",
+   "theme"
+  ]
+ },
  "fetch_hdx_admin_boundaries": {
   "properties": [
    "admin_level",
@@ -1854,6 +1910,15 @@
   "required": [
    "iso3"
   ]
+ },
+ "fetch_internet_outage_events": {
+  "properties": [
+   "country",
+   "days",
+   "limit",
+   "min_hours"
+  ],
+  "required": []
  },
  "fetch_nasa_active_fires": {
   "properties": [
@@ -1876,6 +1941,32 @@
   ],
   "required": []
  },
+ "fetch_national_stream_network": {
+  "properties": [
+   "lat",
+   "layer_name",
+   "lon",
+   "radius_km"
+  ],
+  "required": [
+   "lat",
+   "lon"
+  ]
+ },
+ "fetch_nhd_flowlines": {
+  "properties": [
+   "include_artificial_paths",
+   "include_canals",
+   "lat",
+   "layer_name",
+   "lon",
+   "radius_km"
+  ],
+  "required": [
+   "lat",
+   "lon"
+  ]
+ },
  "fetch_osm_features": {
   "properties": [
    "bbox",
@@ -1886,6 +1977,17 @@
    "bbox",
    "key",
    "value"
+  ]
+ },
+ "fetch_soilgrids_texture": {
+  "properties": [
+   "depths",
+   "lat",
+   "lon"
+  ],
+  "required": [
+   "lat",
+   "lon"
   ]
  },
  "fetch_ucdp_conflict_events": {
@@ -1900,6 +2002,16 @@
   ],
   "required": []
  },
+ "fetch_usgs_basin_outline": {
+  "properties": [
+   "compare_with",
+   "layer_name",
+   "site_no"
+  ],
+  "required": [
+   "site_no"
+  ]
+ },
  "fetch_usgs_earthquakes": {
   "properties": [
    "bbox",
@@ -1909,6 +2021,33 @@
    "min_magnitude"
   ],
   "required": []
+ },
+ "fetch_usgs_gauges": {
+  "properties": [
+   "lat",
+   "layer_name",
+   "lon",
+   "radius_km"
+  ],
+  "required": [
+   "lat",
+   "lon"
+  ]
+ },
+ "fetch_worldcover": {
+  "properties": [
+   "lat",
+   "lon",
+   "mask_layer",
+   "output_name",
+   "output_path",
+   "radius_km"
+  ],
+  "required": [
+   "lat",
+   "lon",
+   "radius_km"
+  ]
  },
  "fetch_worldpop_population": {
   "properties": [
@@ -1981,6 +2120,32 @@
  "find_broken_layers": {
   "properties": [],
   "required": []
+ },
+ "find_copernicus_ems_activations": {
+  "properties": [
+   "category",
+   "country",
+   "limit",
+   "since"
+  ],
+  "required": []
+ },
+ "find_hdx_official_datasets": {
+  "properties": [
+   "iso3"
+  ],
+  "required": [
+   "iso3"
+  ]
+ },
+ "find_hdx_security_datasets": {
+  "properties": [
+   "iso3",
+   "topic"
+  ],
+  "required": [
+   "topic"
+  ]
  },
  "find_incident_reports": {
   "properties": [
@@ -2338,6 +2503,14 @@
   "properties": [],
   "required": []
  },
+ "get_usgs_peak_flows": {
+  "properties": [
+   "site_no"
+  ],
+  "required": [
+   "site_no"
+  ]
+ },
  "go_to_bookmark": {
   "properties": [
    "name"
@@ -2552,6 +2725,27 @@
    "admin_field",
    "file_path",
    "org_field"
+  ]
+ },
+ "load_copernicus_ems_activation": {
+  "properties": [
+   "code",
+   "include_vectors",
+   "layer_prefix",
+   "product_type"
+  ],
+  "required": [
+   "code"
+  ]
+ },
+ "load_hdx_resource": {
+  "properties": [
+   "dataset",
+   "layer_name",
+   "resource"
+  ],
+  "required": [
+   "dataset"
   ]
  },
  "load_layer_definition": {
