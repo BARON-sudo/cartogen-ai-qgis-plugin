@@ -74,6 +74,8 @@ class TestLayerDisplayLive(unittest.TestCase):
         self.assertTrue(out.get("success"), out)
         self.assertEqual(out["actions_now"], ["Wikipedia"])
         self.assertEqual(self.layer.actions().actions()[0].command(), url)
+        self.assertTrue({"Canvas", "Feature"} <= set(self.layer.actions().actions()[0].actionScopes()))       # a scope-less action is listed but offered by no menu (row C8, 2026-12-18)
+        self.assertEqual(len(self.layer.actions().actions("Feature")), 1)
         self.assertIn("error", add_feature_action("pts", "Bad", "open_url", url="file:///etc/passwd"))
         self.assertIn("error", add_feature_action("pts", "Bad", "open_url", url='https://x/[% eval(1) %]'))
         self.assertEqual(len(self.layer.actions().actions()), 1)

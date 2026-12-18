@@ -61,6 +61,12 @@ class TestRowSetupInRealQgis(unittest.TestCase):
         self.assertIn("DONE FOR YOU BY THE SCRIPT", out["card"])
         self.assertIn(str(Path(self.root) / "C6"), out["card"])
 
+    def test_c5_has_three_features_preselected_and_c9_has_the_zones_loaded(self):
+        self.only_the_chat_problem(self.setup_row("C5-copy-features"))
+        self.assertEqual(QgsProject.instance().mapLayersByName("smoke_admin")[0].selectedFeatureCount(), 3)
+        self.only_the_chat_problem(self.setup_row("C9-renderers"))
+        self.assertEqual(len(QgsProject.instance().mapLayersByName("smoke_zones")), 1)
+
     def test_the_mesh_gets_its_crs_the_dem_is_named_and_a_csv_becomes_a_point_layer(self):
         self.only_the_chat_problem(self.setup_row("B6-mesh-to-raster"))
         mesh = QgsProject.instance().mapLayersByName("smoke_mesh")

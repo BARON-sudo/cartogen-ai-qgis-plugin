@@ -148,7 +148,11 @@ def add_feature_action(layer_name, name, action_type, url=None):
         if problem:
             return {"error": f"The expression [% {expression[:60]} %] in the url was not accepted: {problem}"}
     kinds = getattr(Qgis, "AttributeActionType", None) or QgsAction.ActionType            # QGIS 4 / QGIS 3 spelling of the same enum
-    layer.actions().addAction(QgsAction(kinds.OpenUrl, str(name).strip(), address))
+    action = QgsAction(kinds.OpenUrl, str(name).strip(), address)
+    # PC computer-use run 2026-12-18 (row C8): the action was added (it read back in actions_now) but no right-click or Identify menu offered it. A QgsAction made with the three-argument
+    # constructor has no action scopes, and every menu asks the layer's actions for its own scope, so it matched none; the scopes are set explicitly (not run on a real QGIS here, the guard is in tests/test_layer_display_tools_live.py).
+    action.setActionScopes({"Canvas", "Feature", "Layer"})
+    layer.actions().addAction(action)
     names = [a.name() for a in layer.actions().actions()]
     return {"success": True, "layer_name": layer_name, "action": str(name).strip(), "url": address, "actions_now": names,
             "note": PROJECT_NOTE + " It opens a page; it runs nothing."}

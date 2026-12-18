@@ -76,10 +76,10 @@ SETUP = {
     "C2-vertex-editing": {"layers": [net("smoke_bendy_roads"), data("smoke_points")]},
     "C3-parts-and-rings": {"layers": [data("smoke_admin")]},
     "C4-line-editing": {"layers": [net("smoke_bendy_roads")]},
-    "C5-copy-features": {"layers": [data("smoke_admin"), net("smoke_roads")], "scratch": {"name": "admin_copy", "like": "smoke_admin", "fields": [("admin_name", "string"), ("population", "integer")]}},
+    "C5-copy-features": {"layers": [data("smoke_admin"), net("smoke_roads")], "select": {"layer": "smoke_admin", "n": 3}, "scratch": {"name": "admin_copy", "like": "smoke_admin", "fields": [("admin_name", "string"), ("population", "integer")]}},
     "C6-identify-at-point": {"layers": [data("smoke_admin"), data("smoke_zones"), net("smoke_points_4326")]},
     "C7-field-rules": {"layers": [data("smoke_admin")]}, "C8-table-and-map-display": {"layers": [data("smoke_admin")]}, "C11-project-coordinates-and-decorations": {"layers": [data("smoke_admin")]},
-    "C9-renderers": {"layers": [data("smoke_admin"), net("smoke_roads")]},
+    "C9-renderers": {"layers": [data("smoke_admin"), data("smoke_zones"), net("smoke_roads")]},
     "C10-raster-inspection": {"layers": [ras("smoke_dem.tif", "smoke_dem"), ras("smoke_worldcover.asc")]},
     "C13-processing-batch": {"layers": [data("smoke_admin"), data("smoke_zones"), net("smoke_roads"), net("smoke_hubs_4326"), ras("smoke_dem.tif", "smoke_dem")]},
     "C14-in-place": {"layers": [net("smoke_bendy_roads")]},
@@ -103,6 +103,8 @@ SETUP = {
 
 # Text the card shows INSTEAD of the hand sheet's "START FROM" paragraph, and rewrites of steps that need the keyboard for a path (the second element must occur in the card, tests prove it).
 DO_FIXES = {
+    "C5-copy-features": [(r"Select three features of smoke_admin on the map\. ", "Three features of smoke_admin are already selected (the script did it; do not click on the map). ")],
+    "C8-table-and-map-display": [(r"then right-click a feature and choose it", "then, with the Identify Features tool, click a district and right-click its entry in the results panel to choose the action")],
     "C42-script-db-copy": [(r"<name>", "smoke_points"),
                            (r"\(3\) Refresh the layer and check its feature count, in QGIS and in the database\.", "(3) send: How many features does smoke_points have now? (Do not open the table or the database yourself: the script counted the features before and counts them again after, and records both.)"),
                            (r"\(3\) the database table still has every row\.", "(3) the reply gives the same feature count as the number the script gave in the list above."),
@@ -307,6 +309,16 @@ def _layer(item, folder):
     return layer, ""
 
 
+def _select(spec, project):
+    """Selects the first n features of a loaded layer (clicking features on the map is a step the screen tool cannot do reliably). Returns a problem text or ''."""
+    found = project.mapLayersByName(spec["layer"])
+    if not found:
+        return f"{spec['layer']} is not loaded, so its features cannot be selected"
+    ids = [f.id() for f in found[0].getFeatures()][: spec["n"]]
+    found[0].selectByIds(ids)
+    return "" if len(ids) == spec["n"] else f"{spec['layer']} has only {len(ids)} features to select"
+
+
 def _scratch(spec, folder, project):
     """The empty GeoPackage layer of row C5 (same geometry type and CRS as `like`), written into the row's folder and loaded. Returns a problem text or ''."""
     from qgis.core import QgsCoordinateTransformContext, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes
@@ -406,6 +418,10 @@ def apply(card, package, root, results, skip_render=False, iface=None):
             if item["name"] in spec["crs"]:
                 layer.setCrs(QgsCoordinateReferenceSystem(spec["crs"][item["name"]]))
             project.addMapLayer(layer)
+        if spec.get("select"):
+            problem = _select(spec["select"], project)
+            if problem:
+                problems.append(problem)
         if spec.get("scratch"):
             problem = _scratch(spec["scratch"], files, project)
             if problem:
