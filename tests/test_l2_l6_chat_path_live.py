@@ -114,7 +114,7 @@ class TestL2ToL6ThroughTheChatPath(unittest.TestCase):
         # tool: it fetches fires, EONET and GDACS itself and errors when none yields a layer; in the first CI run the fires fetch got HTTP 400 from FIRMS and EONET/GDACS were empty.)
         quakes = r_quakes.get("layer_name")
         self.assertTrue(quakes and QgsProject.instance().mapLayersByName(quakes), r_quakes)
-        r = self.ok(self.call("generate_html_dashboard", layers=[{"layer_name": quakes}], title="Middle East hazard watch", output_path=path))
+        r = self.ok(self.call("generate_html_dashboard", layers=[{"layer_name": quakes}], title="Middle East hazard watch", output_path=path, basemap="none"))
         self.assertTrue(os.path.isfile(path), r)
         html = Path(path).read_text(encoding="utf-8").lower()
         for tile_host in ("tile.openstreetmap", "basemaps.cartocdn", "arcgisonline", "{z}/{x}/{y}"):
