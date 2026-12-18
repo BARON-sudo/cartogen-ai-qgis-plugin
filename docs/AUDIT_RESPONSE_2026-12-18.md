@@ -1,6 +1,6 @@
 # Response to the external source and security audit of 1.20.0 (2026-12-18)
 
-The audit covers `main` at 0b51e207. Every finding below was checked against that code before anything was changed. "Fixed" means a change and a regression test exist in PR PR_NUMBER; the tests were run offline here, and CI (including the two real-QGIS jobs) is the next check. Nothing was run in a real QGIS session or as a real release dispatch from this session.
+The audit covers `main` at 0b51e207. Every finding below was checked against that code before anything was changed. "Fixed" means a change and a regression test exist in PR #868; the tests were run offline here, and CI (including the two real-QGIS jobs) is the next check. Nothing was run in a real QGIS session or as a real release dispatch from this session.
 
 | # | Finding | Verdict | What was done | What is left, and why |
 |---|---|---|---|---|
