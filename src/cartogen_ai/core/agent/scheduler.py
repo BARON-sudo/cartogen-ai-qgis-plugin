@@ -54,9 +54,6 @@ class WorkflowScheduler(QObject):
         self._meta = {}
         self._running = set()           # presets whose tick is executing right now
 
-    def is_active(self, preset_name):
-        return preset_name in self._timers
-
     def start(self, preset_name, interval_minutes, on_tick, max_runs=None):
         """on_tick(preset_name) is called on every timer fire, on the main
         thread. Starting a schedule for a preset_name that's already active

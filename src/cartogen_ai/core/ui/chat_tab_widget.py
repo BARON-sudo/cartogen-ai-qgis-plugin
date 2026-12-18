@@ -59,10 +59,6 @@ _PREVIEW_CONFIRM_REPLIES = reply_vocab.ROUTER_CONFIRM
 _PREVIEW_CANCEL_REPLIES = reply_vocab.CANCEL
 
 
-def _normalize_preview_reply(text):
-    return reply_vocab.normalize_reply(text)
-
-
 class ChatInputEdit(QTextEdit):
     """Multi-line input that sends on Enter and inserts a newline on Shift+Enter."""
     sendRequested = pyqtSignal()

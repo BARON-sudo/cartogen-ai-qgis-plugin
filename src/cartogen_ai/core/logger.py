@@ -7,9 +7,11 @@ falling back gracefully to standard Python logging / sys.stderr in headless or t
 
 import collections
 import contextlib
+import os
 import re
 import sys
 import time
+import traceback
 
 # P1 fix, 2026-09-20 audit: log_info/log_warning/log_error used to forward
 # whatever string a caller built -- including tool arguments and tool results,
@@ -148,6 +150,13 @@ _SAFE_EVENT_FIELDS = {
     "os", "os_release", "arch", "python", "qgis", "qt", "gdal", "findings",
     # cli_bridge flag fallback (PLAN-053 stage 2): the names of command-line OPTIONS a CLI rejected (never their values) and the CLI's own version line.
     "flags", "cli_version",
+    # Fields that call sites already passed and this list silently dropped, so the lines read without their numbers (audit 2026-12-18; found by
+    # tests/test_log_event_fields.py). Every value is a count, a flag, a rounded ratio, an HTTP status or method, a router backend or CLI name,
+    # or a fixed word chosen in code (a stage, a reason, an exception class name): never text a person typed, a name, a path or a coordinate.
+    "layer_count", "backend", "urllib_error_class", "ok", "chars", "restored", "source", "reason", "chars_before", "chars_after", "via",
+    "write", "http_status", "stale_tables_dropped", "setting", "why", "features", "new_layers", "updated_memory_layers", "stage", "method",
+    "scale", "columns", "dropped", "measured", "fits", "reframed", "has_full", "has_vectors", "vectors_to_canvas", "canvas_to_full",
+    "scenes", "bands", "loaded", "failed",
 }
 
 
@@ -167,6 +176,32 @@ def log_event(event: str, tag: str = TAG, error=False, **fields) -> None:
         parts.append(f"{key}={value}")
     line = " ".join(parts)
     (log_error if error else log_info)(line, tag=tag)
+
+
+_MAX_LOGGED_FRAMES = 8
+
+
+def log_exception_frames(event: str, exc: BaseException | None = None, tag: str = TAG) -> None:
+    """Logs where an unexpected exception was raised, to the QGIS Log Messages panel, without what it said.
+
+    Why: the callback and dispatch sites that guard a Qt slot used to print the whole traceback. Inside QGIS that writes to
+    stderr, which a person never sees (the Python console must be open at that moment) and which a bug report therefore never
+    contains, and it prints the exception MESSAGE, which can carry a layer name, a path or a value, against the metadata-only rule
+    above. This logs the exception class and the innermost frames as `file.py:line in function` (base names, no path, no source
+    line, no message), so a failure can be located from the log alone. With `exc` omitted the exception being handled is used.
+    Never raises: logging a failure must not become a second failure."""
+    try:
+        if exc is None:
+            exc = sys.exc_info()[1]
+        if exc is None:
+            log_event(event, tag=tag, error=True)
+            return
+        frames = traceback.extract_tb(exc.__traceback__)[-_MAX_LOGGED_FRAMES:]
+        where = " < ".join(f"{os.path.basename(f.filename)}:{f.lineno} in {f.name}" for f in reversed(frames))
+        log_error(f"{event} error_class={type(exc).__name__} at {where}" if where else f"{event} error_class={type(exc).__name__}", tag=tag)
+    except Exception:
+        with contextlib.suppress(Exception):
+            log_error(event, tag=tag)
 
 
 def startup_state_fields(read_setting):

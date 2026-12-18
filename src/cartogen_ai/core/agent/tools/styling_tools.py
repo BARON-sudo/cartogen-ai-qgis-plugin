@@ -11,6 +11,7 @@ from .registry import register_tool
 from ._paths import resolve_output_path
 from .plain_colour import resolve_colour
 from ._qgis_enum_compat import resolve_qgis_enum
+from ...expression_quote import quote_column
 from ...logger import log_event
 from ._layer_checks import degrees_value_problem
 import itertools
@@ -1000,7 +1001,7 @@ def apply_heatmap_style(layer_name, field=None):
     try:
         renderer = QgsHeatmapRenderer()
         if field and field in [f.name() for f in layer.fields()]:
-            renderer.setWeightExpression(f'"{field}"')
+            renderer.setWeightExpression(quote_column(field))
         renderer.setRadius(12.0)
         if QgsUnitTypes is not None and hasattr(QgsUnitTypes, "RenderMillimeters"):
             renderer.setRadiusUnit(QgsUnitTypes.RenderUnit.RenderMillimeters)

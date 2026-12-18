@@ -15,13 +15,13 @@ by name (via chat_tab_widget.py's thin delegators), so those two stay reachable 
 
 import contextlib
 import os
-import traceback
 
 from qgis.core import QgsSettings
 
 from .attachments import read_attached_file as _read_attached_file
 from .settings_dialog import PROVIDERS as _PROVIDERS, _CLI_PROVIDERS
 from ...infrastructure.settings_keys import SETTINGS_PROVIDER, normalize_provider
+from ..logger import log_exception_frames
 
 
 class ChatInputController:
@@ -207,7 +207,7 @@ class ChatInputController:
 
             w._dock.receiveMessageSignal.emit("ai", response if response else "_(empty response)_")
         except Exception as e:
-            traceback.print_exc()
+            log_exception_frames("file_analysis_failed", e, tag="ChatInput")
             w._dock.receiveMessageSignal.emit("ai", f"**Error analyzing file:** {e}")
         finally:
             w._dock.statusSignal.emit("")

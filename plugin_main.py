@@ -15,7 +15,6 @@ Renaming this file is what fixes it -- see docs/archive/MULTITIER_REPO_ARCHITECT
 """
 import os.path
 import re
-import traceback
 
 from qgis.PyQt.QtCore import Qt, QCoreApplication, QLocale, QTranslator, QTimer
 from qgis.PyQt.QtGui import QIcon
@@ -35,7 +34,7 @@ from cartogen_ai.infrastructure.settings_keys import (
 )
 import contextlib
 
-from cartogen_ai.core.logger import log_event, log_info, log_warning, startup_state_fields
+from cartogen_ai.core.logger import log_event, log_exception_frames, log_info, log_warning, startup_state_fields
 
 SETTINGS_KEY = SETTINGS_API_KEY
 HELP_LAST_SHOWN_VERSION_KEY = SETTINGS_HELP_LAST_SHOWN_VERSION
@@ -392,8 +391,7 @@ class CartogenAi:
                 self._agent = AgentCore()
                 self._agent_key = agent_hash
             except Exception as e:
-                log_event("agent_init_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
-                traceback.print_exc()
+                log_exception_frames("agent_init_failed", e, tag="CartogenAi")
                 self._agent = None
                 self._agent_key = None
                 return None
@@ -423,8 +421,7 @@ class CartogenAi:
             log_info("dock widget added to right area", tag="CartogenAi")
             return True, True
         except Exception as e:
-            log_event("ensure_dock_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
-            traceback.print_exc()
+            log_exception_frames("ensure_dock_failed", e, tag="CartogenAi")
             self.iface.messageBar().pushWarning(
                 "Cartogen AI",
                 f"Failed to open panel: {e}",

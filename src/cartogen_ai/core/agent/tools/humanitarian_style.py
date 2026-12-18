@@ -12,6 +12,7 @@ restyled (only layers these tools create).
 import math
 
 from ... import _chunked as _ck
+from ...expression_quote import quote_column, quote_text
 from ...logger import log_event
 
 try:
@@ -153,8 +154,7 @@ def measure_hint(layer_name, field, what):
     return hint
 
 
-def _quoted(field):
-    return '"' + str(field).replace('"', '""') + '"'
+_quoted = quote_column
 
 
 def phase_rules(field, phases, not_assessed):
@@ -346,8 +346,8 @@ def road_rules(highway_field="highway"):
     """[(label, filter expression, colour, width_mm)] for an OSM road layer, one rule per group plus a catch-all 'Other'. Pure."""
     rules = []
     for label, colour, width, values in ROAD_GROUPS:
-        quoted = ", ".join("'" + v + "'" for v in values)
-        rules.append((label, f'"{highway_field}" IN ({quoted})', colour, width))
+        quoted = ", ".join(quote_text(v) for v in values)
+        rules.append((label, f"{quote_column(highway_field)} IN ({quoted})", colour, width))
     return rules
 
 

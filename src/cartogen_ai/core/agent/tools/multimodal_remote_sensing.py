@@ -209,10 +209,15 @@ def inspect_canvas_visually(prompt_guidance: str = "Analyze visible map layers",
         import tempfile
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
-
-        canvas.saveAsImage(path)
-        with open(path, "rb") as f:
-            b64 = base64.b64encode(f.read()).decode()
+        try:
+            canvas.saveAsImage(path)
+            with open(path, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode()
+        finally:
+            # Audit 2026-12-18: the picture is returned inline as base64, so the temp file was never needed again and one was left
+            # in the temp folder for every capture that took this fallback.
+            with contextlib.suppress(OSError):
+                os.remove(path)
 
         return {
             "success": True,
