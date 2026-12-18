@@ -14,6 +14,7 @@ try:
     from qgis.core import (QgsFeature, QgsGeometry, QgsPalLayerSettings, QgsProject,
                            QgsVectorLayer, QgsVectorLayerSimpleLabeling)
     from qgis.PyQt.QtGui import QColor
+    from cartogen_ai.core.canvas_pause import renders_paused
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
@@ -116,7 +117,8 @@ class TestToolsDuringRender(unittest.TestCase):
         for _round in range(ROUNDS):
             canvas.refresh()
             for name, call in self._style_calls():
-                result = call()
+                with renders_paused(canvas):
+                    result = call()
                 self.assertIsInstance(result, dict, name)
                 QCoreApplication.processEvents()
             canvas.waitWhileRendering()
@@ -155,7 +157,8 @@ class TestToolsDuringRender(unittest.TestCase):
         for _round in range(ROUNDS):
             canvas.refresh()
             for name, call, must_succeed in self._calls():
-                result = call()
+                with renders_paused(canvas):      # what the dispatcher does around every tool call
+                    result = call()
                 self.assertIsInstance(result, (dict, list), name)      # get_attributes returns the field list itself
                 if must_succeed and isinstance(result, dict) and result.get("error"):
                     failures.append((name, result["error"]))
