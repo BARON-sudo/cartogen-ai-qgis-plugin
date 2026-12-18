@@ -32,11 +32,12 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
     def setUpClass(cls):
         from tests.test_chat_widget_live import _boot_qgis
         _boot_qgis()
-        cls.online = _reachable()
+        # Opt-in: it needs three outside services (HDX, HOT's S3, HAPI), so another organisation's outage must not fail every pull request. Run with CARTOGEN_L1_LIVE=1 (it passed in CI on 2026-12-18, PR 858).
+        cls.online = os.environ.get("CARTOGEN_L1_LIVE") == "1" and _reachable()
 
     def setUp(self):
         if not self.online:
-            self.skipTest("HDX not reachable from here: L1 NOT verified")
+            self.skipTest("opt-in (CARTOGEN_L1_LIVE=1) or HDX unreachable: L1 NOT verified by this run")
         QgsProject.instance().clear()
         self.addCleanup(QgsProject.instance().clear)
 
