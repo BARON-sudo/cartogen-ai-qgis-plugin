@@ -1949,7 +1949,7 @@ Add a PostGIS table or view to the project as a layer, using a database connecti
 
 ### `create_virtual_layer`
 
-Create a virtual layer: a live SQL (SQLite/SpatiaLite) query over the layers in the project, for example SELECT a.name, count(b.id) AS n FROM districts a JOIN points b ON ST_Contains(a.geometry, b.geometry) GROUP BY a.name. Reference layers by their project layer name. Only a single SELECT is accepted; paths, URLs, comments, ATTACH and other statements are refused. The layer is not saved to disk and follows the source layers. A query that reads another virtual layer is stored as a snapshot instead (stacked virtual layers can freeze QGIS).
+Run a SQL (SQLite/SpatiaLite) query over the layers in the project and add the result as a layer, for example SELECT a.name, count(b.id) AS n FROM districts a JOIN points b ON ST_Contains(a.geometry, b.geometry) GROUP BY a.name. Reference layers by their project layer name. Only a single SELECT is accepted; paths, URLs, comments, ATTACH and other statements are refused. The result is stored as a SNAPSHOT (a plain in-memory layer, not saved to disk): it does NOT update when the source layers change, so run the query again after changing them. (A live virtual layer can crash or freeze QGIS when the canvas draws it while a tool edits the project.)
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

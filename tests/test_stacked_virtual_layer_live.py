@@ -71,13 +71,11 @@ class TestStackedVirtualLayers(unittest.TestCase):
         verified, assessed, top = self._chain()
         for result in (verified, assessed, top):
             self.assertTrue(result.get("success"), result)
-        self.assertEqual(self.project.mapLayersByName("ver")[0].providerType(), "virtual")     # a query on plain layers stays live
-        self.assertNotEqual(self.project.mapLayersByName("ass")[0].providerType(), "virtual")
-        self.assertEqual(self.project.mapLayersByName("sm")[0].providerType(), "virtual")     # now only reads plain layers, so it stays live
-        self.assertTrue(assessed.get("snapshot"))
-        self.assertNotIn("snapshot", top)
-        self.assertIn("snapshot", assessed["note"])
-        self.assertNotIn("snapshot", verified)
+        for name in ("ver", "ass", "sm"):       # every result is a snapshot now, not only the stacked ones (QGIS 4.4.0 crashed on a single live layer)
+            self.assertEqual(self.project.mapLayersByName(name)[0].providerType(), "memory", name)
+        for result in (verified, assessed, top):
+            self.assertTrue(result.get("snapshot"), result)
+            self.assertIn("snapshot", result["note"])
         self.assertEqual((assessed["feature_count"], top["feature_count"]), (22, 22))
 
     def test_execute_read_only_sql_on_a_virtual_layer_is_stored_as_a_snapshot(self):
@@ -90,7 +88,7 @@ class TestStackedVirtualLayers(unittest.TestCase):
         self.assertEqual(self.project.mapLayersByName("sql_query_result")[0].providerType(), "memory")
         self.project.removeMapLayer(self.project.mapLayersByName("sql_query_result")[0].id())
         plain = execute_read_only_sql('SELECT adm1_name FROM "bnd"')
-        self.assertEqual(plain["provider"], "virtual")
+        self.assertEqual(plain["provider"], "memory")
 
     def test_the_chain_survives_a_background_render_while_the_gui_thread_reads_it(self):
         self._chain()
