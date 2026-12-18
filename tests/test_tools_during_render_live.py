@@ -18,8 +18,9 @@ try:
 except ImportError:
     QGIS_AVAILABLE = False
 
-WATCHDOG_SECONDS = 240
-SLOW_SECONDS = 120
+WATCHDOG_SECONDS = 420
+SLOW_SECONDS = 300
+ROUNDS = 25      # QGIS 4.4.0 crashed once in 4 CI runs with 6 rounds of a live virtual layer; many rounds make an intermittent crash likely to show
 
 
 @unittest.skipUnless(QGIS_AVAILABLE, "needs a real QGIS")
@@ -55,6 +56,7 @@ class TestToolsDuringRender(unittest.TestCase):
         made = create_virtual_layer("joined", 'SELECT b.geometry AS geometry, b.pcode, b.name, t.value FROM "bnd" b LEFT JOIN "tbl" t ON b.pcode = t.code', "geometry")
         self.assertTrue(made.get("success"), made)
         layer = self.project.mapLayersByName("joined")[0]
+        self.assertEqual(layer.providerType(), "memory", "create_virtual_layer must store a snapshot, never a live virtual layer")
         settings = QgsPalLayerSettings()
         settings.fieldName = "name"
         layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
@@ -93,7 +95,7 @@ class TestToolsDuringRender(unittest.TestCase):
         faulthandler.dump_traceback_later(WATCHDOG_SECONDS, exit=True, file=sys.stderr)
         started = time.monotonic()
         failures = []
-        for _round in range(6):
+        for _round in range(ROUNDS):
             jobs = [QgsMapRendererParallelJob(ms) for _ in range(4)]
             for job in jobs:
                 job.start()

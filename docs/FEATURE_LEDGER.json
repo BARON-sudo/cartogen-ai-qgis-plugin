@@ -5092,7 +5092,7 @@
  },
  {
   "id": "raw-diagnostics-private-and-structured-exceptions",
-  "feature": "the API trace is written to a private profile folder (owner-only, 7-day retention), never beside the project, and exception paths log class and code site instead of printing tracebacks",
+  "feature": "the API trace is written to a private profile folder (owner-only, 7-day retention), never beside the project, and exception paths log class and code frames (log_exception_frames) instead of printing tracebacks",
   "issues": [],
   "since": "1.20.0",
   "sources": [

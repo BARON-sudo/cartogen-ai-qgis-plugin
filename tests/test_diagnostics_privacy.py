@@ -64,10 +64,10 @@ class TestExceptionLogging(unittest.TestCase):
             raise ValueError(message_text)
         except ValueError as exc:
             with patch.object(logger, "log_error") as log_error:
-                logger.log_exception("something_failed", exc, tag="Test")
+                logger.log_exception_frames("something_failed", exc, tag="Test")
         line = log_error.call_args[0][0]
         self.assertIn("error_class=ValueError", line)
-        self.assertRegex(line, r"site=test_diagnostics_privacy\.py:\d+ in test_the_log_line")
+        self.assertRegex(line, r"at test_diagnostics_privacy\.py:\d+ in test_the_log_line")
         self.assertNotIn(message_text, line)
         self.assertNotIn("Tal al-Zaatar", line)
 

@@ -6,7 +6,7 @@ Executes non-blocking background LLM requests while keeping the QGIS GUI fully r
 import time
 from ..agent import project_session
 from ..agent.tools._qgis_enum_compat import resolve_qgis_enum
-from ..logger import exception_site, log_event, log_exception
+from ..logger import log_event, log_exception_frames
 
 try:
     from qgis.core import QgsTask, QgsApplication
@@ -74,7 +74,8 @@ class AgentQgsTask(QgsTask):
             self.error = e
             log_event("agent_task", tag="TaskRunner", status="failed",
                       duration_ms=int((time.monotonic() - _start) * 1000),
-                      error_class=type(e).__name__, site=exception_site(e), error=True)
+                      error_class=type(e).__name__, error=True)
+            log_exception_frames("task_runner_callback_failed", tag="TaskRunner")
             return False
         finally:
             # Was inside the try, after agent.run() -- skipped entirely if
@@ -118,7 +119,8 @@ class AgentQgsTask(QgsTask):
                     err_msg = str(self.error) if self.error else "Task failed or was cancelled."
                     self.on_complete(None, err_msg)
             except Exception as e:
-                log_exception("agentqgstask_finished_s_on_complete_callback_raised", e, tag="TaskRunner")
+                log_event("agentqgstask_finished_s_on_complete_callback_raised", tag="TaskRunner", error_class=type(e).__name__, error=True)
+                log_exception_frames("task_runner_callback_failed", tag="TaskRunner")
 
 
 _INVOKER = {"obj": None}   # holder rather than a global (ruff PLW0603)
@@ -150,7 +152,8 @@ def _get_main_thread_invoker():
                 try:
                     fn()
                 except Exception as _exc:
-                    log_exception("swallowed_exception", _exc, tag="Tools")
+                    log_event("swallowed_exception", tag="Tools", tool="_run", error_class=type(_exc).__name__, error=True)
+                    log_exception_frames("task_runner_callback_failed", tag="TaskRunner")
 
         invoker = _Invoker()
         app = QgsApplication.instance()
@@ -276,7 +279,8 @@ class FunctionQgsTask(QgsTask):
             else:
                 self.on_done(None, self.error or InterruptedError("Cancelled"))
         except Exception as e:
-            log_exception("functionqgstask_finished_s_on_done_callback_raised", e, tag="TaskRunner")
+            log_event("functionqgstask_finished_s_on_done_callback_raised", tag="TaskRunner", error_class=type(e).__name__, error=True)
+            log_exception_frames("task_runner_callback_failed", tag="TaskRunner")
 
 
 def run_background_call(description, fn, on_done):

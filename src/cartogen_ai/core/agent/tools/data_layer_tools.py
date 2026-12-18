@@ -92,10 +92,11 @@ def _connection_names(settings):
 
 @register_tool(
     "create_virtual_layer",
-    "Create a virtual layer: a live SQL (SQLite/SpatiaLite) query over the layers in the project, for example SELECT a.name, count(b.id) AS "
+    "Run a SQL (SQLite/SpatiaLite) query over the layers in the project and add the result as a layer, for example SELECT a.name, count(b.id) AS "
     "n FROM districts a JOIN points b ON ST_Contains(a.geometry, b.geometry) GROUP BY a.name. Reference layers by their project layer name. "
-    "Only a single SELECT is accepted; paths, URLs, comments, ATTACH and other statements are refused. The layer is not saved to disk and "
-    "follows the source layers. A query that reads another virtual layer is stored as a snapshot instead (stacked virtual layers can freeze QGIS).",
+    "Only a single SELECT is accepted; paths, URLs, comments, ATTACH and other statements are refused. The result is stored as a SNAPSHOT (a plain "
+    "in-memory layer, not saved to disk): it does NOT update when the source layers change, so run the query again after changing them. "
+    "(A live virtual layer can crash or freeze QGIS when the canvas draws it while a tool edits the project.)",
     {"type": "object", "properties": {"layer_name": {"type": "string"}, "sql": {"type": "string"},
                                       "geometry_column": {"type": "string", "description": "name of the geometry column in the result, if it is not detected"}},
      "required": ["layer_name", "sql"]},
@@ -128,26 +129,21 @@ def create_virtual_layer(layer_name, sql, geometry_column=None):
             log_event("swallowed_exception", tag="Tools", tool="create_virtual_layer", error_class=type(_exc).__name__, error=True)
             detail = ""
         return {"error": f"QGIS could not build the virtual layer{detail}. Check the layer names (they must match the project) and the SQL."}
+    # Always a snapshot, never the live virtual layer. 2026-12-18: (1) a stack of virtual layers deadlocked a PC's QGIS 4.2.3 (the canvas drew the top
+    # layer on a render thread while field_statistics read it on the GUI thread; py-spy showed the main thread on a QSemaphore under four nested
+    # virtual-layer iterators). (2) Even one live virtual layer crashed QGIS 4.4.0 once in CI (tests/test_tools_during_render_live.py): the render
+    # thread, reading it through the virtual-layer provider, called QgsProject::createExpressionContextScope while the GUI thread was changing the
+    # project (segfault in libqgis_core). A memory layer has neither nested iterators nor a provider that calls back into the project.
     stacked = _stacked_on_virtual_layers(sql)
-    snapshot_note = None
-    if stacked:
-        # 2026-12-18 hang on the PC: a Yemen report built virtual layers on virtual layers (Verified -> Assessed -> Sitrep_Map, each joining the one
-        # below). Once the top one was styled and labelled, the canvas drew it on a render thread while field_statistics read it on the GUI thread;
-        # QGIS then deadlocked (py-spy: the main thread waiting on a QSemaphore inside four nested virtual-layer iterators, CPU flat, "Not
-        # Responding" for two hours). A headless QGIS 4.2.3 shows the same wait with a background render and a GUI-thread read of that stack, and
-        # it disappears when the middle layer is a memory layer. So a layer built on other virtual layers is stored as a snapshot of its result.
-        snapshot = _snapshot_layer(layer, layer_name)
-        if snapshot is None:
-            return {"error": "The query ran, but its result could not be stored. Query the source layers directly instead of a virtual layer."}
-        layer = snapshot
-        snapshot_note = (f"This query reads virtual layer(s) {', '.join(stacked)}, so the result is stored as a snapshot (a plain layer), not a live query: "
-                         "QGIS can freeze when virtual layers are stacked on each other. Re-run the query if the source layers change.")
+    snapshot = _snapshot_layer(layer, layer_name)
+    if snapshot is None:
+        return {"error": "The query ran, but its result could not be stored. Check the SQL and the layer names."}
+    layer = snapshot
+    snapshot_note = ("The result is stored as a snapshot (a plain layer), not a live query: it does not update when the source layers change. "
+                     "Run the query again after changing them." + (f" It reads virtual layer(s) {', '.join(stacked)}, which are themselves not live-safe." if stacked else ""))
     QgsProject.instance().addMapLayer(layer)
-    out = {"success": True, "layer_name": layer_name, "feature_count": layer.featureCount(),
-           "fields": layer.fields().names(), "geometry": layer.isSpatial()}
-    if snapshot_note:
-        out.update({"snapshot": True, "note": snapshot_note})
-    return out
+    return {"success": True, "layer_name": layer_name, "feature_count": layer.featureCount(),
+            "fields": layer.fields().names(), "geometry": layer.isSpatial(), "snapshot": True, "note": snapshot_note}
 
 
 def _snapshot_layer(layer, name):

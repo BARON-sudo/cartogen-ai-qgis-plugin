@@ -56,10 +56,6 @@ def install_commands(provider, platform=None):
     return list(_INSTALL[provider][key])
 
 
-def install_hint(provider):
-    return _SPECS[provider][2]
-
-
 def known(provider):
     return provider in _SPECS
 

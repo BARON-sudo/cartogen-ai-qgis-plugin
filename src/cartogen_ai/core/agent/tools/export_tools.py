@@ -17,6 +17,7 @@ from .styling_tools import apply_categorized_style
 from ....infrastructure.settings_keys import PROJECT_PROPERTY_FETCHED_AT
 import contextlib
 from ._layer_checks import require_valid_layer
+from ...expression_quote import quote_column, quote_text
 from ...logger import log_event
 
 try:
@@ -2656,9 +2657,10 @@ def _temporal_subset_expression(start_field, end_field, frame_date_iso):
     a QGIS date type or plain text. A feature with no end_field value
     (NULL) is treated as open-ended/still in effect, matching
     _resolve_temporal_bounds' same choice for the HTML dashboard."""
-    expr = f"\"{start_field}\" <= '{frame_date_iso}'"
-    if end_field:
-        expr += f" AND (\"{end_field}\" IS NULL OR \"{end_field}\" >= '{frame_date_iso}')"
+    start, end, frame = quote_column(start_field), quote_column(end_field) if end_field else None, quote_text(frame_date_iso)
+    expr = f"{start} <= {frame}"
+    if end:
+        expr += f" AND ({end} IS NULL OR {end} >= {frame})"
     return expr
 
 

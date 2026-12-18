@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from .registry import register_tool
 from ._paths import resolve_output_path
 from ._layout_names import layout_name_for
+from ...expression_quote import quote_column
 from ...logger import log_event
 
 try:
@@ -1280,12 +1281,8 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
         renamed_pages = 0
         atlas.setCoverageLayer(coverage_layer)
         atlas.setEnabled(True)
-        # QgsExpression field-reference syntax -- a bare field name in
-        # double quotes -- not a Python f-string escape; matches the same
-        # quoting every other tool in this codebase uses when it builds an
-        # expression string from a caller-supplied field name (see
-        # buffer_analysis, calculate_area).
-        expr_ok, expr_err = atlas.setFilenameExpression(f'"{filename_field}"')
+        # QgsExpression field-reference syntax: the field name in double quotes, a double quote inside it doubled (core/expression_quote.py).
+        expr_ok, expr_err = atlas.setFilenameExpression(quote_column(filename_field))
         if not expr_ok:
             return {"error": f"Invalid filename expression for field '{filename_field}': {expr_err}"}
         map_item.setAtlasDriven(True)
