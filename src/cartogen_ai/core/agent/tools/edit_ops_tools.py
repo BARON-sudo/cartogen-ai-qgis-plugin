@@ -14,6 +14,7 @@ has in edit mode keeps its session (the reply says the change is unsaved). The v
 the QGIS calls are read back from real layers by tests/test_edit_ops_tools_live.py, whose first CI run is its first execution."""
 from .attribute_edit_tools import _expression_ok, _layer, _matching_ids, _unsaved_note, preview
 from .edit_options import conversion_kind, convert_value, describe_transform, filter_violation, transform_options
+from ...validators.subset_literals import sql_safe_booleans
 from .registry import register_tool
 
 try:
@@ -78,7 +79,7 @@ def set_layer_filter(layer_name, filter=None, clear=False):  # noqa: A002 - the 
         problem = filter_violation(filter)
         if problem:
             return {"error": problem}
-        condition = filter
+        condition = sql_safe_booleans(filter)   # OGR SQL has no TRUE/FALSE literal (rc21 card C27)
     if not layer.setSubsetString(condition):
         layer.setSubsetString(previous)
         return {"error": "The data source rejected that filter (check the field names and quoting); the previous filter is unchanged.",

@@ -48,6 +48,7 @@ except ImportError:
 
 from ._qgis_enum_compat import resolve_qgis_enum
 from ...validators.expression_screen import screen_expression
+from ...validators.subset_literals import sql_safe_booleans
 from ...logger import log_event
 import contextlib
 from ...net import build_request as _net_build_request
@@ -274,7 +275,10 @@ def run_query(layer_name, expression):
     if expr.hasParserError():
         return {"error": f"Invalid expression: {expr.parserErrorString()}"}
 
-    if not layer.setSubsetString(expression):
+    previous = layer.subsetString()
+    # A bare TRUE/FALSE is read by OGR SQL as a field name ("TRUE" not recognised as an available field, rc21 card C27).
+    if not layer.setSubsetString(sql_safe_booleans(expression)):
+        layer.setSubsetString(previous)
         return {"error": "Failed to apply filter (layer may not support subset strings)"}
     return {"success": True, "message": f"Filter applied to '{layer_name}'", "count": layer.featureCount()}
 
