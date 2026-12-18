@@ -107,10 +107,14 @@ class TestL2ToL6ThroughTheChatPath(unittest.TestCase):
 
     def test_l6_hazard_watch(self):
         bbox = [34.0, 12.0, 60.0, 42.0]
-        self.ok(self.call("fetch_usgs_earthquakes", bbox=bbox, days=30, min_magnitude=4.5))
+        r_quakes = self.ok(self.call("fetch_usgs_earthquakes", bbox=bbox, days=30, min_magnitude=4.5))
         self.ok(self.call("fetch_gdacs_disaster_alerts", bbox=bbox))
         path = os.path.join(tempfile.mkdtemp(prefix="l6_"), "hazards.html")
-        r = self.ok(self.call("generate_situation_dashboard", bbox=bbox, output_path=path, title="Middle East hazard watch"))
+        # Prompt 3 after prompts 1 and 2: the model builds the dashboard from the layers now on the map. (generate_situation_dashboard is a different
+        # tool: it fetches fires, EONET and GDACS itself and errors when none yields a layer; in the first CI run the fires fetch got HTTP 400 from FIRMS and EONET/GDACS were empty.)
+        quakes = r_quakes.get("layer_name")
+        self.assertTrue(quakes and QgsProject.instance().mapLayersByName(quakes), r_quakes)
+        r = self.ok(self.call("generate_html_dashboard", layers=[{"layer_name": quakes}], title="Middle East hazard watch", output_path=path))
         self.assertTrue(os.path.isfile(path), r)
         html = Path(path).read_text(encoding="utf-8").lower()
         for tile_host in ("tile.openstreetmap", "basemaps.cartocdn", "arcgisonline", "{z}/{x}/{y}"):
