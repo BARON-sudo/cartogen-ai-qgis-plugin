@@ -73,6 +73,11 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
         r = self.call(agent, "field_calculator", layer_name="YEM_facilities_by_adm1", new_field="fac_per_1000km2",
                       expression='"facilities" / ($area / 1000000) * 1000', confirmed=True)
         self.assertTrue(isinstance(r, dict) and not r.get("error"), r)
+        dens = p.mapLayersByName("YEM_facilities_by_adm1")[0]
+        vals = sorted((f["facilities"], f["fac_per_1000km2"]) for f in dens.getFeatures())
+        print("[L1] (count, density) per governorate:", vals, "ellipsoid:", p.ellipsoid())
+        self.assertGreater(sum(v[0] for v in vals), 1000)
+        self.assertTrue(any(v[1] and v[1] > 0 for v in vals), "the density field is all zero or empty")
         r = self.call(agent, "apply_humanitarian_look", layer_name="YEM_facilities_by_adm1", look="measure", field="fac_per_1000km2")
         self.assertTrue(isinstance(r, dict) and r.get("success"), r)
 
