@@ -114,7 +114,10 @@ def search_hdx_datasets(query: str, limit: int = 5, country: str | None = None):
             for item in dataset_ranking.rank(results, country=country, query=query)[:want]:
                 resources = [
                     {"id": r.get("id"), "name": r.get("name"), "format": r.get("format"), "size_bytes": r.get("size"), "last_modified": r.get("last_modified"),
-                     "hdx_hosted": str(r.get("url") or "").startswith("https://data.humdata.org/"), "url": r.get("url")}
+                     "hdx_hosted": str(r.get("url") or "").startswith("https://data.humdata.org/"),
+                     # A file HDX hosts never gets its address shown to the model (rc21 run, row C30: the reply quoted it); load_hdx_resource reads it from HDX's own record.
+                     # A link to another site is the one address that is given, so the person can open it themselves.
+                     **({} if str(r.get("url") or "").startswith("https://data.humdata.org/") else {"url": r.get("url")})}
                     for r in item.get("resources", [])
                     if r.get("format", "").lower() in ("geojson", "csv", "shp", "zip", "kml", "gpkg", "geotiff", "xlsx", "zipped shapefile", "geopackage")
                 ]
@@ -851,17 +854,38 @@ def ingest_osm_features(
 # the model was told to ask in chat and re-call with allow_large_download=true, which it could send itself). A server that does not
 # report a size (no Content-Length) is not blocked: an unknown size cannot be compared with a threshold, and these datasets are normally small.
 
+def _size_from_headers(headers):
+    """Total bytes a response says the file has: the total of a Content-Range ("bytes 0-0/5119846") first, else Content-Length. None when neither is a number. Pure."""
+    for name in ("Content-Range", "Content-Length"):
+        raw = headers.get(name) if headers is not None else None
+        if raw in (None, ""):
+            continue
+        text = str(raw).strip()
+        if name == "Content-Range":
+            text = text.rpartition("/")[2]
+        if text.isdigit():
+            return int(text)
+    return None
+
+
 def _content_length(url, timeout=15):
-    """Bytes from a HEAD request's Content-Length, or None when the server gives none or HEAD fails. Uses the
-    SSRF-guarded opener, so a redirect to a private address is refused here too."""
-    try:
-        req = _net_build_request(url, method="HEAD", headers={"User-Agent": "QGIS-AI-Assistant"})
-        with _build_safe_opener().open(req, timeout=timeout) as response:
-            raw = response.headers.get("Content-Length")
-        return int(raw) if raw not in (None, "") else None
-    except Exception as _exc:
-        log_event("swallowed_exception", tag="Tools", tool="_content_length", error_class=type(_exc).__name__, error=True)
-        return None
+    """Bytes the file at `url` has, or None when the server gives no size. Uses the SSRF-guarded opener, so a redirect to a private address is refused here too.
+
+    A HEAD request first. 2026-12-18 (rc21 PC run, row C28): the large-download card never appeared although the file (geoBoundaries Yemen ADM2) is 5,119,846
+    bytes and the setting was 1 MB, so the size check came back unknown and the download ran with no card. A HEAD that fails, or whose reply carries no
+    Content-Length, used to end the check there. It now falls back to a one-byte ranged GET whose headers are read and whose body is never read, so the answer
+    does not depend on how a server or a proxy treats HEAD. The cause on that PC was not seen (no log was kept); this closes the one route to 'size unknown'
+    that the code owns."""
+    for method, extra in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        try:
+            req = _net_build_request(url, method=method, headers={"User-Agent": "QGIS-AI-Assistant", **extra})
+            with _build_safe_opener().open(req, timeout=timeout) as response:
+                size = _size_from_headers(response.headers)
+            if size:
+                return size
+        except Exception as _exc:
+            log_event("swallowed_exception", tag="Tools", tool="_content_length", error_class=type(_exc).__name__, error=True, method=method)
+    return None
 
 
 def large_download_gate(label, total_bytes, threshold_bytes, allow_large_download, tool=None, arguments=None):

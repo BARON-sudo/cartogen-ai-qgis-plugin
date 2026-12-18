@@ -86,3 +86,22 @@ class TestTopicRelevance(unittest.TestCase):
     def test_with_nothing_relevant_the_reply_says_no_data(self):
         out = sf.summarise_security("explosive_ordnance", [{"name": "roads", "title": "Roads", "notes": ""}])
         self.assertTrue(out.get("no_data"))
+
+
+class TestNoCountryIsNotAReasonToAsk(unittest.TestCase):
+    """rc21 PC run, row C34 step 3 (2026-12-18): 'Is there open data on landmine contamination?' was answered with a question about which area."""
+
+    def test_the_description_says_the_country_is_optional_and_not_to_ask_for_one(self):
+        from cartogen_ai.core.agent.prompts import TOOLS_SCHEMA
+        spec = next(t for t in TOOLS_SCHEMA if t["function"]["name"] == "find_hdx_security_datasets")["function"]
+        self.assertIn("never ask which area first", spec["description"])
+        self.assertNotIn("iso3", spec["parameters"]["required"])
+
+    def test_a_search_with_no_country_says_it_is_global_and_to_answer_first(self):
+        from unittest.mock import patch
+        body = b'{"success": true, "result": {"count": 0, "results": []}}'
+        resp = type("R", (), {"__enter__": lambda s: s, "__exit__": lambda s, *a: False})()
+        with patch.object(sf.ht, "_qgis_urlopen", return_value=resp), patch.object(sf.ht, "_read_capped", return_value=body):
+            out = sf.find_hdx_security_datasets("explosive_ordnance")
+        self.assertTrue(out["no_data"])
+        self.assertIn("Do not ask for an area", out["country_note"])
