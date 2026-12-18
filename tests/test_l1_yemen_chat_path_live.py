@@ -72,7 +72,6 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
         self.assertGreater(p.mapLayersByName(fac)[0].featureCount(), 1000)
 
         import processing
-        from qgis.core import QgsFeatureRequest
         raw = processing.run("native:countpointsinpolygon", {"POLYGONS": bl, "POINTS": fl, "FIELD": "n", "OUTPUT": "memory:"})["OUTPUT"]
         print("[L1] direct count on the raw layers:", sorted(f["n"] for f in raw.getFeatures()), "| invalid boundary parts:", sum(1 for f in bl.getFeatures() if not f.geometry().isGeosValid()),
               "| fields of the facility layer:", [f.name() for f in fl.fields()][:8], "| first point:", next(fl.getFeatures()).geometry().asWkt(4))
