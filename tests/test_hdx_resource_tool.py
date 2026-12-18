@@ -49,6 +49,21 @@ class TestChoosing(unittest.TestCase):
         self.assertFalse(hr.hdx_hosted({"url": "https://data.humdata.org.evil.example/a.geojson"}))   # a look-alike host
         self.assertFalse(hr.hdx_hosted({"url": "https://evil.example/https://data.humdata.org/a"}))
 
+    def test_a_hot_export_on_hots_s3_host_is_hosted_but_look_alikes_are_not(self):
+        hot = "https://production-raw-data-api.s3.amazonaws.com/ISO3/YEM/health_facilities/hotosm_yem_health_facilities_points_geojson.zip"
+        self.assertTrue(hr.hdx_hosted({"url": hot}))
+        self.assertTrue(hr.hot_export({"url": hot}))
+        self.assertFalse(hr.hot_export({"url": HOSTED}))
+        for bad in ("http://production-raw-data-api.s3.amazonaws.com/a.zip", "https://other-bucket.s3.amazonaws.com/a.zip", "https://s3.amazonaws.com/production-raw-data-api/a.zip",
+                    "https://production-raw-data-api.s3.amazonaws.com.evil.example/a.zip", "https://user@production-raw-data-api.s3.amazonaws.com/a.zip",
+                    "https://production-raw-data-api.s3.amazonaws.com:8443/a.zip"):
+            self.assertFalse(hr.hdx_hosted({"url": bad}), bad)
+
+    def test_the_search_tool_and_the_loader_agree_on_the_allowed_hosts(self):
+        self.assertEqual(set(hr.ht._HDX_FETCH_HOSTS), {hr.HDX_FILE_HOST, hr.HOT_EXPORT_HOST})
+        self.assertTrue(hr.ht._hosted_url("https://production-raw-data-api.s3.amazonaws.com/x.zip"))
+        self.assertFalse(hr.ht._hosted_url("https://example.org/x.zip"))
+
     def test_the_reply_never_carries_a_file_url(self):
         self.assertNotIn("url", hr._public(hr.loadable_resources([res("a", "a.geojson", "GeoJSON")])[0]))
 
@@ -95,6 +110,18 @@ class TestNetworkPhase(unittest.TestCase):
         out = self._run(self._pkg([res("a", "ext.geojson", "GeoJSON", url="https://example.org/ext.geojson")]))
         self.assertIn("link to another website", out["error"])
         self.assertEqual(out["dataset"]["title"], "Some")
+
+    def test_a_hot_export_is_downloaded_flagged_as_osm_and_its_address_is_not_in_the_reply(self):
+        hot = "https://production-raw-data-api.s3.amazonaws.com/ISO3/YEM/health_facilities/x.geojson"
+        with patch.object(hr, "_prefetch_url_to_temp", return_value=("/tmp/x.geojson", True)) as dl, \
+                patch.object(hr.ht, "check_download_size", return_value=None), patch.object(hr.ht, "_is_safe_url", return_value=None):
+            out = self._run(self._pkg([res("a", "hotosm_yem_health_facilities.geojson", "GeoJSON", url=hot)], license_title="Open Database License (ODC-ODbL)"))
+        self.assertTrue(out["success"], out)
+        dl.assert_called_once_with(hot)
+        self.assertTrue(out["resource"]["osm_export"])
+        self.assertNotIn("url", out["resource"])
+        self.assertNotIn("amazonaws", json.dumps({k: v for k, v in out.items() if k != "source_url"}))
+        self.assertIn("ODbL", out["dataset"]["licence"])
 
     def test_a_dataset_available_only_on_request_is_refused(self):
         out = self._run(self._pkg([res("a", "a.geojson", "GeoJSON")], is_requestdata_type=True))

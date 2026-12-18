@@ -29,6 +29,11 @@ HDX_SEARCH_API = "https://data.humdata.org/api/3/action/package_search"
 COD_LEVELS = {"cod-ab": ("administrative boundaries", "fetch_hdx_admin_boundaries"), "cod-ps": ("population statistics", "load_hdx_resource")}
 _ISO3 = re.compile(r"^[A-Za-z]{3}$")
 HDX_FILE_HOST = "data.humdata.org"
+# HOT's OpenStreetMap exports (health facilities, roads...) are listed on HDX but stored on HOT's own S3 bucket, so their address is not on data.humdata.org. Without this the chat refused them
+# ("link to another website"), found in the L1-L6 crisis scenarios 2026-12-18. Exactly this one host, https only; it is the same host tools/crisis_data.py HOT_HOSTS already trusts for the runner.
+# The address still comes only from HDX's own record of the dataset, never from the model or the person.
+HOT_EXPORT_HOST = "production-raw-data-api.s3.amazonaws.com"
+OSM_ATTRIBUTION = "Contains data from OpenStreetMap contributors, licensed under the Open Database License (ODbL) 1.0; exported by the Humanitarian OpenStreetMap Team (HOT)"
 _DATASET_NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,100}$")
 # preference when the model names no resource: the format QGIS reads most faithfully first. Our own order, not a standard.
 FORMAT_RANK = {"geojson": 6, "geopackage": 5, "gpkg": 5, "geotiff": 4, "shp": 4, "zipped shapefile": 4, "zipped shp": 4, "shapefile": 4,
@@ -46,13 +51,25 @@ def resource_format(resource):
     return _EXT_FORMAT.get(os.path.splitext(path)[1], "")
 
 
-def hdx_hosted(resource):
-    """True when the file is hosted by HDX itself (the URL's host is data.humdata.org), False for a link to another site. Pure."""
+def _host_of(resource):
+    """The lower-case host of an https resource URL, '' for anything else (other scheme, bad URL, a port or login in the address). Pure."""
     try:
         parsed = urlparse(str((resource or {}).get("url") or ""))
+        if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port not in (None, 443):
+            return ""
+        return (parsed.hostname or "").lower()
     except ValueError:
-        return False
-    return parsed.scheme == "https" and (parsed.hostname or "").lower() == HDX_FILE_HOST
+        return ""
+
+
+def hot_export(resource):
+    """True when the file is a HOT OpenStreetMap export on HOT's trusted S3 host (OSM data, ODbL). Pure."""
+    return _host_of(resource) == HOT_EXPORT_HOST
+
+
+def hdx_hosted(resource):
+    """True when the file is on a host this tool may fetch from: HDX itself (data.humdata.org) or HOT's export host. False for a link to any other site. Pure."""
+    return _host_of(resource) in (HDX_FILE_HOST, HOT_EXPORT_HOST)
 
 
 def loadable_resources(resources):
@@ -65,7 +82,7 @@ def loadable_resources(resources):
         if fmt not in FORMAT_RANK:
             continue
         rows.append((-FORMAT_RANK[fmt], position, {"id": r.get("id"), "name": r.get("name"), "format": fmt.upper() if fmt else "", "size_bytes": r.get("size"),
-                                                    "last_modified": r.get("last_modified"), "hdx_hosted": hdx_hosted(r), "url": r.get("url")}))
+                                                    "last_modified": r.get("last_modified"), "hdx_hosted": hdx_hosted(r), "osm_export": hot_export(r), "url": r.get("url")}))
     return [row[2] for row in sorted(rows, key=lambda t: (t[0], t[1]))]
 
 
@@ -262,7 +279,10 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
                    "licence_note": note, "source_record_override": {"name": f"HDX dataset: {facts.get('title')}" + (f" ({facts['organization']})" if facts.get("organization") else ""),
                                                                     "url": facts.get("page_url") or "https://data.humdata.org",
                                                                     "licence": facts.get("licence") or "not stated on HDX",
-                                                                    "attribution": f"{facts.get('organization') or 'The data owner'}, through the Humanitarian Data Exchange"}})
+                                                                    "attribution": (f"{facts.get('organization') or 'The data owner'}, through the Humanitarian Data Exchange"
+                                                                                    + (f". {OSM_ATTRIBUTION}" if resource.get("osm_export") else ""))}})
+    if resource.get("osm_export"):
+        result["osm_attribution"] = OSM_ATTRIBUTION
     if facts.get("archived"):
         result["archived_note"] = "HDX lists this dataset as archived: it may be out of date."
     if result.get("layer_name"):
@@ -273,7 +293,7 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
 @register_tool(
     "load_hdx_resource",
     "Load one file of a Humanitarian Data Exchange (HDX) dataset onto the map. Use it after search_hdx_datasets: pass the dataset's `name` and, if you want a particular file, its resource id or part of its name "
-    "(otherwise the best openable format is chosen, GeoJSON first). Opens GeoJSON, GeoPackage, zipped shapefile, KML/KMZ, CSV, XLSX and GeoTIFF files that HDX itself hosts; a link to another website is refused, a dataset "
+    "(otherwise the best openable format is chosen, GeoJSON first). Opens GeoJSON, GeoPackage, zipped shapefile, KML/KMZ, CSV, XLSX and GeoTIFF files that HDX itself hosts, and the OpenStreetMap exports HOT (Humanitarian OpenStreetMap Team) lists on HDX, which are ODbL-licensed and carry the OpenStreetMap attribution; a link to any other website is refused, a dataset "
     "available only on request is refused, and a large file waits for the person's Apply. The reply carries the dataset's publisher, licence as HDX lists it, dates, caveats and the other files of the dataset, and the layer "
     "keeps its source for reports. For national admin boundaries with P-codes use fetch_hdx_admin_boundaries instead.",
     {
