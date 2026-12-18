@@ -766,7 +766,7 @@ def fetch_gdacs_disaster_alerts(bbox=None, min_alert_level="Orange", country=Non
 @register_tool(
     "generate_situation_dashboard",
     "Fetch live hazard data (NASA active fires, NASA EONET natural events, GDACS disaster "
-    "alerts) for a bounding box and export it all as one interactive HTML situation dashboard in "
+    "alerts, USGS earthquakes M4.5+ of the last 30 days) for a bounding box and export it all as one interactive HTML situation dashboard in "
     "a single call -- the fastest way to answer 'what hazards are happening in this area right "
     "now'. Internally calls fetch_nasa_active_fires/fetch_nasa_eonet_events/"
     "fetch_gdacs_disaster_alerts (each skipped gracefully, not fatally, if its source errors -- "
@@ -781,13 +781,14 @@ def fetch_gdacs_disaster_alerts(bbox=None, min_alert_level="Orange", country=Non
             "include_fires": {"type": "boolean", "description": "Include NASA FIRMS active fires. Defaults to true."},
             "include_eonet": {"type": "boolean", "description": "Include NASA EONET natural events. Defaults to true."},
             "include_disasters": {"type": "boolean", "description": "Include GDACS disaster alerts. Defaults to true."},
+            "include_earthquakes": {"type": "boolean", "description": "Include USGS earthquakes of magnitude 4.5 or more from the last 30 days. Defaults to true."},
         },
         "required": ["bbox"],
     },
 )
 def generate_situation_dashboard(bbox, output_path=None, title=None,
-                                  include_fires=True, include_eonet=True, include_disasters=True):
-    fetched = generate_situation_dashboard_network_phase(bbox, include_fires, include_eonet, include_disasters)
+                                  include_fires=True, include_eonet=True, include_disasters=True, include_earthquakes=True):
+    fetched = generate_situation_dashboard_network_phase(bbox, include_fires, include_eonet, include_disasters, include_earthquakes)
     return build_situation_dashboard_main_thread_phase(fetched, output_path, title)
 
 
@@ -798,10 +799,22 @@ _DASHBOARD_SOURCES = (
     ("eonet", "EONET events", "event_count", ["title", "category", "date"], ["Event", "Category", "Date"]),
     ("disasters", "GDACS alerts", "alert_count",
      ["name", "alert_level", "description", "country"], ["Event", "Alert Level", "Description", "Country"]),
+    ("earthquakes", "USGS earthquakes (M4.5+, 30 days)", "event_count", ["title", "magnitude", "depth_km", "time", "link"],
+     ["Event", "Magnitude", "Depth (km)", "Time (UTC)", "USGS page"]),
 )
+DASHBOARD_EARTHQUAKE_DAYS = 30
+DASHBOARD_EARTHQUAKE_MIN_MAGNITUDE = 4.5
+
+# Sources defined in modules that import THIS one (event_data_tools -> earthquakes) register here instead of being imported, which would be an import
+# cycle (tests/test_import_architecture.py). key -> (network phase fn(bbox), layer phase fn(fetch_result)); both are looked up when called.
+_EXTRA_DASHBOARD_SOURCES = {}
 
 
-def generate_situation_dashboard_network_phase(bbox, include_fires=True, include_eonet=True, include_disasters=True):
+def register_dashboard_source(key, network_phase, layer_phase):
+    _EXTRA_DASHBOARD_SOURCES[key] = (network_phase, layer_phase)
+
+
+def generate_situation_dashboard_network_phase(bbox, include_fires=True, include_eonet=True, include_disasters=True, include_earthquakes=True):
     """Network phase: the three source fetches, run one after another with no QGIS access, so the dispatcher can run it on the worker thread.
 
     generate_situation_dashboard used to call the three fetch tools whole, which put three sequential HTTP fetches on QGIS's GUI thread
@@ -818,21 +831,27 @@ def generate_situation_dashboard_network_phase(bbox, include_fires=True, include
         fetched["eonet"] = fetch_nasa_eonet_events_network_phase(bbox)
     if include_disasters:
         fetched["disasters"] = fetch_gdacs_disaster_alerts_network_phase(bbox)
+    if include_earthquakes:
+        source = _EXTRA_DASHBOARD_SOURCES.get("earthquakes")
+        fetched["earthquakes"] = source[0](bbox) if source else {"error": "the earthquake source is not loaded"}
     return {"fetched": fetched}
 
 
 def _dashboard_layer_for(key, fetch_result):
     """Main-thread step for one source: adds its layer. Returns (error text or None, layer config or None)."""
     _key, label, count_key, fields, labels = next(src for src in _DASHBOARD_SOURCES if src[0] == key)
-    add_layer = {"fires": add_nasa_active_fires_layer_main_thread_phase, "eonet": add_nasa_eonet_events_layer_main_thread_phase,
-                 "disasters": add_gdacs_disaster_alerts_layer_main_thread_phase}[key]
+    if key in _EXTRA_DASHBOARD_SOURCES:
+        add_layer = _EXTRA_DASHBOARD_SOURCES[key][1]
+    else:
+        add_layer = {"fires": add_nasa_active_fires_layer_main_thread_phase, "eonet": add_nasa_eonet_events_layer_main_thread_phase,
+                     "disasters": add_gdacs_disaster_alerts_layer_main_thread_phase}[key]
     layer = add_layer(fetch_result)
     if "error" in layer:
         return f"{label}: {layer['error']}", None
     # .get("layer_name"): without QGIS the layer step returns a count-only stub with no layer_name (this repo's non-QGIS tests), and this must degrade, not KeyError.
     if layer.get("layer_name") and layer.get(count_key, 0) > 0:
         return None, {"layer_name": layer["layer_name"], "popup_fields": list(fields), "popup_labels": dict(zip(fields, labels, strict=True))}
-    return None, None
+    return None, None      # the source answered and had no events here
 
 
 def build_situation_dashboard_main_thread_phase(fetched, output_path=None, title=None):
@@ -844,20 +863,29 @@ def build_situation_dashboard_main_thread_phase(fetched, output_path=None, title
 
     layers_config = []
     source_errors = []
+    empty_sources = []
     for key, fetch_result in fetched["fetched"].items():
         error, config = _dashboard_layer_for(key, fetch_result)
         if error:
             source_errors.append(error)
         elif config:
             layers_config.append(config)
+        else:
+            empty_sources.append(next(src[1] for src in _DASHBOARD_SOURCES if src[0] == key))
 
     if not layers_config:
-        return {
-            "error": "No hazard data available to build a dashboard -- " +
-                     ("; ".join(source_errors) if source_errors else "no active hazards found in this bbox."),
-        }
+        # Said apart on purpose (2026-12-18 L6 run): a source that FAILED (no FIRMS key, GDACS down) is not the same as a source that answered with
+        # nothing, and a reader must not take "failed" for "no hazards".
+        parts = []
+        if source_errors:
+            parts.append("these sources failed: " + "; ".join(source_errors))
+        if empty_sources:
+            parts.append("these sources answered with no events in this bbox: " + ", ".join(empty_sources))
+        return {"error": "No hazard data available to build a dashboard -- " + ("; and ".join(parts) if parts else "no source was selected.")}
 
     result = generate_html_dashboard(layers_config, title=title or "Hazard Situation Dashboard", output_path=output_path)
     if source_errors:
         result["source_warnings"] = source_errors
+    if empty_sources:
+        result["sources_without_events"] = empty_sources
     return result

@@ -1550,6 +1550,7 @@ class CartogenAi:
             fetched = generate_situation_dashboard_network_phase(
                 filtered_args.get("bbox"), filtered_args.get("include_fires", True),
                 filtered_args.get("include_eonet", True), filtered_args.get("include_disasters", True),
+                filtered_args.get("include_earthquakes", True),
             )
             res = self._run_current_turn_on_main_thread(
                 lambda a: build_situation_dashboard_main_thread_phase(a["fetched"], a["output_path"], a["title"]),

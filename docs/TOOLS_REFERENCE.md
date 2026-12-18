@@ -2430,7 +2430,7 @@ Fetch open (or closed/all) natural events from NASA EONET -- wildfires, severe s
 
 ### `generate_situation_dashboard` _(two-phase)_
 
-Fetch live hazard data (NASA active fires, NASA EONET natural events, GDACS disaster alerts) for a bounding box and export it all as one interactive HTML situation dashboard in a single call -- the fastest way to answer 'what hazards are happening in this area right now'. Internally calls fetch_nasa_active_fires/fetch_nasa_eonet_events/fetch_gdacs_disaster_alerts (each skipped gracefully, not fatally, if its source errors -- e.g. no FIRMS API key configured) then generate_html_dashboard. IMPORTANT: bbox is [min_lon, min_lat, max_lon, max_lat], same convention as the 3 fetch tools it calls.
+Fetch live hazard data (NASA active fires, NASA EONET natural events, GDACS disaster alerts, USGS earthquakes M4.5+ of the last 30 days) for a bounding box and export it all as one interactive HTML situation dashboard in a single call -- the fastest way to answer 'what hazards are happening in this area right now'. Internally calls fetch_nasa_active_fires/fetch_nasa_eonet_events/fetch_gdacs_disaster_alerts (each skipped gracefully, not fatally, if its source errors -- e.g. no FIRMS API key configured) then generate_html_dashboard. IMPORTANT: bbox is [min_lon, min_lat, max_lon, max_lat], same convention as the 3 fetch tools it calls.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -2440,6 +2440,7 @@ Fetch live hazard data (NASA active fires, NASA EONET natural events, GDACS disa
 | `include_fires` | boolean | no | Include NASA FIRMS active fires. Defaults to true. |
 | `include_eonet` | boolean | no | Include NASA EONET natural events. Defaults to true. |
 | `include_disasters` | boolean | no | Include GDACS disaster alerts. Defaults to true. |
+| `include_earthquakes` | boolean | no | Include USGS earthquakes of magnitude 4.5 or more from the last 30 days. Defaults to true. |
 
 ## hdx_resource_tool
 

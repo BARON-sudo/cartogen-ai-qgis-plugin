@@ -28,7 +28,7 @@ from ._urllib_retry import urlopen_with_retry
 from ...net import build_request as _net_build_request
 from ...net import read_capped as _read_capped
 from .hazard_monitoring_tools import (
-    QGIS_AVAILABLE, _find_layer_by_name, _point_in_bbox, _replace_point_features, _stamp_fetched_at, _style_hazard, _validate_bbox,
+    QGIS_AVAILABLE, register_dashboard_source, DASHBOARD_EARTHQUAKE_DAYS, DASHBOARD_EARTHQUAKE_MIN_MAGNITUDE, _find_layer_by_name, _point_in_bbox, _replace_point_features, _stamp_fetched_at, _style_hazard, _validate_bbox,
 )
 
 if QGIS_AVAILABLE:
@@ -346,3 +346,11 @@ def fetch_ucdp_conflict_events(country=None, bbox=None, start_date=None, end_dat
                                layer_name="UCDP Conflict Events"):
     return add_ucdp_conflict_events_layer_main_thread_phase(
         fetch_ucdp_conflict_events_network_phase(country, bbox, start_date, end_date, min_deaths, max_events), layer_name)
+
+
+# The situation dashboard's earthquake source (hazard_monitoring_tools cannot import this module: that would be an import cycle).
+register_dashboard_source(
+    "earthquakes",
+    lambda bbox: fetch_usgs_earthquakes_network_phase(bbox, DASHBOARD_EARTHQUAKE_DAYS, DASHBOARD_EARTHQUAKE_MIN_MAGNITUDE),
+    lambda fetch_result: add_usgs_earthquakes_layer_main_thread_phase(fetch_result),     # noqa: PLW0108 -- looked up at call time, so a patched function is honoured
+)
