@@ -1,5 +1,5 @@
 """Live check (real QGIS): tools run on the GUI thread while the canvas renders the same layers on worker threads.
-(Styling tools that change a layer's labels or renderer are tested separately, through a real QgsMapCanvas.)
+(Both tests draw through a real QgsMapCanvas; hand-made render jobs are not used because nothing cancels them when a tool changes the layer.)
 
 2026-12-18: QGIS froze for good when field_statistics read a stack of virtual layers while the canvas drew them (PLAN-097). That test covers
 the one chain; this one sweeps the everyday read, select, style, label and geoprocessing tools over a LIVE virtual layer (the kind the plugin
@@ -11,9 +11,8 @@ import time
 import unittest
 
 try:
-    from qgis.core import (QgsFeature, QgsGeometry, QgsMapRendererParallelJob, QgsMapSettings, QgsPalLayerSettings, QgsProject,
+    from qgis.core import (QgsFeature, QgsGeometry, QgsPalLayerSettings, QgsProject,
                            QgsVectorLayer, QgsVectorLayerSimpleLabeling)
-    from qgis.PyQt.QtCore import QSize
     from qgis.PyQt.QtGui import QColor
     QGIS_AVAILABLE = True
 except ImportError:
@@ -124,30 +123,46 @@ class TestToolsDuringRender(unittest.TestCase):
         faulthandler.cancel_dump_traceback_later()
         self.assertLess(time.monotonic() - started, SLOW_SECONDS, "the styling tools and the canvas blocked each other")
 
+    def _canvas_on(self, layer):
+        from qgis.core import QgsCoordinateReferenceSystem
+        from qgis.gui import QgsMapCanvas
+        from qgis.PyQt.QtCore import QCoreApplication
+        canvas = QgsMapCanvas()
+        canvas.resize(1200, 800)
+        canvas.setCanvasColor(QColor("white"))
+        canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
+        canvas.setLayers([layer])
+        canvas.setExtent(layer.extent())
+
+        def _release():
+            canvas.stopRendering()
+            canvas.setLayers([])
+            canvas.deleteLater()
+            QCoreApplication.processEvents()
+        self.addCleanup(_release)
+        return canvas
+
     def test_everyday_tools_do_not_block_against_background_renders(self):
+        """Hand-made QgsMapRendererParallelJobs were dropped here: with nobody to cancel them when a tool changed the layer under them they
+        aborted the heap in CI ('malloc_consolidate(): unaligned fastbin chunk detected', 2026-12-18, 4.2.2, 100-round stress). A real canvas
+        restarts its drawing on every layer change, which is what the plugin actually runs against."""
+        from qgis.PyQt.QtCore import QCoreApplication
         layer = self._build()
-        ms = QgsMapSettings()
-        ms.setLayers([layer])
-        ms.setOutputSize(QSize(1200, 800))
-        ms.setExtent(layer.extent())
-        ms.setBackgroundColor(QColor("white"))
+        canvas = self._canvas_on(layer)
         faulthandler.dump_traceback_later(WATCHDOG_SECONDS, exit=True, file=sys.stderr)
         started = time.monotonic()
         failures = []
         for _round in range(ROUNDS):
-            jobs = [QgsMapRendererParallelJob(ms) for _ in range(4)]
-            for job in jobs:
-                job.start()
+            canvas.refresh()
             for name, call, must_succeed in self._calls():
                 result = call()
                 self.assertIsInstance(result, (dict, list), name)      # get_attributes returns the field list itself
                 if must_succeed and isinstance(result, dict) and result.get("error"):
                     failures.append((name, result["error"]))
-            for job in jobs:
-                job.waitForFinished()
+                QCoreApplication.processEvents()
+            canvas.waitWhileRendering()
             for out in [lyr for lyr in self.project.mapLayers().values() if lyr.name() not in ("bnd", "tbl", "joined")]:
                 self.project.removeMapLayer(out.id())      # tool outputs from this round
-            ms.setLayers([self.project.mapLayersByName("joined")[0]])
         faulthandler.cancel_dump_traceback_later()
         self.assertEqual(failures, [])
         self.assertLess(time.monotonic() - started, SLOW_SECONDS, "tools and the renderer blocked each other")
