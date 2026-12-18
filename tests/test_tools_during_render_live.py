@@ -1,4 +1,5 @@
 """Live check (real QGIS): tools run on the GUI thread while the canvas renders the same layers on worker threads.
+(Styling tools that change a layer's labels or renderer are tested separately, through a real QgsMapCanvas.)
 
 2026-12-18: QGIS froze for good when field_statistics read a stack of virtual layers while the canvas drew them (PLAN-097). That test covers
 the one chain; this one sweeps the everyday read, select, style, label and geoprocessing tools over a LIVE virtual layer (the kind the plugin
@@ -80,10 +81,48 @@ class TestToolsDuringRender(unittest.TestCase):
             ("centroid", lambda: reg["centroid"]("joined"), False),
             ("dissolve_layer", lambda: reg["dissolve_layer"]("joined"), False),
             ("buffer_analysis", lambda: reg["buffer_analysis"]("joined", 0.1), False),
-            ("apply_labels", lambda: reg["apply_labels"]("joined", "name"), False),
-            ("apply_graduated_style", lambda: reg["apply_graduated_style"]("joined", "value"), False),
             ("execute_read_only_sql", lambda: reg["execute_read_only_sql"]('SELECT name, value FROM "joined" WHERE value > 5'), False),
         ]
+
+    def _style_calls(self):
+        from cartogen_ai.core.agent.tools import registry
+        reg = registry.TOOL_REGISTRY
+        return [("apply_labels", lambda: reg["apply_labels"]("joined", "name")),
+                ("apply_graduated_style", lambda: reg["apply_graduated_style"]("joined", "value")),
+                ("set_label_style", lambda: reg["set_label_style"]("joined", font_size=9, halo=True))]
+
+    def test_styling_tools_during_the_canvas_own_render_jobs(self):
+        """Styling a layer while the canvas draws it, the way a chat turn does. The canvas (not hand-made render jobs) is what restarts a drawing
+        when a layer's style changes, so this is the supported path; a hand-made QgsMapRendererParallelJob has nobody to cancel it, and changing the
+        labelling under it corrupted the heap in CI (2026-12-18, 'malloc_consolidate(): unaligned fastbin chunk detected')."""
+        from qgis.core import QgsCoordinateReferenceSystem
+        from qgis.gui import QgsMapCanvas
+        from qgis.PyQt.QtCore import QCoreApplication
+        layer = self._build()
+        canvas = QgsMapCanvas()
+        canvas.resize(1200, 800)
+        canvas.setCanvasColor(QColor("white"))
+        canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
+        canvas.setLayers([layer])
+        canvas.setExtent(layer.extent())
+
+        def _release():
+            canvas.stopRendering()
+            canvas.setLayers([])
+            canvas.deleteLater()
+            QCoreApplication.processEvents()
+        self.addCleanup(_release)
+        faulthandler.dump_traceback_later(WATCHDOG_SECONDS, exit=True, file=sys.stderr)
+        started = time.monotonic()
+        for _round in range(ROUNDS):
+            canvas.refresh()
+            for name, call in self._style_calls():
+                result = call()
+                self.assertIsInstance(result, dict, name)
+                QCoreApplication.processEvents()
+            canvas.waitWhileRendering()
+        faulthandler.cancel_dump_traceback_later()
+        self.assertLess(time.monotonic() - started, SLOW_SECONDS, "the styling tools and the canvas blocked each other")
 
     def test_everyday_tools_do_not_block_against_background_renders(self):
         layer = self._build()
