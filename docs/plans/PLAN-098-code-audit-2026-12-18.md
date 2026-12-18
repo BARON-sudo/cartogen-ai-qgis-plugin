@@ -19,4 +19,4 @@ tests/test_log_exception_frames.py, tests/test_expression_quote.py, tests/test_c
 Revert the pull request.
 
 ## Status log
-- 2026-12-18: first round written; offline suite 8337 tests pass, ruff clean. Live QGIS job result is recorded on the pull request.
+- 2026-12-18: first round written (PR #866); offline suite 8338 tests pass, ruff clean. CI on the pull request: Linux 3.10 and 3.11, Windows, both live QGIS jobs (4.2.2 and 4.4.0), CodeQL and secret scan all passed. Not hand-run in a desktop QGIS.
