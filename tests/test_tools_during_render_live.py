@@ -19,9 +19,9 @@ try:
 except ImportError:
     QGIS_AVAILABLE = False
 
-WATCHDOG_SECONDS = 420
-SLOW_SECONDS = 300
-ROUNDS = 25      # QGIS 4.4.0 crashed once in 4 CI runs with 6 rounds of a live virtual layer; many rounds make an intermittent crash likely to show
+WATCHDOG_SECONDS = 2400
+SLOW_SECONDS = 2000
+ROUNDS = 100      # QGIS 4.4.0 crashed once in 4 CI runs with 6 rounds of a live virtual layer; many rounds make an intermittent crash likely to show
 
 
 @unittest.skipUnless(QGIS_AVAILABLE, "needs a real QGIS")
