@@ -179,8 +179,16 @@ def execute_read_only_sql(sql_query: str, connection_name: str = "", geometry_co
         definition.setQuery(sql_query)
         layer = QgsVectorLayer(definition.toString(), "sql_query_result", "virtual")
         if layer.isValid():
+            from .data_layer_tools import _snapshot_layer, _stacked_on_virtual_layers
+            stacked = _stacked_on_virtual_layers(sql_query)
+            if stacked:
+                # PLAN-097: a query on virtual layers, kept as a virtual layer, can deadlock QGIS against the canvas render; store the result instead.
+                snapshot = _snapshot_layer(layer, "sql_query_result")
+                if snapshot is None:
+                    return {"error": "The query ran, but its result could not be stored. Query the source layers directly instead of a virtual layer."}
+                layer = snapshot
             QgsProject.instance().addMapLayer(layer)
-            return {"success": True, "layer_name": "sql_query_result", "provider": "virtual", "feature_count": layer.featureCount()}
+            return {"success": True, "layer_name": "sql_query_result", "provider": "memory" if stacked else "virtual", "feature_count": layer.featureCount()}
 
         return {"error": f"Failed to execute SQL query on {'PostGIS connection ' + connection_name if connection_name else 'virtual provider'}."}
     except Exception as e:

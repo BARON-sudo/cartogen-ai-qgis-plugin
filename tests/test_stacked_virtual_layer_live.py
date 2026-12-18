@@ -80,6 +80,18 @@ class TestStackedVirtualLayers(unittest.TestCase):
         self.assertNotIn("snapshot", verified)
         self.assertEqual((assessed["feature_count"], top["feature_count"]), (22, 22))
 
+    def test_execute_read_only_sql_on_a_virtual_layer_is_stored_as_a_snapshot(self):
+        from cartogen_ai.core.agent.tools.db_and_workflow_tools import execute_read_only_sql
+        self._chain()
+        self.project.removeMapLayer(self.project.mapLayersByName("sm")[0].id())
+        out = execute_read_only_sql('SELECT adm1_name, pct FROM "ver"')
+        self.assertTrue(out.get("success"), out)
+        self.assertEqual(out["provider"], "memory")
+        self.assertEqual(self.project.mapLayersByName("sql_query_result")[0].providerType(), "memory")
+        self.project.removeMapLayer(self.project.mapLayersByName("sql_query_result")[0].id())
+        plain = execute_read_only_sql('SELECT adm1_name FROM "bnd"')
+        self.assertEqual(plain["provider"], "virtual")
+
     def test_the_chain_survives_a_background_render_while_the_gui_thread_reads_it(self):
         self._chain()
         layer = self.project.mapLayersByName("sm")[0]
