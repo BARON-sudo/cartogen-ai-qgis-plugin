@@ -108,7 +108,7 @@ class TestToolsDuringRender(unittest.TestCase):
         return canvas
 
     def test_everyday_tools_do_not_block_against_background_renders(self):
-        """CONTROL: the same tools, same rounds, NO canvas and no rendering at all."""
+        """CONTROL: the same tools, same rounds, NO canvas and no rendering at all (a no-render run tells a render race from a tool-side memory bug)."""
         layer = self._build()
         failures = []
         for _round in range(ROUNDS):
