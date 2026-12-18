@@ -21,7 +21,7 @@ class TestRouting(unittest.TestCase):
                 patch.object(hz, "fetch_gdacs_disaster_alerts_network_phase", side_effect=lambda *a: calls.append("gdacs") or {"success": True}), \
                 patch.object(hz, "add_nasa_active_fires_layer_main_thread_phase", side_effect=AssertionError("layer step on the network thread")), \
                 patch.object(hz, "resolve_output_path", side_effect=AssertionError("project read on the network thread")):
-            out = hz.generate_situation_dashboard_network_phase(BBOX, include_eonet=False)
+            out = hz.generate_situation_dashboard_network_phase(BBOX, include_eonet=False, include_earthquakes=False)
         self.assertEqual(calls, ["fires", "gdacs"])
         self.assertEqual(set(out["fetched"]), {"fires", "disasters"})
 
@@ -44,14 +44,43 @@ class TestMainThreadPhase(unittest.TestCase):
                 patch.object(hz, "add_gdacs_disaster_alerts_layer_main_thread_phase", return_value={"layer_name": "G", "alert_count": 0}), \
                 patch.object(export_tools, "generate_html_dashboard", fake_dashboard):
             out = hz.build_situation_dashboard_main_thread_phase(fetched, None, "T")
-        self.assertEqual(out, {"success": True, "source_warnings": ["Active fires: no key"]})
+        self.assertEqual(out, {"success": True, "source_warnings": ["Active fires: no key"], "sources_without_events": ["GDACS alerts"]})
         self.assertEqual([c["layer_name"] for c in captured["layers"]], ["L"])
         self.assertEqual(captured["kwargs"]["title"], "T")
 
     def test_no_data_error_lists_the_source_errors(self):
         with patch.object(hz, "add_nasa_active_fires_layer_main_thread_phase", return_value={"error": "boom"}):
             out = hz.build_situation_dashboard_main_thread_phase({"fetched": {"fires": {}}})
-        self.assertEqual(out, {"error": "No hazard data available to build a dashboard -- Active fires: boom"})
+        self.assertEqual(out, {"error": "No hazard data available to build a dashboard -- these sources failed: Active fires: boom"})
+
+    def test_earthquakes_are_a_source_and_a_failed_source_does_not_stop_the_rest(self):
+        """2026-12-18 L6 run: FIRMS answered HTTP 400 and EONET/GDACS had nothing, so a region with 18 real earthquakes got no dashboard."""
+        captured = {}
+        quake = {"layer_name": "USGS Earthquakes", "event_count": 18}
+        from cartogen_ai.core.agent.tools import event_data_tools as ev
+        with patch.object(hz, "add_nasa_active_fires_layer_main_thread_phase", return_value={"error": "HTTP 400"}), \
+                patch.object(hz, "add_nasa_eonet_events_layer_main_thread_phase", return_value={"layer_name": "E", "event_count": 0}), \
+                patch.object(ev, "add_usgs_earthquakes_layer_main_thread_phase", return_value=quake), \
+                patch.object(export_tools, "generate_html_dashboard", lambda layers_config, **kw: captured.update(layers=layers_config) or {"success": True}):
+            out = hz.build_situation_dashboard_main_thread_phase({"fetched": {"fires": {}, "eonet": {}, "earthquakes": {}}})
+        self.assertEqual([c["layer_name"] for c in captured["layers"]], ["USGS Earthquakes"])
+        self.assertEqual(out["source_warnings"], ["Active fires: HTTP 400"])
+        self.assertEqual(out["sources_without_events"], ["EONET events"])
+
+    def test_the_error_keeps_failed_and_empty_sources_apart(self):
+        with patch.object(hz, "add_nasa_active_fires_layer_main_thread_phase", return_value={"error": "HTTP 400"}), \
+                patch.object(hz, "add_nasa_eonet_events_layer_main_thread_phase", return_value={"layer_name": "E", "event_count": 0}):
+            out = hz.build_situation_dashboard_main_thread_phase({"fetched": {"fires": {}, "eonet": {}}})
+        self.assertIn("these sources failed: Active fires: HTTP 400", out["error"])
+        self.assertIn("answered with no events in this bbox: EONET events", out["error"])
+
+    def test_the_network_phase_fetches_earthquakes_by_default(self):
+        from cartogen_ai.core.agent.tools import event_data_tools as ev
+        seen = []
+        with patch.object(ev, "fetch_usgs_earthquakes_network_phase", side_effect=lambda *a: seen.append(a) or {"success": True}):
+            out = hz.generate_situation_dashboard_network_phase(BBOX, include_fires=False, include_eonet=False, include_disasters=False)
+        self.assertEqual(list(out["fetched"]), ["earthquakes"])
+        self.assertEqual(seen, [(BBOX, 30, 4.5)])
 
     def test_a_network_phase_error_passes_through(self):
         self.assertEqual(hz.build_situation_dashboard_main_thread_phase({"error": "x"}), {"error": "x"})

@@ -2328,6 +2328,7 @@
   "properties": [
    "bbox",
    "include_disasters",
+   "include_earthquakes",
    "include_eonet",
    "include_fires",
    "output_path",
