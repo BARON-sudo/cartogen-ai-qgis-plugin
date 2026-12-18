@@ -35,7 +35,6 @@ from ...infrastructure.providers.base import DEFAULT_MAX_TOKENS
 from ...infrastructure.providers.cli_bridge import AgyCliClient, ClaudeCliClient, CodexCliClient
 from ...infrastructure.providers.router import EmptyRouterClient, build_router
 from ...infrastructure.providers.cartogen import FALLBACK_MODELS as CARTOGEN_FALLBACK_MODELS
-from ..canvas_pause import renders_paused
 from ..model_selector import AUTO_SENTINEL, classify_complexity, is_cheap_tier, pick_model_for_complexity
 from .tool_dispatcher import ToolDispatcher
 from .usage_tracker import UsageTracker
@@ -1092,8 +1091,7 @@ class CartogenAi:
         operation_type = tool_operations.get_tool_operation_type(name)
         ids_before, snapshot = self._capture_before(name, parsed)
         started = time.monotonic()
-        with renders_paused():      # canvas drawing on worker threads must not race the tool's project changes (core/canvas_pause.py)
-            result = self._real_execute_tool(name, arguments, user_confirmed=True)
+        result = self._real_execute_tool(name, arguments, user_confirmed=True)
         # Metadata only, like the loop's own tool_call line. Before 2026-11-26 an Apply left NO line in the log, so the owner's C28 row (Apply on a 5 MB boundary download, 'completed' and
         # no layer) could not be told apart from "never ran": the only trace was the chat message, which is not saved with the project.
         with contextlib.suppress(Exception):

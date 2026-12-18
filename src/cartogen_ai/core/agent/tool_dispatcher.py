@@ -42,7 +42,6 @@ except ImportError:
 
 
 from .. import reentry  # a leaf module (core/reentry.py)
-from ..canvas_pause import renders_paused  # a leaf module (core/canvas_pause.py)
 
 
 class ToolDispatcher(QObject):
@@ -76,8 +75,7 @@ class ToolDispatcher(QObject):
             result_container.append(reentry.busy_result())
             return
         try:
-            with renders_paused():
-                result_container.append(self.agent._real_execute_tool(name, arguments))
+            result_container.append(self.agent._real_execute_tool(name, arguments))
         except Exception as e:
             result_container.append({"error": f"_do_execute raised: {e}"})
 
@@ -87,7 +85,6 @@ class ToolDispatcher(QObject):
             result_container.append(reentry.busy_result())
             return
         try:
-            with renders_paused():
-                result_container.append(func(arg))
+            result_container.append(func(arg))
         except Exception as e:
             result_container.append({"error": str(e)})
