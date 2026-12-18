@@ -217,13 +217,28 @@ def _plugin_parent_dir():
     return str(package_dir.parent)
 
 
+# Name of the GeoPackage primary-key column used when the layer already has its own attribute called `fid`.
+_ALT_GPKG_PK = "cartogen_pk"
+
+
 def _export_layer_to_gpkg(layer, path):
     options = QgsVectorFileWriter.SaveVectorOptions()
     options.driverName = "GPKG"
     options.fileEncoding = "UTF-8"
-    QgsVectorFileWriter.writeAsVectorFormatV3(
+    # A layer with an ordinary attribute named `fid` (copied from a HOT/OSM GeoPackage, or from a merge of two of them, where the values
+    # repeat) made the GPKG driver treat it as the primary key: every duplicate row failed with "UNIQUE constraint failed ... .fid", the
+    # worker spent the whole 60s on failed inserts and was killed (Yemen density run, 2026-12-18). Give the primary key another name so
+    # `fid` stays a plain attribute.
+    if any(f.name().lower() == "fid" for f in layer.fields()):
+        options.layerOptions = [f"FID={_ALT_GPKG_PK}"]
+    error, message, *_rest = QgsVectorFileWriter.writeAsVectorFormatV3(
         layer, path, QgsCoordinateTransformContext(), options
     )
+    no_error = getattr(getattr(QgsVectorFileWriter, "WriterError", None), "NoError", None)
+    if no_error is None:
+        no_error = getattr(QgsVectorFileWriter, "NoError", 0)
+    if error != no_error:
+        raise RuntimeError(f"could not write layer '{layer.name()}' to a GeoPackage: {message}")
 
 
 def _write_snapshot_of_live_project(live, snapshot_path):
@@ -466,6 +481,8 @@ def _same_content(live_layer, result_layer):
     live_names = {f.name().lower() for f in live_layer.fields()}
     result_names = {f.name().lower() for f in result_layer.fields()}
     skip = ("fid",) if ("fid" in live_names) != ("fid" in result_names) else ()
+    if _ALT_GPKG_PK in result_names and _ALT_GPKG_PK not in live_names:
+        skip = (*skip, _ALT_GPKG_PK)
     return _layer_signature(live_layer, skip) == _layer_signature(result_layer, skip)
 
 

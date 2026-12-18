@@ -5,6 +5,7 @@ preview-before-apply safety confirmation, and action explainability.
 """
 
 import datetime
+import re
 
 try:
     from qgis.PyQt.QtCore import QObject, pyqtSignal
@@ -166,6 +167,7 @@ class AgentTaskManager(QObject):
             else:
                 return {"error": "task_id is required when more than one task is open. Open task ids: " + ", ".join(t["id"] for t in open_tasks)}
 
+        task_id = self._normalize_task_id(task_id)
         for task in self.tasks:
             if task["id"] == str(task_id):
                 task["status"] = status_upper
@@ -183,7 +185,17 @@ class AgentTaskManager(QObject):
                     self.plan_updated.emit(self.get_plan())
                 return {"success": True, "task": task}
 
-        return {"error": f"Task ID '{task_id}' not found."}
+        known = ", ".join(t["id"] for t in self.tasks) or "none (no active plan)"
+        return {"error": f"Task ID '{task_id}' not found. Valid task ids: {known}."}
+
+    @staticmethod
+    def _normalize_task_id(task_id) -> str:
+        """Accept 'task_1', 'Task 1', '#1', '1.0' for id '1'. The Yemen density run (2026-12-18)
+        sent 'task_1' after a second create_plan and got 'not found' although task 1 existed:
+        ids are plain numbers, but the model invents a prefix."""
+        text = str(task_id).strip()
+        m = re.fullmatch(r"(?i)(?:task|step)?[\s_#-]*(\d+)(?:\.0+)?", text)
+        return m.group(1) if m else text
 
     def get_plan(self) -> dict:
         """Returns full copy of current plan."""

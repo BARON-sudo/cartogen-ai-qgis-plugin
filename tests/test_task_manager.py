@@ -150,3 +150,20 @@ class TestPreviewSupersede(unittest.TestCase):
         older = next(t for t in tm.tasks if t.get("pending_tool") == "remove_layer")
         self.assertEqual(older["status"], "FAILED")
         self.assertIn("Superseded", older["result"])
+
+
+class TestTaskIdPrefixTolerated(unittest.TestCase):
+    """Yemen density run 2026-12-18: the model sent 'task_1' after a second create_plan; ids are plain numbers."""
+
+    def test_prefixed_ids_resolve(self):
+        for raw in ("task_1", "Task 1", "#1", "step-1", 1, "1.0"):
+            tm = AgentTaskManager()
+            tm.create_plan("p", ["a", "b"])
+            self.assertTrue(tm.update_task(raw, "DONE").get("success"), raw)
+            self.assertEqual(tm.tasks[0]["status"], "DONE")
+
+    def test_unknown_id_lists_valid_ids(self):
+        tm = AgentTaskManager()
+        tm.create_plan("p", ["a", "b"])
+        err = tm.update_task("task_9", "DONE")["error"]
+        self.assertIn("Valid task ids: 1, 2", err)
