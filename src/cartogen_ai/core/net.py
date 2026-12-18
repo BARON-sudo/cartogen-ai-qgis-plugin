@@ -26,7 +26,9 @@ Only http and https URLs are opened; file:, ftp: and custom schemes are refused 
 """
 
 import collections
+import http.client
 import io
+import ipaddress
 import urllib.error
 import urllib.request
 import contextlib
@@ -651,21 +653,127 @@ def _stream_open_once(req, timeout, qgis=True, qgis_fallback=False):
         raise
 
 
-def stream_following(request, timeout=30, check_url=None):
+def blocked_address_reason(address):
+    """Why a connection to this IP address must be refused, or None when it is a public address. The one rule for every outbound fetch of a
+    model-named URL (vector_tools._is_safe_url and the pinned connection below both use it).
+
+    An IPv4 address wrapped in IPv6 (::ffff:127.0.0.1) is judged as the IPv4 address it carries; `is_global` is false for carrier-grade NAT
+    (100.64.0.0/10), documentation and other special-purpose ranges that the older is_private/is_reserved checks let through."""
+    addr = ipaddress.ip_address(address) if isinstance(address, str) else address
+    mapped = getattr(addr, "ipv4_mapped", None)
+    if mapped is not None:
+        addr = mapped
+    if addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_reserved or addr.is_multicast or addr.is_unspecified \
+            or not addr.is_global:
+        return f"URL resolves to a non-public address ({addr}) -- refusing to fetch."
+    return None
+
+
+def _pinned_socket(host, port, timeout, source_address=None):
+    """Resolves `host` ONCE, refuses it unless every address is public, and connects to one of those exact addresses.
+
+    Why (external audit of 1.20.0, 2026-12-18, P1): the old check resolved the name, vetted the answer, then handed the original URL to a
+    transport that resolved the name AGAIN. A DNS server that answers a public address the first time and 127.0.0.1 or 169.254.169.254
+    the second (DNS rebinding) passed the check and then reached the internal address. Here the address that was vetted is the address that
+    is connected to, so there is no second lookup to swap. The TLS handshake still names the original host, so the certificate is checked
+    against the name, not the address. A name with ANY non-public answer is refused outright rather than trusting the public ones."""
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not infos:
+        raise OSError(f"could not resolve host '{host}'")
+    for info in infos:
+        reason = blocked_address_reason(info[4][0])
+        if reason:
+            raise urllib.error.URLError(reason)
+    last_error = None
+    for family, socktype, proto, _canon, sockaddr in infos:
+        sock = socket.socket(family, socktype, proto)
+        try:
+            if timeout is not None:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(sockaddr)
+            return sock
+        except OSError as exc:
+            last_error = exc
+            sock.close()
+    raise last_error or OSError(f"could not connect to '{host}'")
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+        with contextlib.suppress(OSError):
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self):
+        sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+        with contextlib.suppress(OSError):
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except Exception:
+            sock.close()
+            raise
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTPConnection, req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
+
+
+def proxy_in_use():
+    """True when requests go through a proxy, from QGIS's network settings or the system/environment. The proxy then does the name lookup, so
+    the address cannot be pinned here (the connection goes to the proxy); the protection against internal targets is the proxy's policy."""
+    with contextlib.suppress(Exception):
+        from .proxy import get_qgis_proxy_dict
+        if get_qgis_proxy_dict():
+            return True
+    with contextlib.suppress(Exception):
+        return bool(urllib.request.getproxies())
+    return False
+
+
+def _pinned_open_once(req, timeout):
+    """One streaming GET hop through the pinned transport, redirects NOT followed (same contract as _stream_open_once)."""
+    opener = urllib.request.build_opener(_NoRedirect(), _PinnedHTTPHandler(), _PinnedHTTPSHandler(), urllib.request.ProxyHandler({}))
+    try:
+        return opener.open(req, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        if e.code in _REDIRECT_STATUSES:
+            return e
+        raise
+
+
+def stream_following(request, timeout=30, check_url=None, pin_addresses=False):
     """Streaming GET that follows redirects here, one hop at a time, so every target can be vetted before it is requested.
 
     `check_url(url)` returns a reason string to refuse a redirect target (the caller's SSRF check), or None. Used for LLM-named URLs:
     a URL that passed the check at call time can 302 to an internal address, and a client that follows redirects on its own would
-    fetch it. Credential headers are dropped when the target is another site, as in _qgis_send_following. GET only."""
+    fetch it. Credential headers are dropped when the target is another site, as in _qgis_send_following. GET only.
+
+    `pin_addresses=True` (model-named URLs) also binds the CONNECTION to the vetted address: every hop resolves its host once, refuses a name
+    with any non-public answer and connects to that exact address (see _pinned_socket), so a DNS answer that changes between the check and the
+    connection cannot reach an internal host. Costs: those hops use urllib, not QGIS's network stack (no QGIS-configured CA or
+    authentication-database SSL settings). With a proxy in use the proxy resolves names, so the pin cannot apply and the previous behaviour
+    (check, then the QGIS stack) is kept."""
     from urllib.parse import urljoin
     req = _as_request(request)
+    pinned = bool(pin_addresses) and not proxy_in_use()
     for hop in range(_MAX_REDIRECTS + 1):
-        resp = _stream_open_once(req, timeout, qgis=(hop == 0), qgis_fallback=(hop > 0))
+        resp = _pinned_open_once(req, timeout) if pinned else _stream_open_once(req, timeout, qgis=(hop == 0), qgis_fallback=(hop > 0))
         if resp.status not in _REDIRECT_STATUSES:
             return resp
         location = resp.headers.get("Location")
         resp.close()
-        if not location and hop == 0 and QGIS_NETWORK_AVAILABLE:
+        if not location and hop == 0 and QGIS_NETWORK_AVAILABLE and not pinned:
             # The status line can arrive before the other headers on a streamed QGIS reply (the rc30 CI run saw a bare 302; the first run of
             # the redirect live test on the rc35 branch saw it again, one run in two). Ask once more through urllib, which reads the headers whole.
             resp = _stream_open_once(req, timeout, qgis=False)

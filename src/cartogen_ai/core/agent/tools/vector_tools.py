@@ -559,10 +559,15 @@ def _is_safe_url(file_path):
     model names the URL in a tool call), so without this a prompt-injected
     instruction could point add_layer_from_path at an internal service or a
     metadata endpoint (SSRF). Returns an error string, or None if the URL is
-    safe to fetch."""
+    safe to fetch.
+
+    This is the EARLY check (a clear message before anything is downloaded, and the per-redirect vetting). It is not what stops DNS
+    rebinding: a name can answer differently the second time it is looked up. The connection itself is bound to a vetted address by
+    net.stream_following(pin_addresses=True), which _SafeOpener uses (external audit of 1.20.0, 2026-12-18)."""
     import socket
     import ipaddress
     from urllib.parse import urlparse
+    from ... import net as _net
 
     parsed = urlparse(file_path)
     if parsed.scheme not in ("http", "https"):
@@ -581,8 +586,9 @@ def _is_safe_url(file_path):
             return f"Could not resolve host '{host}': {e}"
 
     for addr in addrs:
-        if addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_reserved or addr.is_multicast:
-            return f"URL resolves to a non-public address ({addr}) -- refusing to fetch."
+        reason = _net.blocked_address_reason(addr)
+        if reason:
+            return reason
     return None
 
 
@@ -596,12 +602,13 @@ class _SafeOpener:
     Why the check is per hop (confirmed live earlier with a local redirect server): a client that follows a 3xx on its own fetches
     whatever it points at, so a URL that passed _is_safe_url at call time could 302 to the cloud metadata endpoint. Redirects are
     therefore followed by net.stream_following, one vetted hop at a time. Replaced the urllib build_opener/HTTPRedirectHandler pair
-    (QGIS directory recommendation, tracker task 71). Limit: only the first request of a download uses QGIS's stack; a redirected hop
-    uses urllib after its target is vetted (see net._stream_open_once). Not verified against a real QGIS session: the CI live job covers net.py."""
+    (QGIS directory recommendation, tracker task 71). Since the 2026-12-18 audit the connection is also pinned to the vetted address
+    (net.stream_following(pin_addresses=True)), which uses urllib for every hop when no proxy is configured; with a proxy the first request still
+    uses QGIS's stack and later hops urllib (see net._stream_open_once). The CI live job covers net.py."""
 
     def open(self, req, timeout=60):
         from ... import net as _net
-        return _net.stream_following(req, timeout=timeout, check_url=_is_safe_url)
+        return _net.stream_following(req, timeout=timeout, check_url=_is_safe_url, pin_addresses=True)
 
 
 def _build_safe_opener():

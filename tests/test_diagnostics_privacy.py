@@ -6,7 +6,6 @@ import os
 import pathlib
 import re
 import stat
-import sys
 import tempfile
 import time
 import unittest
@@ -60,16 +59,16 @@ class TestRetention(unittest.TestCase):
 
 class TestExceptionLogging(unittest.TestCase):
     def test_the_log_line_has_the_class_and_the_code_site_but_not_the_message(self):
-        secret = "patient list for Tal al-Zaatar camp at 33.51,36.29"
+        message_text = "patient list for Tal al-Zaatar camp at 33.51,36.29"
         try:
-            raise ValueError(secret)
+            raise ValueError(message_text)
         except ValueError as exc:
             with patch.object(logger, "log_error") as log_error:
                 logger.log_exception("something_failed", exc, tag="Test")
         line = log_error.call_args[0][0]
         self.assertIn("error_class=ValueError", line)
         self.assertRegex(line, r"site=test_diagnostics_privacy\.py:\d+ in test_the_log_line")
-        self.assertNotIn(secret, line)
+        self.assertNotIn(message_text, line)
         self.assertNotIn("Tal al-Zaatar", line)
 
     def test_no_module_prints_a_raw_traceback_to_stderr(self):
