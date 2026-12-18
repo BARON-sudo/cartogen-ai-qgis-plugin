@@ -107,11 +107,6 @@ def get_user_profile() -> str:
     return get_persona_selection()[0]
 
 
-def get_secondary_persona() -> str:
-    """The secondary persona id, or '' for none (R1-4 ranks its tools at half weight)."""
-    return get_persona_selection()[1]
-
-
 def should_refine(query: str, enabled: bool) -> bool:
     """False for: disabled, empty/whitespace-only query, or a query short
     enough (<_MIN_WORDS_TO_REFINE words) that it's already unambiguous."""

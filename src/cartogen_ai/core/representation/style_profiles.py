@@ -77,10 +77,6 @@ PROFILES = {
 }
 
 
-def profile_ids():
-    return list(PROFILES)
-
-
 def spec(profile_id, role):
     """The spec for a profile and role; an unknown or missing profile reads as `general`, an unknown role raises ValueError. A copy, so callers cannot change the registry."""
     if role not in ROLES:
