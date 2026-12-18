@@ -3,7 +3,7 @@
 Why: `run_query` and `set_layer_filter` hand the text to `QgsVectorLayer.setSubsetString`, which is the DATA SOURCE's own SQL, not a
 QGIS expression. A model writes QGIS syntax, and a bare TRUE / FALSE is common in it (`"name" IS NOT NULL AND TRUE`). OGR SQL (GeoJSON,
 Shapefile, GeoPackage via OGR) has no boolean literal, so it reads TRUE as a field name and QGIS shows the red bar
-`Layer smoke_clinics: OGR[3] error 1: "TRUE" not recognised as an available field.` (rc21 hand run, card C27, 2026-12-18). Rewriting the
+`Layer <name>: OGR[3] error 1: "TRUE" not recognised as an available field.` (rc21 hand run, card C27, 2026-12-18). Rewriting the
 bare words to 1 / 0 means the same thing in every SQL dialect used here. Quoted text ('TRUE' as a string value, "TRUE" as a real field
 name) is left alone, so a layer that really has a field called TRUE keeps working.
 
