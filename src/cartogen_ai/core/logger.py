@@ -150,6 +150,13 @@ _SAFE_EVENT_FIELDS = {
     "os", "os_release", "arch", "python", "qgis", "qt", "gdal", "findings",
     # cli_bridge flag fallback (PLAN-053 stage 2): the names of command-line OPTIONS a CLI rejected (never their values) and the CLI's own version line.
     "flags", "cli_version",
+    # Fields that call sites already passed and this list silently dropped, so the lines read without their numbers (audit 2026-12-18; found by
+    # tests/test_log_event_fields.py). Every value is a count, a flag, a rounded ratio, an HTTP status or method, a router backend or CLI name,
+    # or a fixed word chosen in code (a stage, a reason, an exception class name): never text a person typed, a name, a path or a coordinate.
+    "layer_count", "backend", "urllib_error_class", "ok", "chars", "restored", "source", "reason", "chars_before", "chars_after", "via",
+    "write", "http_status", "stale_tables_dropped", "setting", "why", "features", "new_layers", "updated_memory_layers", "stage", "method",
+    "scale", "columns", "dropped", "measured", "fits", "reframed", "has_full", "has_vectors", "vectors_to_canvas", "canvas_to_full",
+    "scenes", "bands", "loaded", "failed",
 }
 
 
