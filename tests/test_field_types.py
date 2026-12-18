@@ -30,7 +30,7 @@ class _Field:
     def __init__(self, data_type):
         self._t = data_type
 
-    def dataType(self):
+    def type(self):
         return self._t
 
 
@@ -53,7 +53,11 @@ class TestFieldTypes(unittest.TestCase):
         self.assertIsNone(field_types.field_type("Banana"))
         self.assertFalse(field_types.has_type(_Field(None), "Banana"))
 
-    def test_has_type_compares_the_data_type(self):
+    def test_has_type_compares_the_data_type_as_member_or_number(self):
+        class _Member:
+            value = 10
+
+        self.assertTrue(field_types.has_type(_Field(_Member()), "String"))
         self.assertTrue(field_types.has_type(_Field(10), "String"))
         self.assertFalse(field_types.has_type(_Field(6), "String"))
 

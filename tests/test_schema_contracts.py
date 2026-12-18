@@ -24,9 +24,6 @@ class FakeField:
     def type(self):
         return self._qvariant_type
 
-    def dataType(self):
-        return self._qvariant_type
-
     def typeName(self):
         return self._type_name
 

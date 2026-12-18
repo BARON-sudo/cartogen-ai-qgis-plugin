@@ -737,7 +737,7 @@ class TestExportToCsvSanitizesStringFields(unittest.TestCase):
 
         name_field = MagicMock()
         name_field.name.return_value = "name"
-        name_field.dataType.return_value = 10
+        name_field.type.return_value = 10
 
         layer = MagicMock()
         layer.customProperty.return_value = ""
@@ -752,7 +752,7 @@ class TestExportToCsvSanitizesStringFields(unittest.TestCase):
              patch.object(export_tools_mod, "QgsVectorFileWriter", fake_writer, create=True), \
              patch.object(export_tools_mod, "QgsCoordinateTransformContext", MagicMock(), create=True), \
              patch.object(export_tools_mod, "_VFW_NO_ERROR", 0), \
-             patch.object(export_tools_mod, "has_type", lambda field, word: word == "String" and field.dataType() == 10), \
+             patch.object(export_tools_mod, "has_type", lambda field, word: word == "String" and field.type() == 10), \
              patch.object(export_tools_mod, "_find_layer_by_name", return_value=layer):
             res = export_to_csv("incidents", output_path)
 

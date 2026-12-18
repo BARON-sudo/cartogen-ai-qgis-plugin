@@ -56,7 +56,7 @@ call, never inferred.
 import json
 import pathlib
 
-from ..field_types import field_type
+from ..field_types import field_type, same_type
 
 _CONTRACTS_DIR = pathlib.Path(__file__).parent / "contracts"
 
@@ -140,7 +140,7 @@ def validate_layer_schema(layer, contract_name):
             if expected is not None:
                 idx = layer.fields().indexFromName(matched_name)
                 actual_field = layer.fields().field(idx)
-                if actual_field.dataType() != expected:
+                if not same_type(actual_field.type(), expected):
                     type_mismatches.append({
                         "field": matched_name,
                         "expected_type": expected_type_name,

@@ -3,7 +3,7 @@
 Status: in progress
 
 ## Goal
-QGIS deprecated `QVariant.Type` for field types in 3.38 (`QgsField(name, QMetaType.Type.X)` and `QgsField.dataType()` replace it). The plugin still used the old form at 26 call sites and four by-name lookups, which print deprecation warnings on 4.2 and can break when QGIS drops the shim. Found by the 2026-12-18 code audit (docs: project report CODE_AUDIT_2026-12-18).
+QGIS deprecated `QVariant.Type` for field types in 3.38 (`QgsField(name, QMetaType.Type.X)` and `QgsField.type()`, which returns `QMetaType.Type` in QGIS 4, replace it). The plugin still used the old form at 26 call sites and four by-name lookups, which print deprecation warnings on 4.2 and can break when QGIS drops the shim. Found by the 2026-12-18 code audit (docs: project report CODE_AUDIT_2026-12-18).
 
 ## Scope
 In: every `QgsField(...)` constructor, every `field.type() == QVariant.X` test and every by-name type lookup in `src/` now go through `core/field_types.py` (`field_type(word)`, `has_type(field, word)`) or use `QMetaType.Type` directly; the isolated script worker also offers `QMetaType` (it still offers `QVariant`, because scripts a person wrote may use it).
