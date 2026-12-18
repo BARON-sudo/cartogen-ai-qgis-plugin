@@ -912,16 +912,20 @@ class TestNewTools(unittest.TestCase):
         vt._MAX_DOWNLOAD_BYTES = 1024  # tiny cap so the test doesn't need a huge body
         original_is_safe_url = vt._is_safe_url
         vt._is_safe_url = lambda url: None
-        try:
-            with self.assertRaises(ValueError):
-                vt._prefetch_url_to_temp(f"http://127.0.0.1:{srv.server_address[1]}/big")
-        finally:
-            vt._MAX_DOWNLOAD_BYTES = original_cap
-            vt._is_safe_url = original_is_safe_url
-            srv.shutdown()
-            # See the sibling test above for why server_close() is also required.
-            srv.server_close()
-            thread.join(timeout=5)
+        # The connection itself now refuses loopback (net.blocked_address_reason, DNS-rebinding fix); this test is about the size cap, so
+        # the local server is let through. tests/test_net_pinning.py covers the refusal.
+        with patch("cartogen_ai.core.net.blocked_address_reason", return_value=None), \
+                patch("cartogen_ai.core.net.proxy_in_use", return_value=False):
+            try:
+                with self.assertRaises(ValueError):
+                    vt._prefetch_url_to_temp(f"http://127.0.0.1:{srv.server_address[1]}/big")
+            finally:
+                vt._MAX_DOWNLOAD_BYTES = original_cap
+                vt._is_safe_url = original_is_safe_url
+        srv.shutdown()
+        # See the sibling test above for why server_close() is also required.
+        srv.server_close()
+        thread.join(timeout=5)
 
     def test_add_layer_from_path_rejects_unsafe_url_cleanly(self):
         from cartogen_ai.core.agent.tools.vector_tools import add_layer_from_path
