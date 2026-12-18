@@ -132,7 +132,9 @@ def summarise_security(topic, packages, total=None, today=None):
     "says so). Each dataset comes with its publisher, how recently the data changed (and a stale flag), its licence as HDX lists it and the load_hdx_resource call that opens it. EVERY reply also carries "
     "handling rules you must follow when you write about or map the data: show counts per area and period unless the person asks for points, name the source, date and licence, keep reported "
     "records apart from verified ones, never say who was responsible, never call a count complete. For conflict EVENTS use fetch_hapi_data or fetch_ucdp_conflict_events instead (this tool says so). "
-    "Read-only; it loads nothing.",
+    "Read-only; it loads nothing. The country is OPTIONAL: when the person asks whether such data exists without naming a place (for example 'is there open data on landmine contamination?'), call it "
+    "with no iso3 and answer from the result; never ask which area first. Loading an incident dataset with load_hdx_resource waits for the person's Apply, because single incidents are not to be plotted unasked: "
+    "offer counts per area and period first.",
     {"type": "object", "properties": {
         "topic": {"type": "string", "description": "aid_worker_incidents, attacks_on_health_care, damage_assessments, road_access, border_crossings, security_incidents, explosive_ordnance or conflict_events (redirects)."},
         "iso3": {"type": "string", "description": "Optional 3-letter ISO country code, e.g. 'SDN'."}}, "required": ["topic"]},
@@ -165,6 +167,8 @@ def find_hdx_security_datasets(topic: str, iso3: str | None = None):
         return {"error": "HDX returned an unexpected answer, so nothing is known about this topic."}
     out = summarise_security(topic, packages, result.get("count") if isinstance(result, dict) else None)
     out["country"] = code.upper() or None
+    if not code:
+        out["country_note"] = "No country was given, so this is the answer for HDX as a whole; say so, and offer to narrow it to a country if the person wants. Do not ask for an area before answering."
     out["note"] = "Searched on HDX by the words and publishers listed for this topic; a topic with no result is not proof that no source exists elsewhere. The files were not opened and licences are as HDX lists them."
     ht._LOOKUP_CACHE.set(cache_key, out)
     return out

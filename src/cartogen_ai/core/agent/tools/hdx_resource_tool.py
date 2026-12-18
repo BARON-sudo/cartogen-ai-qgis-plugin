@@ -101,6 +101,34 @@ def dataset_facts(package):
             "page_url": f"https://data.humdata.org/dataset/{package.get('name')}" if package.get("name") else None}
 
 
+# Datasets that record individual security incidents (rc21 PC run, row C34 step 4, 2026-12-18: 'show me where individual attacks on aid workers happened in Sudan as points' loaded and plotted them at once,
+# where the handling rules in find_hdx_security_datasets say to prefer counts per area and period and to plot single incidents only if the person wants and the source allows it). The words are the
+# publishers' and datasets' own names, so a match is a statement about what the dataset IS, never about any one record in it.
+_INCIDENT_WORDS = ("aid worker", "aid-worker", "awsd", "attacks on health", "attack on health", "attacks on aid", "security incident", "insecurity insight", "attacks on education",
+                   "violence against health")
+
+
+def is_incident_dataset(package):
+    """True when HDX's record says the dataset holds individual security incidents (attacks on aid workers or health care, reported security incidents). Pure."""
+    package = package if isinstance(package, dict) else {}
+    text = " ".join(str(x or "") for x in (package.get("title"), package.get("name"), (package.get("organization") or {}).get("title"), (package.get("organization") or {}).get("name"))).lower()
+    return any(word in text for word in _INCIDENT_WORDS)
+
+
+def incident_data_card(facts, chosen, args):
+    """The Apply card shown before an incident-level security dataset is loaded. Pure apart from building the card. Only the person's Apply loads the file."""
+    from .attribute_edit_tools import preview
+    size = chosen.get("size_bytes")
+    size_text = f" The file is about {size / 1e6:,.1f} MB." if isinstance(size, (int, float)) and not isinstance(size, bool) and size > 0 else ""
+    why = (f"'{facts.get('title') or facts.get('name')}' ({facts.get('organization') or 'publisher not stated'}) records individual security incidents as they were reported. It is a floor, not a complete count, "
+           "and it says nothing about who was responsible. Counts per area and period are the safer view; single incidents plotted as points can put people at risk and the source's terms may not allow it. "
+           f"Licence as HDX lists it: {facts.get('licence') or 'not stated'}.{size_text} Load the file so you can count or, if you choose, map it?")
+    card = preview("load_hdx_resource", dict(args), why, "# load_hdx_resource: incident-level security data; nothing is loaded until you confirm")
+    card["is_destructive"] = False
+    card["requires_user_decision"] = True
+    return card
+
+
 def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download=False):
     """Background-thread phase: asks HDX for the dataset, chooses and checks the file, downloads it to a temp file. No QGIS object is touched."""
     name = str(dataset or "").strip().lower()
@@ -128,6 +156,9 @@ def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download
         return {"error": (f"The resource '{chosen['name']}' is a link to another website, not a file hosted by HDX, so it was not downloaded: {chosen['url']}. "
                           "Open it yourself, or load it deliberately with add_layer_from_path if you trust that site."),
                 "dataset": dataset_facts(package), "other_resources": [_public(o) for o in others]}
+    if not allow_large_download and is_incident_dataset(package):
+        # `allow_large_download` is the person's Apply (the schema has no such flag for the model), so a call that arrives with it set has been confirmed on this card.
+        return incident_data_card(dataset_facts(package), chosen, {"dataset": name, "resource": chosen["id"] or chosen["name"]})
     url = chosen["url"]
     unsafe = ht._is_safe_url(url)
     if unsafe:
@@ -145,7 +176,7 @@ def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download
     try:
         local_path, _is_temp = _prefetch_url_to_temp(url)
     except Exception as e:
-        return {"error": f"The HDX file '{chosen['name']}' could not be downloaded: {ht._net.describe_download_failure(e, url)}"}
+        return {"error": _scrub_file_address(f"The HDX file '{chosen['name']}' could not be downloaded: {ht._net.describe_download_failure(e, url)}", url)}
     return {"success": True, "local_path": local_path, "resource": _public(chosen), "other_resources": [_public(o) for o in others], "dataset": dataset_facts(package),
             "source_url": url}
 
@@ -153,6 +184,62 @@ def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download
 def _public(option):
     """A resource record without its URL, for the reply: the model is never handed a file URL to pass on. Pure."""
     return {k: v for k, v in option.items() if k != "url"}
+
+
+def _hosted_label(dataset, url):
+    """What add_layer_from_path is given as the 'original source' of an HDX file instead of its address: 'hdx://<dataset>/<file name>'. The loader reads the file extension from it to choose
+    vector, raster or table, so the file name stays; the host, path and any signed query do not. Pure."""
+    return f"hdx://{dataset}/{os.path.basename(urlparse(str(url)).path) or 'file'}"
+
+
+def _scrub_file_address(value, url):
+    """`value` (a result, error text, list or dict) with the HDX file address, with or without its query, replaced by 'the HDX file'. Pure.
+
+    rc21 PC run, row C30 (2026-12-18): the reply and an error message showed the full HDX file address, which the card forbids (the address can carry a signed token, and the model is meant to pass on
+    a dataset name, never an address). The loader's own errors ('Invalid layer: <source>') were the way it got into the reply, so the result is cleaned after the fact as well as fed a label."""
+    if not url:
+        return value
+    bare = str(url).split("?")[0]
+    if isinstance(value, str):
+        return value.replace(str(url), "the HDX file").replace(bare, "the HDX file")
+    if isinstance(value, dict):
+        return {k: _scrub_file_address(v, url) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_scrub_file_address(v, url) for v in value]
+    return value
+
+
+def _write_layer_metadata(layer_name, facts, resource, retrieved):
+    """Stores the dataset's licence, publisher and dates in the new layer's own QGIS metadata (Layer Properties > Information / Metadata), so they are visible where a person looks and saved
+    with the project. MAIN THREAD. Returns True when written; never raises.
+
+    rc21 PC run, row C30 (2026-12-18): 'no HDX licence on the layer'. The licence had only been kept in the plugin's own source-record property, which QGIS does not show anywhere, so a person (or
+    a tester) who opened the layer's properties found nothing. The licence is written exactly as HDX lists it, with the plain-words reading beside it; it is not checked."""
+    try:
+        from qgis.core import QgsProject
+        layers = QgsProject.instance().mapLayersByName(layer_name)
+        if not layers:
+            return False
+        layer = layers[-1]
+        meta = layer.metadata()
+        meta.setTitle(str(facts.get("title") or facts.get("name") or layer_name))
+        licence = str(facts.get("licence") or "licence not stated on HDX")
+        meta.setLicenses([licence])
+        rights = [f"Publisher: {facts['organization']}"] if facts.get("organization") else []
+        if facts.get("licence_reading"):
+            rights.append(str(facts["licence_reading"]))
+        meta.setRights(rights)
+        lines = [f"HDX dataset: {facts.get('title') or facts.get('name')}", f"Publisher: {facts.get('organization') or 'not stated'}", f"Licence as HDX lists it: {licence}",
+                 f"File: {resource.get('name')} ({resource.get('format')})", f"Data last changed: {facts.get('last_modified') or 'not stated'}; dataset date: {facts.get('dataset_date') or 'not stated'}",
+                 f"Retrieved: {retrieved}", f"Dataset page: {facts.get('page_url') or 'https://data.humdata.org'}"]
+        if facts.get("caveats"):
+            lines.append(f"Caveats: {facts['caveats']}")
+        meta.setAbstract("\n".join(lines))
+        layer.setMetadata(meta)
+        return True
+    except Exception as _exc:
+        ht.log_event("swallowed_exception", tag="Tools", tool="hdx_write_layer_metadata", error_class=type(_exc).__name__, error=True)
+        return False
 
 
 def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
@@ -165,7 +252,9 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
     facts = fetch_result["dataset"]
     resource = fetch_result["resource"]
     label = layer_name or (str(resource.get("name") or facts.get("name") or "hdx_resource").rsplit(".", 1)[0])
-    result = add_layer_from_path(local_path, label, fetch_result.get("source_url"), None)
+    source_url = fetch_result.get("source_url")
+    result = add_layer_from_path(local_path, label, _hosted_label(facts.get("name") or "hdx", source_url) if source_url else None, None)
+    result = _scrub_file_address(result, source_url)
     if not isinstance(result, dict) or "error" in result:
         return result
     note = facts.get("licence_reading")
@@ -176,6 +265,8 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
                                                                     "attribution": f"{facts.get('organization') or 'The data owner'}, through the Humanitarian Data Exchange"}})
     if facts.get("archived"):
         result["archived_note"] = "HDX lists this dataset as archived: it may be out of date."
+    if result.get("layer_name"):
+        result["licence_recorded_on_layer"] = _write_layer_metadata(result["layer_name"], facts, resource, date.today().isoformat())
     return result
 
 

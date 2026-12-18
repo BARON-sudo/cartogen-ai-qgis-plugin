@@ -1134,3 +1134,46 @@ class TestMemoryToolsRefuseCoordinates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _ScriptedClient:
+    """Answers with the given messages in order; records the messages each call saw."""
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.seen = []
+
+    def complete(self, messages, tools=None, max_tokens=None):
+        self.seen.append([dict(m) for m in messages])
+        return {"message": self.replies.pop(0)}
+
+
+class TestBlankAnswerAfterToolsIsAskedAgain(unittest.TestCase):
+    """rc21 PC run, row C26 request 11 (2026-12-18): the tool ran and the model's last message was blank, so the person got no answer."""
+
+    TOOL_CALL: ClassVar[dict] = {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_layers", "arguments": "{}"}}]}
+
+    def _run(self, replies):
+        client = _ScriptedClient(replies)
+        agent = _make_bare_agent(client)
+        with patch.object(agent_mod.CartogenAi, "_apply_auto_model_selection", lambda self, q: None), \
+             patch.object(agent_mod.CartogenAi, "_execute_tool", lambda self, name, args: {"success": True, "layers": []}), \
+             patch("cartogen_ai.core.agent.agent_orchestrator.build_system_prompt", return_value="sys"), \
+             patch("cartogen_ai.core.agent.agent_orchestrator.TOOLS_SCHEMA", []):
+            return agent.run("Where are the significantly high pollution readings? (use pm25)"), client
+
+    def test_one_blank_reply_after_a_tool_gets_one_request_and_then_the_real_answer(self):
+        answer, client = self._run([self.TOOL_CALL, {"role": "assistant", "content": ""}, {"role": "assistant", "content": "Two districts are significant hot spots."}])
+        self.assertEqual(answer, "Two districts are significant hot spots.")
+        last = client.seen[-1]
+        self.assertEqual(last[-1]["content"], agent_mod.EMPTY_ANSWER_NUDGE)
+        self.assertFalse(any(m.get("role") == "assistant" and m.get("content") == "" for m in last), "the blank assistant message is left out of the history")
+
+    def test_a_second_blank_reply_ends_with_the_neutral_line_and_asks_only_once(self):
+        answer, client = self._run([self.TOOL_CALL, {"role": "assistant", "content": ""}, {"role": "assistant", "content": "  "}])
+        self.assertEqual(answer, agent_mod.EMPTY_RESPONSE_FALLBACK)
+        self.assertEqual(len(client.seen), 3)
+
+    def test_a_blank_reply_with_no_tool_run_is_not_asked_again(self):
+        answer, client = self._run([{"role": "assistant", "content": ""}])
+        self.assertEqual(answer, agent_mod.EMPTY_RESPONSE_FALLBACK)
+        self.assertEqual(len(client.seen), 1)

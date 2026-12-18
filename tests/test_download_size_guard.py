@@ -118,3 +118,54 @@ class TestGeoboundariesFailureNamesTheStage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestContentLengthProbe(unittest.TestCase):
+    """rc21 PC run, row C28 (2026-12-18): no large-download card on the first or the repeat request. A HEAD that gives no size ended the probe; a ranged GET is the fallback."""
+
+    @staticmethod
+    def _opener(replies):
+        """An opener whose open() answers per method with a headers dict, or raises when the entry is an exception."""
+        calls = []
+
+        def open_(req, timeout=None):
+            calls.append((req.get_method(), req.headers.get("Range")))
+            reply = replies[req.get_method()]
+            if isinstance(reply, Exception):
+                raise reply
+            resp = MagicMock()
+            resp.headers = reply
+            resp.__enter__ = lambda s: s
+            resp.__exit__ = lambda s, *a: False
+            return resp
+        opener = MagicMock()
+        opener.open = open_
+        return opener, calls
+
+    def test_head_with_a_length_is_enough(self):
+        opener, calls = self._opener({"HEAD": {"Content-Length": "5119846"}})
+        with patch.object(ht, "_build_safe_opener", return_value=opener):
+            self.assertEqual(ht._content_length("https://x.invalid/a"), 5119846)
+        self.assertEqual([c[0] for c in calls], ["HEAD"])
+
+    def test_a_head_without_a_length_falls_back_to_a_ranged_get(self):
+        opener, calls = self._opener({"HEAD": {}, "GET": {"Content-Range": "bytes 0-0/5119846", "Content-Length": "1"}})
+        with patch.object(ht, "_build_safe_opener", return_value=opener):
+            self.assertEqual(ht._content_length("https://x.invalid/a"), 5119846)      # the total, not the 1 byte that was sent
+        self.assertEqual(calls, [("HEAD", None), ("GET", "bytes=0-0")])
+
+    def test_a_refused_head_falls_back_and_a_server_that_ignores_range_gives_its_content_length(self):
+        opener, _ = self._opener({"HEAD": OSError("405"), "GET": {"Content-Length": "5119846"}})
+        with patch.object(ht, "_build_safe_opener", return_value=opener):
+            self.assertEqual(ht._content_length("https://x.invalid/a"), 5119846)
+
+    def test_no_size_anywhere_is_unknown_not_an_error(self):
+        opener, _ = self._opener({"HEAD": OSError("x"), "GET": {}})
+        with patch.object(ht, "_build_safe_opener", return_value=opener):
+            self.assertIsNone(ht._content_length("https://x.invalid/a"))
+
+    def test_the_size_helper_reads_the_total_of_a_content_range_and_ignores_junk(self):
+        self.assertEqual(ht._size_from_headers({"Content-Range": "bytes 0-0/77"}), 77)
+        self.assertIsNone(ht._size_from_headers({"Content-Range": "bytes 0-0/*"}))
+        self.assertIsNone(ht._size_from_headers({"Content-Length": "abc"}))
+        self.assertIsNone(ht._size_from_headers(None))

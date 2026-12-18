@@ -129,6 +129,9 @@ _HISTORY_DIGEST_MAX_CHARS = 600
 # claim with zero evidence, directly contradicting prompt rules 12/15 (never
 # state something as fact/success without a basis). Neutral instead.
 EMPTY_RESPONSE_FALLBACK = "The model returned an empty response for this turn."
+# Sent once when the model's final message is blank after tools ran this turn (row C26 request 11, rc21 PC run). It names no tool and no result, so it cannot steer the answer.
+EMPTY_ANSWER_NUDGE = ("You have not written an answer yet. Using the tool results above, answer the person's last question now in plain words: say what was found, what it rests on and its limits. "
+                      "If a tool failed or returned nothing, say that plainly.")
 # Code-level backstop for the tool-result narrative-mismatch bug: prompt rule 15
 # tells the model not to claim success/failure that contradicts its own last
 # tool result, but nothing enforced that in code. If any of these words appear
@@ -2390,6 +2393,7 @@ class CartogenAi:
         self._turn_calls = []
         self._turn_unverified_points = 0
         look_nudged = False
+        empty_nudged = False        # one-shot: a blank final reply after tool calls gets one request to answer (see EMPTY_ANSWER_NUDGE)
         # Tools whose call this turn did NOT run (waiting for the user's Confirm, or blocked) and
         # have not since succeeded -- feeds response_guard's unbacked-data warning below.
         turn_pending = []
@@ -2467,6 +2471,16 @@ class CartogenAi:
                     log_event("look_followup", tag="Agent", status="nudged", correlation_id=correlation_id)
                     messages.append({"role": "user", "content": nudge})
                     continue
+            if not tool_calls and turn_tool_log and not empty_nudged and self._reply_text(message) == EMPTY_RESPONSE_FALLBACK:
+                # rc21 PC run, row C26 request 11 (2026-12-18): 'Where are the significantly high pollution readings?' ended with the tool's work done and no
+                # answer: the model's last message was blank, and the person got the neutral empty-response line. The cause in that run was not seen (no model
+                # transcript was kept); a blank reply after tool results is a known provider behaviour. Ask once for the answer, with the blank message left out of
+                # the history (some providers reject an empty assistant turn); a second blank reply falls through to the neutral line below.
+                empty_nudged = True
+                messages.pop()
+                log_event("empty_answer_nudge", tag="Agent", status="nudged", correlation_id=correlation_id)
+                messages.append({"role": "user", "content": EMPTY_ANSWER_NUDGE})
+                continue
             if not tool_calls:
                 final_text = self._reply_text(message)
                 final_text = self._reconcile_final_text_with_tool_log(final_text, turn_tool_log)

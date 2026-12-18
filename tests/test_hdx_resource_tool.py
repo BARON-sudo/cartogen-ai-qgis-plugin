@@ -156,10 +156,38 @@ class TestMainPhaseAndRecord(unittest.TestCase):
                  "other_resources": [], "dataset": hr.dataset_facts({"title": "Some", "name": "some", "license_title": "Creative Commons Attribution International", "archived": True})}
         with patch.object(hr, "add_layer_from_path", return_value={"success": True, "layer_name": "a"}) as loader:
             out = hr.add_hdx_resource_layer_main_thread_phase(fetch, None)
-        self.assertEqual(loader.call_args.args[:3], ("/tmp/a.geojson", "a", HOSTED))
+        self.assertEqual(loader.call_args.args[:3], ("/tmp/a.geojson", "a", "hdx://some/a.geojson"))      # a label, never the file address
         self.assertTrue(out["licence_note"])
         self.assertIn("archived", out["archived_note"])
         self.assertEqual(out["source_record_override"]["licence"], "Creative Commons Attribution International")
+
+    def test_the_file_address_never_reaches_the_reply_even_when_the_loader_quotes_it(self):
+        """rc21 PC run, row C30: the reply and an error message showed the full HDX file address."""
+        signed = HOSTED + "?X-Amz-Signature=abc123"
+        fetch = {"success": True, "local_path": "/tmp/a.geojson", "source_url": signed, "resource": {"id": "a", "name": "a.geojson", "format": "GEOJSON"}, "other_resources": [],
+                 "dataset": hr.dataset_facts({"title": "Some", "name": "some", "license_title": "Creative Commons Attribution International"})}
+        quoted = {"error": f"Invalid layer: {signed} -- the downloaded file could not be read."}
+        with patch.object(hr, "add_layer_from_path", return_value=quoted):
+            out = hr.add_hdx_resource_layer_main_thread_phase(fetch, None)
+        self.assertNotIn("humdata.org/dataset/x/resource", json.dumps(out))
+        self.assertNotIn("X-Amz", json.dumps(out))
+        ok = {"success": True, "layer_name": "a", "note": f"from {HOSTED}"}
+        with patch.object(hr, "add_layer_from_path", return_value=ok):
+            out = hr.add_hdx_resource_layer_main_thread_phase(fetch, None)
+        self.assertNotIn("resource/r1/download", json.dumps(out))
+
+    def test_scrubbing_handles_nested_values_and_no_address(self):
+        self.assertEqual(hr._scrub_file_address({"a": [f"x {HOSTED} y"]}, HOSTED), {"a": ["x the HDX file y"]})
+        self.assertEqual(hr._scrub_file_address("keep", None), "keep")
+
+    def test_the_label_keeps_the_extension_the_loader_needs_and_drops_the_address(self):
+        self.assertEqual(hr._hosted_label("cod-ab-yem", HOSTED + "?sig=1"), "hdx://cod-ab-yem/a.geojson")
+
+    def test_a_download_failure_message_carries_no_file_address(self):
+        err = OSError("failed for " + HOSTED)
+        with patch.object(hr.ht._net, "describe_download_failure", return_value=f"The download failed: {HOSTED}"):
+            out = hr._scrub_file_address(f"The HDX file 'a' could not be downloaded: {hr.ht._net.describe_download_failure(err, HOSTED)}", HOSTED)
+        self.assertNotIn("data.humdata.org", out)
 
     def test_an_error_or_an_apply_card_passes_through_unchanged(self):
         for value in ({"error": "x"}, {"status": "PREVIEW_REQUIRED"}):
@@ -269,3 +297,36 @@ class TestOfficialFinderOverHttp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestIncidentDataWaitsForApply(unittest.TestCase):
+    """rc21 PC run, row C34 step 4 (2026-12-18): attacks on aid workers were plotted as points at once; the handling rules say to offer counts first."""
+
+    PKG: ClassVar[dict] = {"name": "sudan-aid-worker-incidents", "title": "Sudan: Aid Worker Security Database incidents", "organization": {"title": "Humanitarian Outcomes", "name": "awsd"},
+           "license_title": "Creative Commons Attribution for Intergovernmental Organisations", "resources": [res("r1", "incidents.geojson", "GeoJSON", size=900_000)]}
+
+    def test_the_matcher_knows_incident_datasets_and_leaves_others_alone(self):
+        self.assertTrue(hr.is_incident_dataset(self.PKG))
+        self.assertTrue(hr.is_incident_dataset({"title": "Ukraine: Attacks on Health Care", "name": "x", "organization": {"title": "Insecurity Insight"}}))
+        self.assertFalse(hr.is_incident_dataset({"title": "Yemen admin boundaries", "name": "cod-ab-yem", "organization": {"title": "OCHA"}}))
+        self.assertFalse(hr.is_incident_dataset(None))
+
+    def _run(self, confirmed):
+        body = json.dumps({"success": True, "result": self.PKG}).encode()
+        resp = type("R", (), {"__enter__": lambda s: s, "__exit__": lambda s, *a: False})()
+        with patch.object(hr.ht, "_qgis_urlopen", return_value=resp), patch.object(hr.ht, "_read_capped", return_value=body), \
+             patch.object(hr.ht, "_ask_threshold_bytes", return_value=50_000_000), patch.object(hr, "_prefetch_url_to_temp", return_value=("/tmp/x.geojson", True)) as fetch:
+            return hr.load_hdx_resource_network_phase("sudan-aid-worker-incidents", None, confirmed), fetch
+
+    def test_without_the_persons_apply_a_card_is_returned_and_nothing_is_downloaded(self):
+        out, fetch = self._run(False)
+        self.assertEqual(out["status"], "PREVIEW_REQUIRED")
+        self.assertIn("Counts per area and period", out["rationale"])
+        self.assertIn("Licence as HDX lists it", out["rationale"])
+        self.assertTrue(out["arguments"].get("confirmed"))
+        fetch.assert_not_called()
+
+    def test_with_the_persons_apply_the_file_is_loaded(self):
+        out, fetch = self._run(True)
+        self.assertTrue(out.get("success"), out)
+        fetch.assert_called_once()

@@ -1203,7 +1203,8 @@
    "session": "C",
    "title": "Ask the chat the twelve plain spatial-statistics questions as each persona",
    "covers": [
-    "r2-persona-wiring"
+    "r2-persona-wiring",
+    "blank-final-answer-asked-again"
    ],
    "needs": "QGIS and the plugin with a working model key",
    "starts_from": "A new project SAVED into results\\outputs\\C26-r2-routing\\ (the 2026-11-20 run left it unsaved, so no tool record exists for any of its requests) with smoke_districts_cases loaded (iface.addVectorLayer in the console: iface.addVectorLayer(r\"<bundle>\\3_test_files\\smoke_districts_cases.geojson\", \"smoke_districts_cases\", \"ogr\")); 'Save an evidence folder for each request' ticked; for each request, set the persona named in Settings (section 03 Primary), press OK and START A NEW CHAT before sending it (except request 5, which continues the chat of request 4). (<bundle> in a command is the full path of this unzipped package folder, the same one you typed in EVIDENCE_HOWTO.txt; keep the r and the quotes)",
@@ -1666,7 +1667,8 @@
    "session": "C",
    "title": "A large download waits for your Apply on a card",
    "covers": [
-    "large-download-apply-card"
+    "large-download-apply-card",
+    "download-size-probe-fallback"
    ],
    "needs": "QGIS and the plugin with a working model key; internet (one boundary file download)",
    "starts_from": "A new empty project; the plugin enabled; 'Save an evidence folder for each request' ticked. In Settings set 'Ask before downloads larger than' to 1 MB (the default is 50 MB), then OK.",
@@ -1701,7 +1703,8 @@
    "title": "One file of an HDX dataset is loaded with its licence and source kept",
    "covers": [
     "hdx-resource-loader",
-    "hdx-official-dataset-finder"
+    "hdx-official-dataset-finder",
+    "hdx-layer-licence-and-no-file-address"
    ],
    "needs": "QGIS and the plugin with a working model key; internet access to data.humdata.org",
    "starts_from": "A new empty project; the plugin enabled; 'Save an evidence folder for each request' ticked.",
@@ -1772,7 +1775,8 @@
    "id": "C34-security-finder",
    "title": "Published security, access and attack data is found, with handling rules, and nothing is invented",
    "covers": [
-    "hdx-security-finder"
+    "hdx-security-finder",
+    "security-data-answer-first-and-incident-card"
    ],
    "needs": "QGIS and the plugin with a working model key; internet access to data.humdata.org",
    "starts_from": "A new empty project; the plugin enabled; 'Save an evidence folder for each request' ticked.",

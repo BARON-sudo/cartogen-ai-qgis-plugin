@@ -4977,6 +4977,77 @@
   ],
   "hand_verified": "not hand-tested; offline tests with fakes, and the QGIS half in the CI live job only (written without a local QGIS); not yet run on Windows, with the Claude app, or with the page viewer window",
   "hand_row": "none: this is test tooling; its proof is the first rows of the next PC run (docs/plans/PLAN-093-scripted-row-setup.md)"
+ },
+ {
+  "id": "download-size-probe-fallback",
+  "feature": "the size check before a boundary, footprint or HDX download asks HEAD first and, when HEAD fails or carries no Content-Length, a one-byte ranged GET whose headers (Content-Range total, else Content-Length) are read and whose body is never read, so the large-download Apply card no longer depends on how a server treats HEAD",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/humanitarian_tools.py",
+   "docs/plans/PLAN-094-rc21-pc-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_download_size_guard.py::TestContentLengthProbe::test_a_head_without_a_length_falls_back_to_a_ranged_get",
+   "tests/test_download_size_guard.py::TestContentLengthProbe::test_a_refused_head_falls_back_and_a_server_that_ignores_range_gives_its_content_length",
+   "tests/test_download_size_guard.py::TestContentLengthProbe::test_no_size_anywhere_is_unknown_not_an_error"
+  ],
+  "hand_verified": "not verified: offline tests (and CI-live for the metadata) only; the rc21 PC run's own cause was not seen in a log, so this closes the code paths that could produce the report",
+  "hand_row": "C28-large-download-card"
+ },
+ {
+  "id": "hdx-layer-licence-and-no-file-address",
+  "feature": "a layer loaded by load_hdx_resource carries the dataset's licence as HDX lists it, the publisher, dates, caveats and the dataset page in its own QGIS metadata (Layer Properties > Information), and no HDX file address reaches a reply or an error (the loader is given an hdx://dataset/file label, the result is scrubbed, and search_hdx_datasets lists no address for a file HDX hosts)",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/hdx_resource_tool.py",
+   "src/cartogen_ai/core/agent/tools/humanitarian_tools.py",
+   "docs/plans/PLAN-094-rc21-pc-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_hdx_resource_tool.py::TestMainPhaseAndRecord::test_the_file_address_never_reaches_the_reply_even_when_the_loader_quotes_it",
+   "tests/test_hdx_resource_tool.py::TestMainPhaseAndRecord::test_the_label_keeps_the_extension_the_loader_needs_and_drops_the_address",
+   "tests/test_hdx_resource_metadata_live.py::TestHdxLayerKeepsItsLicence::test_licence_publisher_and_dates_are_in_the_layer_metadata_and_the_address_is_not_in_the_reply"
+  ],
+  "hand_verified": "not verified: offline tests (and CI-live for the metadata) only; the rc21 PC run's own cause was not seen in a log, so this closes the code paths that could produce the report",
+  "hand_row": "C30-hdx-resource"
+ },
+ {
+  "id": "security-data-answer-first-and-incident-card",
+  "feature": "find_hdx_security_datasets is called with no country when the person names none and answers (with a note that it is HDX as a whole) instead of asking for an area; load_hdx_resource of an incident-level dataset (attacks on aid workers or health care, reported security incidents) returns an Apply card that names the counts-first handling, the licence and the size, and only the person's Apply loads it",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/hdx_security_finder.py",
+   "src/cartogen_ai/core/agent/tools/hdx_resource_tool.py",
+   "docs/plans/PLAN-094-rc21-pc-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_hdx_security_finder.py::TestNoCountryIsNotAReasonToAsk::test_the_description_says_the_country_is_optional_and_not_to_ask_for_one",
+   "tests/test_hdx_security_finder.py::TestNoCountryIsNotAReasonToAsk::test_a_search_with_no_country_says_it_is_global_and_to_answer_first",
+   "tests/test_hdx_resource_tool.py::TestIncidentDataWaitsForApply::test_without_the_persons_apply_a_card_is_returned_and_nothing_is_downloaded",
+   "tests/test_hdx_resource_tool.py::TestIncidentDataWaitsForApply::test_with_the_persons_apply_the_file_is_loaded"
+  ],
+  "hand_verified": "not verified: offline tests (and CI-live for the metadata) only; the rc21 PC run's own cause was not seen in a log, so this closes the code paths that could produce the report",
+  "hand_row": "C34-security-finder"
+ },
+ {
+  "id": "blank-final-answer-asked-again",
+  "feature": "when the model's final message is blank after tools ran in the turn, the loop asks once for the answer (the blank message is left out of the history); a second blank ends with the neutral empty-response line, and a blank with no tool run is not asked again",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-094-rc21-pc-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_agent_runner.py::TestBlankAnswerAfterToolsIsAskedAgain::test_one_blank_reply_after_a_tool_gets_one_request_and_then_the_real_answer",
+   "tests/test_agent_runner.py::TestBlankAnswerAfterToolsIsAskedAgain::test_a_second_blank_reply_ends_with_the_neutral_line_and_asks_only_once",
+   "tests/test_agent_runner.py::TestBlankAnswerAfterToolsIsAskedAgain::test_a_blank_reply_with_no_tool_run_is_not_asked_again"
+  ],
+  "hand_verified": "not verified: offline tests (and CI-live for the metadata) only; the rc21 PC run's own cause was not seen in a log, so this closes the code paths that could produce the report",
+  "hand_row": "C26-r2-routing"
  }
 ]
 }
