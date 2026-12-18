@@ -86,6 +86,19 @@ BOUNDARY_NO_SUBSTITUTE = (" Do NOT substitute anything for the missing boundarie
                           "offer to try the other source or to load a boundary file they already have (add_layer_from_path).")
 
 
+# Hosts whose files load_hdx_resource may fetch (kept in step with hdx_resource_tool.HDX_FILE_HOST / HOT_EXPORT_HOST; tests/test_hdx_resource_tool.py checks they agree).
+_HDX_FETCH_HOSTS = ("data.humdata.org", "production-raw-data-api.s3.amazonaws.com")
+
+
+def _hosted_url(url):
+    """True when `url` is an https file address on a host load_hdx_resource may fetch from (HDX or HOT's export bucket). Exact host match, so look-alikes fail. Pure."""
+    try:
+        parsed = urllib.parse.urlparse(str(url or ""))
+        return parsed.scheme == "https" and (parsed.hostname or "").lower() in _HDX_FETCH_HOSTS and not parsed.username and parsed.port in (None, 443)
+    except ValueError:
+        return False
+
+
 @register_tool("search_hdx_datasets", "Search Humanitarian Data Exchange (HDX) for datasets by query. Results are ranked: each has a score and plain reasons about its licence "
                "(open, none stated, not open), how recently it changed and whether it lists the country asked for and has a usable file. Pass country (name or ISO3) to prefer data sets about it.",
                {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}, "country": {"type": "string", "description": "Optional country name or ISO3 code; data sets that list it rank higher."}}, "required": ["query"]})
@@ -114,10 +127,10 @@ def search_hdx_datasets(query: str, limit: int = 5, country: str | None = None):
             for item in dataset_ranking.rank(results, country=country, query=query)[:want]:
                 resources = [
                     {"id": r.get("id"), "name": r.get("name"), "format": r.get("format"), "size_bytes": r.get("size"), "last_modified": r.get("last_modified"),
-                     "hdx_hosted": str(r.get("url") or "").startswith("https://data.humdata.org/"),
+                     "hdx_hosted": _hosted_url(r.get("url")),
                      # A file HDX hosts never gets its address shown to the model (rc21 run, row C30: the reply quoted it); load_hdx_resource reads it from HDX's own record.
                      # A link to another site is the one address that is given, so the person can open it themselves.
-                     **({} if str(r.get("url") or "").startswith("https://data.humdata.org/") else {"url": r.get("url")})}
+                     **({} if _hosted_url(r.get("url")) else {"url": r.get("url")})}
                     for r in item.get("resources", [])
                     if r.get("format", "").lower() in ("geojson", "csv", "shp", "zip", "kml", "gpkg", "geotiff", "xlsx", "zipped shapefile", "geopackage")
                 ]
