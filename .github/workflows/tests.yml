@@ -203,6 +203,8 @@ jobs:
           --health-retries 12
     env:
       QT_QPA_PLATFORM: offscreen
+      CARTOGEN_LIVE_SCENARIOS: "1"
+      CARTOGEN_L1_LIVE: "1"
       QGIS_TAG: ${{ matrix.qgis_label }}
       CARTOGEN_TEST_PG_HOST: postgis
       CARTOGEN_TEST_PG_PORT: "5432"
