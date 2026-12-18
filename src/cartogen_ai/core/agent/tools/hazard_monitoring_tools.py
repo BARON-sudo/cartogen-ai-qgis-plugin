@@ -817,7 +817,7 @@ DASHBOARD_EARTHQUAKE_MIN_MAGNITUDE = 4.5
 
 # Sources defined in modules that import THIS one (event_data_tools -> earthquakes) register here instead of being imported, which would be an import
 # cycle (tests/test_import_architecture.py). key -> (network phase fn(bbox), layer phase fn(fetch_result)); both are looked up when called.
-_EXTRA_DASHBOARD_SOURCES = {}
+_EXTRA_DASHBOARD_SOURCES: dict[str, tuple] = {}
 
 
 def register_dashboard_source(key, network_phase, layer_phase):
