@@ -52,6 +52,11 @@ include = [
 # imports fine and then fails at first use (audit F30, #166). The QGIS ZIP packages by traversal and was never affected.
 "cartogen_ai.core.agent" = ["task_register.json"]
 "cartogen_ai.core.validators" = ["contracts/*.json"]
+# External audit of 1.20.0 (2026-12-18, P2): the three lines above left 22 of the 25 runtime JSON files out of the wheel (routing dictionaries,
+# persona definitions, algorithm indexes, data-source metadata). Several readers return an empty fallback when their file is missing, so the
+# development tree passes while a wheel install silently loses routing and personas. Every JSON under the package tree is now declared;
+# tests/test_wheel_resources.py builds the wheel and compares it with the tree so a new JSON file cannot be left out again.
+"*" = ["*.json"]
 
 [tool.ruff]
 line-length = 120

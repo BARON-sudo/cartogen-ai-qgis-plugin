@@ -335,7 +335,7 @@ def extract_features_from_imagery(raster_layer, output_layer_name=None, min_area
                      "QGIS is open can fail with 'PermissionError: [WinError 5] Access is denied' on a "
                      "locked file (confirmed in real use, see docs/archive/SAM_IMAGERY_EXTRACTION_SPEC.md). Close "
                      "QGIS completely, then install via qpip on next launch or in the OSGeo4W Shell: "
-                     "python -m pip install ultralytics -- then reopen QGIS."
+                     "python -m pip install -r requirements-imagery.txt (in the plugin folder) or python -m pip install ultralytics -- then reopen QGIS."
         }
 
     try:

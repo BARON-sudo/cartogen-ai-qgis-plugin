@@ -877,6 +877,8 @@ Install them either:
 Everything else works without them — a missing optional package degrades that one
 feature with a clear error message rather than breaking the plugin.
 
+Imagery feature extraction needs `ultralytics` (which pulls in `torch`, and is AGPL-3.0 upstream). It is not in `requirements.txt`; install it on purpose with `python -m pip install -r requirements-imagery.txt`.
+
 **Install optional dependencies with QGIS fully closed, not while it's running.** A package install
 that replaces a module QGIS already has loaded — most likely with the heavier
 `extract_features_from_imagery` dependency group, which shares `jinja2`/`markupsafe` with `folium` —

@@ -1,1 +1,5 @@
-litellm[proxy]
+# Pinned (external audit of 1.20.0, 2026-12-18: an unpinned `litellm[proxy]` installs whatever is newest on the day, including unreviewed
+# releases). 1.114.1 is the newest release on PyPI on that date; it has NOT been run against this gateway's litellm_config.yaml here, so
+# test it before deploying, then bump deliberately. Lock the transitive dependencies with `pip-compile --generate-hashes` and scan the lock
+# file (pip-audit) in the deployment pipeline; that is not done yet.
+litellm[proxy]==1.114.1
