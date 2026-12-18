@@ -23,6 +23,28 @@ class TestDuplicates(unittest.TestCase):
             self.assertIsNone(g.record_call("update_task", {"id": "1"}, False))
 
 
+class TestReadAfterChange(unittest.TestCase):
+    """2026-12-18 Yemen report: re-reading provenance after the layer was changed ended the run as a loop."""
+
+    def test_rereading_after_a_state_change_is_not_a_duplicate(self):
+        g = lg.LoopGuard()
+        args = {"layer_name": "ipc"}
+        self.assertIsNone(g.record_call("get_provenance_record", args, False, operation_type="READ"))
+        self.assertIsNone(g.record_call("get_provenance_record", args, False, operation_type="READ"))
+        self.assertIsNone(g.record_call("apply_labels", {"layer": "ipc"}, False, operation_type="MODIFY"))
+        self.assertIsNone(g.record_call("get_provenance_record", args, False, operation_type="READ"))
+        self.assertIsNone(g.record_call("get_provenance_record", args, False, operation_type="READ"))
+
+    def test_rereading_with_no_change_still_stops_with_a_hint(self):
+        g = lg.LoopGuard()
+        args = {"layer_name": "ipc"}
+        stop = None
+        for _ in range(3):
+            stop = g.record_call("get_provenance_record", args, False, operation_type="READ")
+        self.assertEqual(stop["reason"], "duplicate_call")
+        self.assertIn("go on to the next step", stop["detail"])
+
+
 class TestFailures(unittest.TestCase):
     def test_three_failures_in_a_row_of_one_tool_stop(self):
         g = lg.LoopGuard()

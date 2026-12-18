@@ -22,6 +22,8 @@ DUPLICATE_HINTS = {
     "list_layout_items": "its answer does not change between calls; the next step is the tool that adds what was asked for "
                          "(add_layout_elevation_profile, add_layout_chart, add_layout_item)",
     "list_layouts": "its answer does not change between calls; pick the layout from it and go on to the next step",
+    "get_provenance_record": "the record only changes when a layer is changed, so reading it again shows nothing new; use what it "
+                             "already returned (sources, lineage, result_checks) and go on to the next step",
 }
 
 
@@ -53,6 +55,7 @@ class LoopGuard:
         self.max_failures = max_failures
         self.stall_rounds = stall_rounds
         self._seen = {}
+        self._read_keys = set()  # keys of read-only calls, forgotten when the project state changes
         self._consecutive = {}
         self._failures = 0
         self._rounds_without_progress = 0
@@ -67,6 +70,8 @@ class LoopGuard:
         key = call_key(name, arguments)
         if name not in EXEMPT_FROM_DUPLICATES:
             self._seen[key] = self._seen.get(key, 0) + 1
+            if operation_type == "READ":
+                self._read_keys.add(key)
             if self._seen[key] >= self.max_identical_calls and self.stop is None:
                 self.stop = {"reason": "duplicate_call", "detail": duplicate_detail(name, self._seen[key])}
         if is_error:
@@ -82,6 +87,12 @@ class LoopGuard:
             self.done.append(name)
             if operation_type in STATE_CHANGING:
                 self._round_progress = True
+                # A read-only call (get_provenance_record, get_layer_sensitivity...) answers differently after a layer was changed, so
+                # re-reading it to check the change is not a loop (2026-12-18 Yemen report: the provenance re-check after labelling and
+                # a PyQGIS edit was counted with the earlier reads and ended the run as 'NOT complete').
+                for k in self._read_keys:
+                    self._seen.pop(k, None)
+                self._read_keys.clear()
         return self.stop
 
     def end_round(self):
