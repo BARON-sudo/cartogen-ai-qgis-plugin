@@ -203,6 +203,7 @@ jobs:
           --health-retries 12
     env:
       QT_QPA_PLATFORM: offscreen
+      CARTOGEN_LIVE_SCENARIOS: "1"   # TEMPORARY for the first run of tests/test_l2_l6_chat_path_live.py; remove before merge
       QGIS_TAG: ${{ matrix.qgis_label }}
       CARTOGEN_TEST_PG_HOST: postgis
       CARTOGEN_TEST_PG_PORT: "5432"
