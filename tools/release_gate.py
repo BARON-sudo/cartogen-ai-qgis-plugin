@@ -48,8 +48,8 @@ def evaluate(check_runs, required=REQUIRED_CHECKS):
 def fetch_check_runs(repo, sha):
     runs, page = [], 1
     while True:
-        out = subprocess.run(  # noqa: S603, S607 -- fixed argv, values passed as separate arguments
-            ["gh", "api", "-X", "GET", f"repos/{repo}/commits/{sha}/check-runs", "-f", "per_page=100", "-f", f"page={page}"],
+        out = subprocess.run(  # noqa: S603 -- fixed argv, values passed as separate arguments
+            ["gh", "api", "-X", "GET", f"repos/{repo}/commits/{sha}/check-runs", "-f", "per_page=100", "-f", f"page={page}"],  # noqa: S607
             capture_output=True, text=True, check=True)
         batch = json.loads(out.stdout)
         runs.extend(batch.get("check_runs", []))

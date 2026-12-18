@@ -148,6 +148,8 @@ _SAFE_EVENT_FIELDS = {
     "os", "os_release", "arch", "python", "qgis", "qt", "gdal", "findings",
     # cli_bridge flag fallback (PLAN-053 stage 2): the names of command-line OPTIONS a CLI rejected (never their values) and the CLI's own version line.
     "flags", "cli_version",
+    # log_exception: where in the plugin's code an exception was raised (file name, line number, function name). Never the message.
+    "site",
 }
 
 
@@ -167,6 +169,27 @@ def log_event(event: str, tag: str = TAG, error=False, **fields) -> None:
         parts.append(f"{key}={value}")
     line = " ".join(parts)
     (log_error if error else log_info)(line, tag=tag)
+
+
+def exception_site(exc):
+    """`file.py:123 in function` for the innermost frame of `exc`'s traceback, or "" when it has none. Names code, never data: an
+    exception's own text can hold a prompt, a path or a coordinate, its frame location cannot."""
+    tb = getattr(exc, "__traceback__", None)
+    if tb is None:
+        return ""
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    code = tb.tb_frame.f_code
+    return f"{code.co_filename.replace(chr(92), '/').rsplit('/', 1)[-1]}:{tb.tb_lineno} in {code.co_name}"
+
+
+def log_exception(event: str, exc: BaseException, tag: str = TAG) -> None:
+    """The structured replacement for `traceback.print_exc()`: logs the exception CLASS and the code site, nothing else.
+
+    External audit of 1.20.0 (2026-12-18): five call sites printed the full traceback to stderr, bypassing this module's metadata-only
+    rule. A traceback prints the exception message, and a message can quote model output, a file path or a feature attribute (the same
+    reason core/logger.py never logs tool results). The class plus `exception_site` is what a developer needs to find the line."""
+    log_event(event, tag=tag, error=True, error_class=type(exc).__name__, site=exception_site(exc))
 
 
 def startup_state_fields(read_setting):

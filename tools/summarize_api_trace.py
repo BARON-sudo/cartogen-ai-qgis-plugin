@@ -5,7 +5,7 @@ one request, a failed call).
 
     python tools/summarize_api_trace.py <folder-or-file> [--loop-threshold 6] [--show-turn TURN_ID]
 
-<folder> is the 'cartogen_api_trace' folder next to the project (or in the QGIS profile folder for an unsaved project). The trace holds raw
+<folder> is '<QGIS profile>/cartogen_ai/api_trace' (older versions wrote a 'cartogen_api_trace' folder next to the project; point this at that folder to read an old trace). The trace holds raw
 prompts and replies; this summary does not print message text except with --show-turn, which prints the calls of one request in order
 (message roles, tool calls and a short preview). Check the output before you paste it anywhere."""
 import argparse
@@ -30,7 +30,7 @@ def main():
     args = parser.parse_args()
     records = read_records(args.path)
     if not records:
-        sys.exit("No model calls found. Is the setting on, and is this the cartogen_api_trace folder?")
+        sys.exit("No model calls found. Is the setting on, and is this the api_trace folder?")
     rows, flags = summarize(records, args.loop_threshold)
     print(f"{len(records)} model calls in {len(rows)} request(s)\n")
     print(f"{'turn':>10} {'calls':>5} {'in_tok':>8} {'cached':>7} {'out_tok':>7} {'sys_chars':>9} {'tools':>5}  tools called")

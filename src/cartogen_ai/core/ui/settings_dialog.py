@@ -162,10 +162,11 @@ class CartogenAiSettingsDialog(QDialog):
         self.api_trace_checkbox = QCheckBox("Record every model request and reply to a local folder (diagnostics)")
         self.api_trace_checkbox.setChecked(bool(self.settings.value(SETTINGS_API_TRACE_ENABLED, False, type=bool)))
         self.api_trace_checkbox.setToolTip(
-            "When on, every call to the model provider is written as one line to 'cartogen_api_trace/api_calls_<date>.jsonl' next to "
-            "the project (or in the QGIS profile folder for an unsaved project): the system instruction (kept once per distinct text), "
-            "the messages sent, the tool names offered, the reply and the token usage. It holds RAW text, including layer and field "
-            "names, attribute values and tool results, so check the folder before you share it. Nothing is uploaded. "
+            "When on, every call to the model provider is written as one line to 'api_calls_<date>.jsonl' in a private folder of your "
+            "QGIS user profile ('<profile>/cartogen_ai/api_trace', readable by your account only), not next to your project. It holds the "
+            "system instruction (kept once per distinct text), the messages sent, the tool names offered, the reply and the token usage: "
+            "RAW text, including layer and field names, attribute values and tool results, so do not share the folder. Files older than "
+            "7 days are deleted each time a trace starts; delete the folder yourself to purge it at once. Nothing is uploaded. "
             "Off by default. Use tools/summarize_api_trace.py to read it.")
         diag_col.addWidget(self.api_trace_checkbox)
 
