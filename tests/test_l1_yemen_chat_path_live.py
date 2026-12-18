@@ -71,6 +71,14 @@ class TestL1ThroughTheChatPath(unittest.TestCase):
               "| boundary: geom", QgsWkbTypes.displayString(bl.wkbType()), "n", bl.featureCount(), "crs", bl.crs().authid(), "extent", bl.extent().toString(2))
         self.assertGreater(p.mapLayersByName(fac)[0].featureCount(), 1000)
 
+        import processing
+        from qgis.core import QgsFeatureRequest
+        raw = processing.run("native:countpointsinpolygon", {"POLYGONS": bl, "POINTS": fl, "FIELD": "n", "OUTPUT": "memory:"})["OUTPUT"]
+        print("[L1] direct count on the raw layers:", sorted(f["n"] for f in raw.getFeatures()), "| invalid boundary parts:", sum(1 for f in bl.getFeatures() if not f.geometry().isGeosValid()),
+              "| fields of the facility layer:", [f.name() for f in fl.fields()][:8], "| first point:", next(fl.getFeatures()).geometry().asWkt(4))
+        fixed = processing.run("native:fixgeometries", {"INPUT": bl, "METHOD": 1, "OUTPUT": "memory:"})["OUTPUT"]
+        fx = processing.run("native:countpointsinpolygon", {"POLYGONS": fixed, "POINTS": fl, "FIELD": "n", "OUTPUT": "memory:"})["OUTPUT"]
+        print("[L1] direct count after fixgeometries:", sorted(f["n"] for f in fx.getFeatures()))
         r = self.call(agent, "run_allowlisted_processing_algorithm", alg_id="native:countpointsinpolygon",
                       params={"POLYGONS": bnd, "POINTS": fac, "FIELD": "facilities"}, new_layer_name="YEM_facilities_by_adm1")
         self.assertTrue(isinstance(r, dict) and not r.get("error"), r)
