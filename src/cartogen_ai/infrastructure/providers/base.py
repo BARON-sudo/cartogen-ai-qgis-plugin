@@ -77,6 +77,33 @@ def _quota_will_not_clear(response):
     return bool(delay and float(delay.group(1)) > 120)
 
 
+def wait_unless_stopped(seconds, step=0.25):
+    """Sleeps up to `seconds` but wakes as soon as the user presses Stop. Returns True when the wait was cut short by Stop.
+    Why: a rate-limit backoff is 10-60 s of time.sleep, and the Stop button did nothing until it ended -- the turn looked frozen."""
+    if _user_stopped():
+        return True
+    if not _stop_watch_registered():
+        time.sleep(seconds)            # nothing can press Stop (headless/test run): one plain sleep
+        return False
+    remaining = float(seconds)
+    while remaining > 0:
+        if _user_stopped():
+            return True
+        nap = min(step, remaining)
+        time.sleep(nap)
+        remaining -= nap
+    return _user_stopped()
+
+
+def _stop_watch_registered():
+    try:
+        from ...core import cancel_signal
+        return cancel_signal._state.get("should_stop") is not None
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="_stop_watch_registered", error_class=type(_exc).__name__, error=True)
+        return False
+
+
 def _user_stopped():
     """True once the user pressed Stop: a request that was dropped for that reason must not be retried."""
     try:
@@ -105,19 +132,17 @@ def _request_with_retry(send, timeout, max_retries):
             response = send()
         except RequestException as e:
             last_exc = e
-            if attempt < max_retries and not _user_stopped():
-                time.sleep(DEFAULT_BACKOFF_SECONDS * (attempt + 1))
+            if attempt < max_retries and not wait_unless_stopped(DEFAULT_BACKOFF_SECONDS * (attempt + 1)):
                 continue
             raise
         if response.status_code == 429:
             if _quota_will_not_clear(response):
                 return response
-            if attempt < RATE_LIMIT_MAX_RETRIES:
-                time.sleep(RATE_LIMIT_BACKOFF_SECONDS * (attempt + 1))
+            if attempt < RATE_LIMIT_MAX_RETRIES and not wait_unless_stopped(RATE_LIMIT_BACKOFF_SECONDS * (attempt + 1)):
                 continue
             return response
-        if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
-            time.sleep(DEFAULT_BACKOFF_SECONDS * (attempt + 1))
+        if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries \
+                and not wait_unless_stopped(DEFAULT_BACKOFF_SECONDS * (attempt + 1)):
             continue
         return response
     raise last_exc

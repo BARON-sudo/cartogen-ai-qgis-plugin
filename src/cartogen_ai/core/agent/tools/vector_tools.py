@@ -817,6 +817,28 @@ def archive_source(local_path, ext):
     return local_path
 
 
+def _keep_downloaded_archive(local_path, source):
+    """A downloaded zip is deleted as soon as the layer is added (this function's `finally`, and the orchestrator's two-phase cleanup), but a layer opened through
+    /vsizip/ re-reads that zip every time features are asked for, so it showed its feature count (read once at open) and then ZERO features: found 2026-12-18 by driving
+    L1 through the chat path in CI (tests/test_l1_yemen_chat_path_live.py): the 4,199 HOT health facilities counted 0 in every governorate, `next(layer.getFeatures())`
+    raised StopIteration. The archive is unpacked into its own folder that stays for the session and the layer reads the unpacked file. Only for a DOWNLOADED zip; a zip the
+    person points at on disk stays where it is. Returns the unpacked path, or `source` unchanged if the unpacking fails (then behaviour is as before)."""
+    import tempfile
+    import zipfile
+    try:
+        member = source[len("/vsizip/" + str(local_path).replace("\\", "/")):].lstrip("/")
+        if not member:
+            return source
+        folder = tempfile.mkdtemp(prefix="cartogen_dl_")
+        with zipfile.ZipFile(local_path) as z:
+            z.extractall(folder)       # zipfile drops absolute and ".." parts of a member name, so nothing lands outside `folder`
+        unpacked = os.path.join(folder, *member.split("/"))
+        return unpacked if os.path.isfile(unpacked) else source
+    except (OSError, zipfile.BadZipFile, ValueError) as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="_keep_downloaded_archive", error_class=type(_exc).__name__, error=True)
+        return source
+
+
 def _other_sublayers_note(layer):
     """When a vector file holds several layers, say so: the first was opened and the user may have meant another (coverage audit
     2026-10-14, 'choose one layer inside a multi-layer container'). Never raises; None when there is nothing to add."""
@@ -885,6 +907,8 @@ def add_layer_from_path(file_path, layer_name=None, source_label=None, sublayer=
                     layer = mesh
         else:
             source = archive_source(local_path, ext)
+            if downloaded and ext == ".zip" and source.startswith("/vsizip/"):
+                source = _keep_downloaded_archive(local_path, source)
             layer = QgsVectorLayer(source, name, "ogr")
             if layer_name is None and source != local_path and layer.isValid():
                 layer.setName(os.path.splitext(os.path.basename(clean_path.rstrip("/")))[0] or "layer")

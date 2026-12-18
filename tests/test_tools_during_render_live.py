@@ -1,0 +1,116 @@
+"""Live check (real QGIS): tools run on the GUI thread while the canvas renders the same layers on worker threads.
+
+2026-12-18: QGIS froze for good when field_statistics read a stack of virtual layers while the canvas drew them (PLAN-097). That test covers
+the one chain; this one sweeps the everyday read, select, style, label and geoprocessing tools over a LIVE virtual layer (the kind the plugin
+still creates) that is labelled and graduated and being drawn by background render jobs. A tool that takes a lock the renderer holds shows up
+here as a watchdog dump of every thread's stack instead of a CI job that never ends."""
+import faulthandler
+import sys
+import time
+import unittest
+
+try:
+    from qgis.core import (QgsFeature, QgsGeometry, QgsMapRendererParallelJob, QgsMapSettings, QgsPalLayerSettings, QgsProject,
+                           QgsVectorLayer, QgsVectorLayerSimpleLabeling)
+    from qgis.PyQt.QtCore import QSize
+    from qgis.PyQt.QtGui import QColor
+    QGIS_AVAILABLE = True
+except ImportError:
+    QGIS_AVAILABLE = False
+
+WATCHDOG_SECONDS = 240
+SLOW_SECONDS = 120
+
+
+@unittest.skipUnless(QGIS_AVAILABLE, "needs a real QGIS")
+class TestToolsDuringRender(unittest.TestCase):
+    def setUp(self):
+        self.project = QgsProject.instance()
+        self.project.removeAllMapLayers()
+
+    def tearDown(self):
+        faulthandler.cancel_dump_traceback_later()
+        self.project.removeAllMapLayers()
+
+    def _build(self):
+        from cartogen_ai.core.agent.tools.data_layer_tools import create_virtual_layer
+        from cartogen_ai.core.agent.tools import styling_tools
+        poly = QgsVectorLayer("Polygon?crs=EPSG:4326&field=pcode:string&field=name:string", "bnd", "memory")
+        feats = []
+        for i in range(20):
+            f = QgsFeature(poly.fields())
+            f.setGeometry(QgsGeometry.fromWkt(f"POLYGON(({i} 0,{i + 1} 0,{i + 1} 1,{i} 1,{i} 0))"))
+            f.setAttributes([f"P{i:02d}", f"name{i}"])
+            feats.append(f)
+        poly.dataProvider().addFeatures(feats)
+        table = QgsVectorLayer("None?field=code:string&field=value:double", "tbl", "memory")
+        rows = []
+        for i in range(20):
+            f = QgsFeature(table.fields())
+            f.setAttributes([f"P{i:02d}", float(i * 3)])
+            rows.append(f)
+        table.dataProvider().addFeatures(rows)
+        for layer in (poly, table):
+            self.project.addMapLayer(layer)
+        made = create_virtual_layer("joined", 'SELECT b.geometry AS geometry, b.pcode, b.name, t.value FROM "bnd" b LEFT JOIN "tbl" t ON b.pcode = t.code', "geometry")
+        self.assertTrue(made.get("success"), made)
+        layer = self.project.mapLayersByName("joined")[0]
+        settings = QgsPalLayerSettings()
+        settings.fieldName = "name"
+        layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+        layer.setLabelsEnabled(True)
+        styled = styling_tools.apply_graduated_style("joined", "value")
+        self.assertIsInstance(styled, dict)
+        return layer
+
+    def _calls(self):
+        from cartogen_ai.core.agent.tools import registry
+        import cartogen_ai.core.agent.tools  # noqa: F401  -- registers every tool
+        reg = registry.TOOL_REGISTRY
+        return [
+            ("field_statistics", lambda: reg["field_statistics"]("joined", "value"), True),
+            ("get_feature_count", lambda: reg["get_feature_count"]("joined"), True),
+            ("get_attributes", lambda: reg["get_attributes"]("joined"), False),
+            ("run_query", lambda: reg["run_query"]("joined", '"value" > 10'), False),
+            ("get_layer_extent", lambda: reg["get_layer_extent"]("joined"), False),
+            ("select_by_expression", lambda: reg["select_by_expression"]("joined", '"value" > 30'), False),
+            ("clear_selection", lambda: reg["clear_selection"]("joined"), False),
+            ("centroid", lambda: reg["centroid"]("joined"), False),
+            ("dissolve_layer", lambda: reg["dissolve_layer"]("joined"), False),
+            ("buffer_analysis", lambda: reg["buffer_analysis"]("joined", 0.1), False),
+            ("apply_labels", lambda: reg["apply_labels"]("joined", "name"), False),
+            ("apply_graduated_style", lambda: reg["apply_graduated_style"]("joined", "value"), False),
+            ("execute_read_only_sql", lambda: reg["execute_read_only_sql"]('SELECT name, value FROM "joined" WHERE value > 5'), False),
+        ]
+
+    def test_everyday_tools_do_not_block_against_background_renders(self):
+        layer = self._build()
+        ms = QgsMapSettings()
+        ms.setLayers([layer])
+        ms.setOutputSize(QSize(1200, 800))
+        ms.setExtent(layer.extent())
+        ms.setBackgroundColor(QColor("white"))
+        faulthandler.dump_traceback_later(WATCHDOG_SECONDS, exit=True, file=sys.stderr)
+        started = time.monotonic()
+        failures = []
+        for _round in range(6):
+            jobs = [QgsMapRendererParallelJob(ms) for _ in range(4)]
+            for job in jobs:
+                job.start()
+            for name, call, must_succeed in self._calls():
+                result = call()
+                self.assertIsInstance(result, (dict, list), name)      # get_attributes returns the field list itself
+                if must_succeed and isinstance(result, dict) and result.get("error"):
+                    failures.append((name, result["error"]))
+            for job in jobs:
+                job.waitForFinished()
+            for out in [lyr for lyr in self.project.mapLayers().values() if lyr.name() not in ("bnd", "tbl", "joined")]:
+                self.project.removeMapLayer(out.id())      # tool outputs from this round
+            ms.setLayers([self.project.mapLayersByName("joined")[0]])
+        faulthandler.cancel_dump_traceback_later()
+        self.assertEqual(failures, [])
+        self.assertLess(time.monotonic() - started, SLOW_SECONDS, "tools and the renderer blocked each other")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,7 +18,7 @@ from .registry import register_tool
 from ...logger import log_event
 
 try:
-    from qgis.core import (QgsDataSourceUri, QgsLayerDefinition, QgsProject, QgsSettings, QgsVectorLayer,
+    from qgis.core import (QgsDataSourceUri, QgsFeatureRequest, QgsLayerDefinition, QgsProject, QgsSettings, QgsVectorLayer,
                            QgsVirtualLayerDefinition)
     QGIS_AVAILABLE = True
 except ImportError:
@@ -95,7 +95,7 @@ def _connection_names(settings):
     "Create a virtual layer: a live SQL (SQLite/SpatiaLite) query over the layers in the project, for example SELECT a.name, count(b.id) AS "
     "n FROM districts a JOIN points b ON ST_Contains(a.geometry, b.geometry) GROUP BY a.name. Reference layers by their project layer name. "
     "Only a single SELECT is accepted; paths, URLs, comments, ATTACH and other statements are refused. The layer is not saved to disk and "
-    "follows the source layers.",
+    "follows the source layers. A query that reads another virtual layer is stored as a snapshot instead (stacked virtual layers can freeze QGIS).",
     {"type": "object", "properties": {"layer_name": {"type": "string"}, "sql": {"type": "string"},
                                       "geometry_column": {"type": "string", "description": "name of the geometry column in the result, if it is not detected"}},
      "required": ["layer_name", "sql"]},
@@ -128,9 +128,58 @@ def create_virtual_layer(layer_name, sql, geometry_column=None):
             log_event("swallowed_exception", tag="Tools", tool="create_virtual_layer", error_class=type(_exc).__name__, error=True)
             detail = ""
         return {"error": f"QGIS could not build the virtual layer{detail}. Check the layer names (they must match the project) and the SQL."}
+    stacked = _stacked_on_virtual_layers(sql)
+    snapshot_note = None
+    if stacked:
+        # 2026-12-18 hang on the PC: a Yemen report built virtual layers on virtual layers (Verified -> Assessed -> Sitrep_Map, each joining the one
+        # below). Once the top one was styled and labelled, the canvas drew it on a render thread while field_statistics read it on the GUI thread;
+        # QGIS then deadlocked (py-spy: the main thread waiting on a QSemaphore inside four nested virtual-layer iterators, CPU flat, "Not
+        # Responding" for two hours). A headless QGIS 4.2.3 shows the same wait with a background render and a GUI-thread read of that stack, and
+        # it disappears when the middle layer is a memory layer. So a layer built on other virtual layers is stored as a snapshot of its result.
+        snapshot = _snapshot_layer(layer, layer_name)
+        if snapshot is None:
+            return {"error": "The query ran, but its result could not be stored. Query the source layers directly instead of a virtual layer."}
+        layer = snapshot
+        snapshot_note = (f"This query reads virtual layer(s) {', '.join(stacked)}, so the result is stored as a snapshot (a plain layer), not a live query: "
+                         "QGIS can freeze when virtual layers are stacked on each other. Re-run the query if the source layers change.")
     QgsProject.instance().addMapLayer(layer)
-    return {"success": True, "layer_name": layer_name, "feature_count": layer.featureCount(),
-            "fields": layer.fields().names(), "geometry": layer.isSpatial()}
+    out = {"success": True, "layer_name": layer_name, "feature_count": layer.featureCount(),
+           "fields": layer.fields().names(), "geometry": layer.isSpatial()}
+    if snapshot_note:
+        out.update({"snapshot": True, "note": snapshot_note})
+    return out
+
+
+def _snapshot_layer(layer, name):
+    """A plain memory copy of `layer` (fields, geometry type, CRS, features), or None. QgsVectorLayer.materialize() is not used: for a result with no
+    geometry it returns a layer that reports isValid() False (found 2026-12-18 on QGIS 4.2.3)."""
+    from qgis.core import QgsWkbTypes
+    try:
+        geom = "None" if not layer.isSpatial() else QgsWkbTypes.displayString(layer.wkbType())
+        crs = f"?crs={layer.crs().authid()}" if layer.isSpatial() and layer.crs().isValid() else ""
+        copy = QgsVectorLayer(f"{geom}{crs}", name, "memory")
+        if not copy.isValid():
+            return None
+        provider = copy.dataProvider()
+        provider.addAttributes(list(layer.fields()))
+        copy.updateFields()
+        provider.addFeatures(list(layer.getFeatures(QgsFeatureRequest())))
+        return copy
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="snapshot_layer", error_class=type(_exc).__name__, error=True)
+        return None
+
+
+def _stacked_on_virtual_layers(sql):
+    """Names of project virtual layers that `sql` mentions (so the new layer would be a virtual layer built on virtual layers). A plain
+    case-insensitive name match: a false hit only makes an extra snapshot, a miss would leave the freeze possible."""
+    text = str(sql).lower()
+    try:
+        return sorted(lyr.name() for lyr in QgsProject.instance().mapLayers().values()
+                      if lyr.providerType() == "virtual" and lyr.name() and lyr.name().lower() in text)
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="create_virtual_layer", error_class=type(_exc).__name__, error=True)
+        return []
 
 
 @register_tool(
