@@ -99,8 +99,8 @@ class TestToolsDuringRender(unittest.TestCase):
                 job.start()
             for name, call, must_succeed in self._calls():
                 result = call()
-                self.assertIsInstance(result, dict, name)
-                if must_succeed and result.get("error"):
+                self.assertIsInstance(result, (dict, list), name)      # get_attributes returns the field list itself
+                if must_succeed and isinstance(result, dict) and result.get("error"):
                     failures.append((name, result["error"]))
             for job in jobs:
                 job.waitForFinished()
