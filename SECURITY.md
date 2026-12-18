@@ -205,8 +205,8 @@ this plugin's own process.
   could read what that user can read and open network connections. The parent also reads the whole serialized project into the scratch
   project before layers it cannot copy are detached, so those layers' providers are opened once more by the parent (the live project already
   has them open; this adds no new access, but it is not "never resolved"). Deployments that handle sensitive data should treat model-written
-  scripts as unreviewed code: prefer the typed registry tools, and do not enable `execute_pyqgis_script` for that deployment until the
-  boundary has been independently validated. Not done here, because it cannot be built or verified without a real QGIS on Windows/macOS: a
+  scripts as unreviewed code: prefer the typed registry tools. There is no setting yet to switch `execute_pyqgis_script` off for a profile (a product
+  decision recorded in docs/AUDIT_RESPONSE_2026-12-18.md); until there is, this plugin should not be described as safe for running untrusted generated code on sensitive machines. Not done here, because it cannot be built or verified without a real QGIS on Windows/macOS: a
   low-privilege account, AppContainer/seccomp-style restriction, or process quotas.
 - **Live-verified**, not just unit-tested: against the real `qgis/qgis@sha256:
   6ffe6b31...` Docker image this repo's CI itself pins (QGIS 4.2.2) —
