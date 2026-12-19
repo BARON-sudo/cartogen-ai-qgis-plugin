@@ -20,7 +20,14 @@ confirmed via a real test run or live check) / `wontfix` (with rationale).
 
 ## Open bugs
 
-None currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
+**BUG-2026-12-18-1 (open, unconfirmed in the product): QGIS may crash in a render worker thread when a tool changes the project during a canvas draw.**
+CI live runs on QGIS 4.2.2 and 4.4.0 aborted or segfaulted (heap error at `job.start`, or inside `QgsProject::createExpressionContextScope` called from
+a render thread) when tools such as centroid, dissolve and buffer added layers while render jobs ran, on plain memory layers. The same tool sweep with
+no rendering passed 100 rounds on both versions (`tests/test_tools_sweep_live.py`). A try that stopped and froze the canvas around every tool still
+crashed QGIS 4.2.2 in 2 of 2 runs at 25 rounds (4.4.0 passed; one 100-round run passed on both), so it was not kept. Not shown to happen in a real QGIS session; the crashing runs used a
+headless `QgsMapCanvas` or hand-made render jobs. Needs a real-session reproduction before any fix.
+
+Other bugs: none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
 crash TEXT recurred 3 times after BUG-2026-09-13-2's fix (v1.15.4) shipped -- turned out to be a
 genuinely separate bug (BUG-2026-09-13-4) with the same error message, not the first one
 resurfacing. If this exact text is ever reported a third time, check `extract_openai_style_usage`

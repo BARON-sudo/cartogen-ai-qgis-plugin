@@ -131,7 +131,7 @@ def create_virtual_layer(layer_name, sql, geometry_column=None):
         return {"error": f"QGIS could not build the virtual layer{detail}. Check the layer names (they must match the project) and the SQL."}
     # Always a snapshot, never the live virtual layer. 2026-12-18: (1) a stack of virtual layers deadlocked a PC's QGIS 4.2.3 (the canvas drew the top
     # layer on a render thread while field_statistics read it on the GUI thread; py-spy showed the main thread on a QSemaphore under four nested
-    # virtual-layer iterators). (2) Even one live virtual layer crashed QGIS 4.4.0 once in CI (tests/test_tools_during_render_live.py): the render
+    # virtual-layer iterators). (2) Even one live virtual layer crashed QGIS 4.4.0 once in CI (tests/test_tools_sweep_live.py): the render
     # thread, reading it through the virtual-layer provider, called QgsProject::createExpressionContextScope while the GUI thread was changing the
     # project (segfault in libqgis_core). A memory layer has neither nested iterators nor a provider that calls back into the project.
     stacked = _stacked_on_virtual_layers(sql)
