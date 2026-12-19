@@ -30,6 +30,7 @@ intersect steps have not been run against a real QGIS session either.
 import types
 import contextlib
 import datetime
+import math
 import time
 from .registry import register_tool
 from ._network_closure import routable_network
@@ -641,6 +642,15 @@ def _network_geometry_error(network, layer_name):
     if QgsWkbTypes.geometryType(network.wkbType()) != QgsWkbTypes.GeometryType.LineGeometry:
         return (f"'{layer_name}' is not a line layer, so it can't be used as a road network. "
                 "Load or ingest the roads as lines (e.g. ingest_osm_features with key='highway').")
+    return None
+
+
+def _point_layer_error(layer, layer_name):
+    """An error string when `layer` is not a point layer, else None. score_route_incident_risk measures from a route to each incident's POINT: on
+    a line or polygon layer asPoint() is the origin, so every distance was silently wrong (found by the 2026-12-19 code audit, read by eye)."""
+    if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.GeometryType.PointGeometry:
+        return (f"'{layer_name}' is not a point layer, so its features cannot be scored by distance to the route. "
+                "Use a point layer of incidents (for a polygon layer, make its centroids first).")
     return None
 
 
@@ -3489,6 +3499,9 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
         return {"error": "days_back requires date_field to also be set."}
     if buffer_distance <= 0:
         return {"error": "buffer_distance must be positive."}
+    not_points = _point_layer_error(incidents, incident_layer)
+    if not_points:
+        return {"error": not_points}
 
     route_geom = _union_geometries(f.geometry() for f in _ck.features(route, "Reading the route"))
     if route_geom is None:
@@ -3549,9 +3562,16 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
     matched = []
     total_weight = 0.0
     in_buffer = _intersects_tester(buffer_geom)
-    for feat in _ck.features(incidents, "Scoring incidents against the route"):
-        geom = feat.geometry()
-        if geom is None or geom.isEmpty() or not in_buffer(geom):
+    # The route, its buffer and the distance measurement are all in the route's CRS; an incident layer in another CRS (incidents in EPSG:4326 against a
+    # route in a UTM zone is the usual case) was tested and measured with its own coordinates as if they were the route's. Same fix as GitHub #142 made for
+    # hub siting. Features with no geometry are left out before the move, because a null geometry cannot be transformed.
+    incident_feats = [f for f in _ck.features(incidents, "Reading the incidents") if f.geometry() is not None and not f.geometry().isEmpty()]
+    try:
+        incident_geoms = _geoms_in_crs([f.geometry() for f in incident_feats], incidents.crs(), route.crs())
+    except ValueError as e:
+        return {"error": f"Could not bring '{incident_layer}' into the CRS of '{route_layer}': {e}"}
+    for feat, geom in zip(incident_feats, incident_geoms, strict=True):
+        if not in_buffer(geom):
             continue
         if cutoff_date is not None:
             d = _parse_date(feat[date_field])
@@ -3560,7 +3580,8 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
         weight = 1.0
         if weight_field:
             val = feat[weight_field]
-            weight = float(val) if isinstance(val, (int, float)) else 1.0
+            # A NULL or NaN weight counts as one incident, not as NaN: a NaN here made the whole total NaN.
+            weight = float(val) if isinstance(val, (int, float)) and math.isfinite(val) else 1.0
         total_weight += weight
         nearest_on_route = route_geom.nearestPoint(geom)
         matched.append({

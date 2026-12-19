@@ -18,7 +18,10 @@ def _layer_ids():
     try:
         from qgis.core import QgsProject
         return frozenset(QgsProject.instance().mapLayers())
-    except Exception:
+    except ImportError:         # no QGIS (unit tests): there are no layers to compare
+        return frozenset()
+    except Exception as exc:
+        log_event("swallowed_exception", tag="Canvas", tool="canvas_pause_layer_ids", error_class=type(exc).__name__, error=True)
         return frozenset()
 
 
@@ -26,7 +29,10 @@ def _canvas():
     try:
         from qgis.utils import iface
         return iface.mapCanvas() if iface is not None else None
-    except Exception:       # headless QGIS has no iface; an import or attribute failure here must never stop a tool
+    except ImportError:         # no QGIS (unit tests)
+        return None
+    except Exception as exc:    # headless QGIS has no iface; any other failure here must never stop a tool
+        log_event("swallowed_exception", tag="Canvas", tool="canvas_pause_canvas", error_class=type(exc).__name__, error=True)
         return None
 
 

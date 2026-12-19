@@ -7,6 +7,7 @@ import difflib
 import math
 import os
 import random
+import re
 from ... import _background_processing as _bg
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -2799,6 +2800,23 @@ _OBFUSCATION_METHOD_WORDS = {
 }
 
 
+# Column names that usually hold the exact place a point was moved away from. The tool copies every attribute across, so a column like these
+# gives the original location back to anyone who opens the "obfuscated" layer or its table export.
+_LOCATION_COLUMN_WORDS = ("lat", "lon", "lng", "long", "coord", "gps", "address", "street", "village", "location", "wkt", "geom", "easting", "northing", "mgrs", "plus_code")
+
+
+def _location_like_fields(field_names):
+    """The attribute names that probably carry the exact location (see _LOCATION_COLUMN_WORDS); matched on whole name parts, case-insensitively."""
+    found = []
+    for name in field_names:
+        parts = re.split(r"[^a-z0-9]+", str(name).lower())
+        joined = "".join(parts)
+        if any(part and (part in _LOCATION_COLUMN_WORDS or (len(part) > 3 and part.startswith(("lati", "longi", "coord", "addres")))) for part in parts) \
+                or joined in ("x", "y", "xcoord", "ycoord", "pluscode") or any(word in joined for word in ("latitude", "longitude", "coordinate", "geom")):
+            found.append(str(name))
+    return found
+
+
 @register_tool(
     "obfuscate_sensitive_points",
     "Displace or aggregate sensitive point locations (e.g. GBV survivors, individual IDP "
@@ -2900,6 +2918,11 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
         "feature_count": len(new_features),
     }
     result["method_description"] = _OBFUSCATION_METHOD_WORDS[method]
+    location_columns = _location_like_fields(f.name() for f in layer.fields())
+    if location_columns:
+        # The points moved, but every attribute was copied: these columns can still hold the exact place. Said here so it is not shared by mistake.
+        result["warning"] = (f"The output keeps every attribute of '{layer_name}', including {', '.join(location_columns)}, which may hold the original location. "
+                             "Remove or generalise those columns (delete_field) before this layer is shared or exported.")
     if method == "jitter":
         result["radius"] = radius
         result["seed"] = seed

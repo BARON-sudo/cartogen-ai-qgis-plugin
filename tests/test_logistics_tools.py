@@ -6,6 +6,8 @@ suite."""
 from typing import ClassVar
 import math
 import unittest
+
+from cartogen_ai.core.agent.tools import logistics_tools
 from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
 from cartogen_ai.core.agent.tools import logistics_tools as lt
@@ -2176,7 +2178,7 @@ class TestScoreRouteIncidentRiskPropagatesCrsWarning(unittest.TestCase):
     actually degrees, the more safety-relevant half of the bug since this tool exists
     specifically to score incident proximity to a route for humanitarian/security decisions."""
 
-    def _run(self, buffer_warning):
+    def _run(self, buffer_warning, **kwargs):
         route = MagicMock()
         route.crs.return_value.isGeographic.return_value = False  # projected: buffer_analysis path (geographic is covered live)
         route_geom = MagicMock()
@@ -2210,11 +2212,14 @@ class TestScoreRouteIncidentRiskPropagatesCrsWarning(unittest.TestCase):
         if buffer_warning:
             buffer_result["warning"] = buffer_warning
 
+        incidents.crs.return_value = route.crs.return_value      # same CRS: no move needed here (a different CRS is TestScoreRouteIncidentRiskCrsAndPoints)
+        self.incidents, self.route = incidents, route
         with patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True), \
+             patch("cartogen_ai.core.agent.tools.logistics_tools.QgsWkbTypes", _point_wkb(), create=True), \
              patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name", side_effect=fake_find), \
              patch("cartogen_ai.core.agent.tools.logistics_tools.buffer_analysis", return_value=buffer_result), \
              patch("cartogen_ai.core.agent.tools.logistics_tools._style_risk_buffer_layer"):
-            return score_route_incident_risk("route", "incidents", 500)
+            return score_route_incident_risk("route", "incidents", 500, **kwargs)
 
     def test_no_warning_when_buffer_analysis_reports_none(self):
         res = self._run(buffer_warning=None)
@@ -2228,6 +2233,50 @@ class TestScoreRouteIncidentRiskPropagatesCrsWarning(unittest.TestCase):
         self.assertIn("EPSG:4326", res["warning"])
         self.assertIn("distance_to_route_m", res["warning"])
         self.assertIn("DEGREES", res["warning"])
+
+
+def _point_wkb(geometry_type="point"):
+    """A stand-in QgsWkbTypes whose every layer has the given geometry type ("point" is accepted)."""
+    wkb = MagicMock()
+    wkb.GeometryType.PointGeometry = "point"
+    wkb.geometryType.return_value = geometry_type
+    wkb.displayString.return_value = geometry_type
+    return wkb
+
+
+class TestScoreRouteIncidentRiskCrsAndPoints(TestScoreRouteIncidentRiskPropagatesCrsWarning):
+    """Found by reading the tool (2026-12-19 audit): incidents in another CRS than the route were tested against the route buffer with their own
+    coordinates, a polygon incident layer was measured from the origin, and a NaN weight made the whole risk total NaN."""
+
+    def test_a_polygon_incident_layer_is_refused_before_anything_is_measured(self):
+        with patch("cartogen_ai.core.agent.tools.logistics_tools.QgsWkbTypes", _point_wkb("polygon"), create=True):
+            err = logistics_tools._point_layer_error(MagicMock(), "Conflict areas")
+        self.assertIn("'Conflict areas' is not a point layer", err)
+
+    def test_a_point_layer_passes(self):
+        with patch("cartogen_ai.core.agent.tools.logistics_tools.QgsWkbTypes", _point_wkb(), create=True):
+            self.assertIsNone(logistics_tools._point_layer_error(MagicMock(), "Incidents"))
+
+    def test_the_incidents_are_moved_into_the_route_crs_before_they_are_tested(self):
+        moved = MagicMock()
+        moved.isEmpty.return_value = False
+        moved.nearestPoint = MagicMock()
+        seen = {}
+
+        def fake_move(geoms, from_crs, to_crs):
+            seen["from"], seen["to"] = from_crs, to_crs
+            return [moved for _ in geoms]
+        with patch("cartogen_ai.core.agent.tools.logistics_tools._geoms_in_crs", side_effect=fake_move):
+            res = self._run(buffer_warning=None)
+        self.assertTrue(res["success"], res)
+        self.assertIs(seen["from"], self.incidents.crs.return_value)
+        self.assertIs(seen["to"], self.route.crs.return_value)
+
+    def test_a_crs_that_cannot_be_moved_is_an_error_not_a_wrong_number(self):
+        with patch("cartogen_ai.core.agent.tools.logistics_tools._geoms_in_crs", side_effect=ValueError("no transform")):
+            res = self._run(buffer_warning=None)
+        self.assertIn("error", res)
+        self.assertIn("no transform", res["error"])
 
 
 class TestNetworkGeometryGuard(unittest.TestCase):
