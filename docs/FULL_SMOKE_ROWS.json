@@ -205,7 +205,8 @@
       "release-requires-green-checks": "a GitHub Actions workflow rule; it is checked by the offline tests on the workflow file and, for real, by the next release dispatch, not by a person at a QGIS screen",
       "url-fetch-pinned-to-vetted-address": "needs a DNS server that changes its answer between two lookups; the offline tests make the resolver do that against a real local server, which a person cannot reproduce by hand",
       "raw-diagnostics-private-and-structured-exceptions": "a folder location, file permissions and what an exception writes to the log; nothing a person looks at on a page, and the offline tests read the files and log lines directly",
-      "wheel-carries-runtime-json-and-imagery-split": "a packaging rule for the Python wheel and the requirements files; the offline tests ask setuptools what it would copy, nobody installs it at a QGIS screen"
+      "wheel-carries-runtime-json-and-imagery-split": "a packaging rule for the Python wheel and the requirements files; the offline tests ask setuptools what it would copy, nobody installs it at a QGIS screen",
+    "model-scripts-switch-and-warn-default": "a settings switch and a default read from QGIS settings; the offline tests fake the settings object, and the settings window is exercised by the CI live job"
  },
  "ci_tool_rows": {
   "C42-script-db-copy": "the script sandbox refusal is a tool result",

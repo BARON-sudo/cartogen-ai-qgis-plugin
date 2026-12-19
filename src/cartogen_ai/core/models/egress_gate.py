@@ -418,10 +418,17 @@ def _read_setting(key, default, type_=None, on_unreadable=None):
 
 
 def read_mode() -> str:
-    """The configured mode: OFF if unset (a fresh install), ENFORCE if QGIS cannot read its settings (blocks rather than guesses), OFF for an unknown value
-    or when QGIS is not there. Not seen on a real QGIS failure; offline test only."""
+    """The configured mode: WARN if unset inside QGIS (a fresh profile; owner decision 2026-12-19 after the external audit of 1.20.0, which found
+    "Off" the default), ENFORCE if QGIS cannot read its settings (blocks rather than guesses), OFF for an unknown value or when QGIS is not there.
+    Warn only speaks up when a layer tagged RESTRICTED or SENSITIVE is about to go to a cloud provider; untagged layers behave as before. A profile that
+    saved "Off" in Settings keeps it. Not seen on a real QGIS failure; offline test only."""
     from ...infrastructure.settings_keys import SETTINGS_EGRESS_GATE_MODE
-    value = _read_setting(SETTINGS_EGRESS_GATE_MODE, MODE_OFF, on_unreadable=MODE_ENFORCE)
+    try:
+        import qgis.core  # noqa: F401
+        unset_default = MODE_WARN
+    except ImportError:
+        unset_default = MODE_OFF
+    value = _read_setting(SETTINGS_EGRESS_GATE_MODE, unset_default, on_unreadable=MODE_ENFORCE)
     return value if value in MODES else MODE_OFF
 
 

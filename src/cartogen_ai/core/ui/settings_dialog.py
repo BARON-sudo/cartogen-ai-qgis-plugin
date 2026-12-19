@@ -25,6 +25,7 @@ from ...infrastructure.settings_keys import (
     SETTINGS_PLAN_VALIDATION_GATE_ENABLED as PLAN_VALIDATION_GATE_ENABLED_KEY,
     SETTINGS_EGRESS_GATE_MODE as EGRESS_GATE_MODE_KEY,
     SETTINGS_EGRESS_GATE_STRICT as EGRESS_GATE_STRICT_KEY,
+    SETTINGS_MODEL_SCRIPTS_ENABLED as MODEL_SCRIPTS_ENABLED_KEY,
     SETTINGS_MAX_TOOL_ITERATIONS as MAX_TOOL_ITERATIONS_KEY,
     SETTINGS_MAX_TURN_TOKENS as MAX_TURN_TOKENS_KEY,
     SETTINGS_LAYOUT_MASTHEAD_COLOR as LAYOUT_MASTHEAD_COLOR_KEY,
@@ -306,7 +307,7 @@ class CartogenAiSettingsDialog(QDialog):
         self.egress_gate_mode_combo.addItem("Warn only", "warn")
         self.egress_gate_mode_combo.addItem("Block", "enforce")
         egress_index = self.egress_gate_mode_combo.findData(
-            self.settings.value(EGRESS_GATE_MODE_KEY, "off")
+            self.settings.value(EGRESS_GATE_MODE_KEY, "warn")
         )
         self.egress_gate_mode_combo.setCurrentIndex(egress_index if egress_index >= 0 else 0)
         self.egress_gate_mode_combo.setToolTip(
@@ -314,10 +315,17 @@ class CartogenAiSettingsDialog(QDialog):
             "them) from being sent to a cloud AI provider. 'Block' stops the tool call; 'Warn "
             "only' lets it run and tells you. It only applies while a cloud provider is selected "
             "-- a local Ollama server on this machine or your own network is never restricted. "
-            "Off by default. This guards against mistakes, not against someone determined to "
+            "Warn only by default for a new profile (it speaks up only about layers you tagged). This guards against mistakes, not against someone determined to "
             "bypass it. See SECURITY.md, 'DPIA determination and deployment constraints'."
         )
         egress_form.addRow("Cloud data protection:", self.egress_gate_mode_combo)
+        self.model_scripts_checkbox = QCheckBox("Allow the assistant to run scripts it writes")
+        self.model_scripts_checkbox.setChecked(str(self.settings.value(MODEL_SCRIPTS_ENABLED_KEY, True)).lower() not in ("false", "0"))
+        self.model_scripts_checkbox.setToolTip(
+            "When on (the default), the assistant may write a PyQGIS script and run it in a separate process with a restricted namespace. "
+            "That is process separation, not an operating-system sandbox: the script runs as your user account. Untick it for sensitive "
+            "projects; the assistant then uses its dedicated tools only. See SECURITY.md, section 1b.")
+        egress_form.addRow("Model-written scripts:", self.model_scripts_checkbox)
         privacy_gate_col.addLayout(egress_form)
 
         # Decision 1 of docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md §7's six deployment
@@ -329,8 +337,8 @@ class CartogenAiSettingsDialog(QDialog):
         egress_recommendation = QLabel(
             "Recommended: set this to “Block” once your deployment has completed the "
             "DPIA sign-off for protection, incident, or displacement data (see SECURITY.md, "
-            "“DPIA determination and deployment constraints”). Off is the safe, "
-            "no-surprises default for a general install -- this plugin cannot detect on its own "
+            "“DPIA determination and deployment constraints”). Warn only is the default for a new "
+            "profile: it changes nothing until you tag a layer. This plugin cannot detect on its own "
             "whether your deployment's DPIA is complete, so it is not switched automatically."
         )
         egress_recommendation.setWordWrap(True)
@@ -573,6 +581,7 @@ QPushButton#settingsCancelButton {{
         self.settings.setValue(OVERPASS_MIRRORS_KEY, self.overpass_mirrors_checkbox.isChecked())
         self.settings.setValue(EGRESS_GATE_MODE_KEY, self.egress_gate_mode_combo.currentData())
         self.settings.setValue(EGRESS_GATE_STRICT_KEY, self.egress_gate_strict_checkbox.isChecked())
+        self.settings.setValue(MODEL_SCRIPTS_ENABLED_KEY, self.model_scripts_checkbox.isChecked())
         write_selection(self.settings, *self.persona_picker.selection())      # R1-2/R1-3: primary and secondary persona; also mirrors the old key
 
         super().accept()

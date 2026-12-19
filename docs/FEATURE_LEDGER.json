@@ -5126,6 +5126,25 @@
   ],
   "hand_verified": "not verified in a real QGIS session or a real workflow run: offline tests only (CI-live runs the unchanged net and plugin tests)",
   "hand_row": "none: a workflow dispatch or a real QGIS session would be needed and is not available in the cloud"
+ },
+ {
+  "id": "model-scripts-switch-and-warn-default",
+  "feature": "a profile can switch off model-written scripts (the tool refuses, failing closed when the setting is unreadable); a profile that never saved the cloud protection mode gets Warn only inside QGIS",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/system_tools.py",
+   "src/cartogen_ai/core/models/egress_gate.py",
+   "src/cartogen_ai/infrastructure/settings_keys.py",
+   "docs/plans/PLAN-099-external-audit-1.20.0.md"
+  ],
+  "guards": [
+   "tests/test_model_scripts_switch.py::TestModelScriptsSwitch::test_the_tool_refuses_without_running_anything_when_switched_off",
+   "tests/test_model_scripts_switch.py::TestModelScriptsSwitch::test_an_unreadable_setting_fails_closed",
+   "tests/test_model_scripts_switch.py::TestFreshProfileWarns::test_unset_inside_qgis_is_warn_and_a_saved_off_is_kept"
+  ],
+  "hand_verified": "not verified in a real QGIS session: offline tests with a fake QgsSettings only (CI-live runs the settings window tests)",
+  "hand_row": "none: the settings window and a real profile would be needed; not available in the cloud"
  }
 ]
 }

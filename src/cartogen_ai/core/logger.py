@@ -229,7 +229,7 @@ def startup_state_fields(read_setting):
 
     return {
         "plan_validation_gate": flag(k.SETTINGS_PLAN_VALIDATION_GATE_ENABLED, False),
-        "egress_gate_mode": text(k.SETTINGS_EGRESS_GATE_MODE, "off"),
+        "egress_gate_mode": text(k.SETTINGS_EGRESS_GATE_MODE, "warn"),
         "persist_chat": flag(k.SETTINGS_PERSIST_CHAT_HISTORY, True),
     }
 

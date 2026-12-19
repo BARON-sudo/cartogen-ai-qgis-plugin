@@ -68,9 +68,10 @@ class TestAnUnreadableSettingTightensTheEgressGate(unittest.TestCase):
         self.assertEqual(log.call_args.args[0], "egress_setting_unreadable")
         self.assertNotIn("unavailable", repr(log.call_args))
 
-    def test_an_unset_setting_is_still_off_and_not_strict(self):
+    def test_an_unset_setting_is_warn_and_not_strict(self):
+        # Owner decision 2026-12-19 (external audit of 1.20.0): a profile that never saved the mode starts on Warn only, not Off.
         with patch.dict(sys.modules, _qgis_with(Unset)):
-            self.assertEqual(egress_gate.read_mode(), egress_gate.MODE_OFF)
+            self.assertEqual(egress_gate.read_mode(), egress_gate.MODE_WARN)
             self.assertFalse(egress_gate.read_strict())
 
     def test_a_missing_qgis_is_still_off(self):
