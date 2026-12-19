@@ -1,6 +1,6 @@
 # PLAN-104: a lean computer-use package for the six crisis scenarios (L1 to L6) with Haiku
 
-Status: in review (package built; not yet run on a PC)
+Status: in progress
 
 ## Goal
 The owner (2026-12-19) asked for a testing package for the six live scenarios that uses Haiku and QGIS through computer use. The rc21 package holds all 97 rows and an older, shorter set of L1 to L6 prompts. The earlier screen run got stuck in a loop, so the package must stop itself.
