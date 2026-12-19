@@ -41,7 +41,10 @@ except ImportError:
         BlockingQueuedConnection = 1
 
 
-from .. import reentry  # a leaf module (core/reentry.py)
+import contextlib
+
+from .. import canvas_pause, reentry  # leaf modules (core/canvas_pause.py, core/reentry.py)
+from .. import tool_operations
 
 
 class ToolDispatcher(QObject):
@@ -75,7 +78,10 @@ class ToolDispatcher(QObject):
             result_container.append(reentry.busy_result())
             return
         try:
-            result_container.append(self.agent._real_execute_tool(name, arguments))
+            # A tool that can add, change or remove layers runs with the canvas held still (BUG-2026-12-18-1); a read-only one does not need to.
+            read_only = tool_operations.get_tool_operation_type(name) == "READ"
+            with canvas_pause.paused() if not read_only else contextlib.nullcontext():
+                result_container.append(self.agent._real_execute_tool(name, arguments))
         except Exception as e:
             result_container.append({"error": f"_do_execute raised: {e}"})
 
@@ -85,6 +91,7 @@ class ToolDispatcher(QObject):
             result_container.append(reentry.busy_result())
             return
         try:
-            result_container.append(func(arg))
+            with canvas_pause.paused():
+                result_container.append(func(arg))
         except Exception as e:
             result_container.append({"error": str(e)})
