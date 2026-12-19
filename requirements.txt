@@ -32,24 +32,6 @@ pdfplumber
 matplotlib
 folium
 
-# --- Heavier, single-feature dependency -- only needed for
-# extract_features_from_imagery (see docs/archive/SAM_IMAGERY_EXTRACTION_SPEC.md).
-# Pulls in torch; expect a real download (~200MB+) plus a model checkpoint
-# downloaded separately on first use. Install this line only if you plan to
-# use imagery feature extraction -- everything above works without it.
-#
-# IMPORTANT: install this with QGIS fully closed, not while it's running.
-# This group shares jinja2/markupsafe with folium (above) -- installing while
-# QGIS already has that module loaded can fail on Windows with
-# "PermissionError: [WinError 5] Access is denied" on a locked .pyd file.
-# Confirmed in real use, not hypothetical -- see docs/archive/SAM_IMAGERY_EXTRACTION_SPEC.md.
-# Close QGIS, install (qpip or OSGeo4W Shell), then reopen QGIS.
-#
-# LICENSE NOTE (SEC-003, 2026-09-14 audit): ultralytics is dual-licensed AGPL-3.0/commercial
-# upstream -- a different, stricter license than this project's own GPL-2.0-only (LICENSE
-# file). It is never bundled or distributed with this plugin -- the user installs it
-# separately, at their own option, only if they want imagery-extraction. This note documents
-# that fact for anyone auditing dependency licenses; it does not itself resolve whether that
-# combination needs further review for a specific distribution/commercial use of this plugin --
-# that judgment call belongs with whoever owns this project's licensing decisions, not here.
-ultralytics
+# Imagery feature extraction (ultralytics, which pulls in torch; AGPL-3.0 upstream) is deliberately NOT listed here. It lives in
+# requirements-imagery.txt and is installed by choice, so `pip install -r requirements.txt` stays light and licence-clean
+# (external audit of 1.20.0, 2026-12-18; tests/test_requirements_split.py).

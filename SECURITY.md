@@ -199,6 +199,16 @@ this plugin's own process.
   are not reconciled back into the live project. Only vector/geometry scripts are
   isolated this way — this reuses `execute_pyqgis_script`'s existing `local_env`
   surface exactly as-is; no new capability was added by this change.
+- **Not an operating-system sandbox (stated plainly after the external audit of 1.20.0, 2026-12-18).** The worker is a separate process with
+  a curated environment and the restricted Python namespace above, but it runs as the same operating-system user as QGIS, with no filesystem
+  or network restriction and no CPU/memory quota beyond the per-call timeout. A script that found a new bypass of the namespace restrictions
+  could read what that user can read and open network connections. The parent also reads the whole serialized project into the scratch
+  project before layers it cannot copy are detached, so those layers' providers are opened once more by the parent (the live project already
+  has them open; this adds no new access, but it is not "never resolved"). Deployments that handle sensitive data should treat model-written
+  scripts as unreviewed code: prefer the typed registry tools. Settings > Privacy has "Allow the assistant to run scripts it writes" (on by default, owner decision
+  2026-12-19): untick it for a sensitive profile and `execute_pyqgis_script` refuses without running anything. With it on, this plugin should not
+  be described as safe for running untrusted generated code on sensitive machines. Not done here, because it cannot be built or verified without a real QGIS on Windows/macOS: a
+  low-privilege account, AppContainer/seccomp-style restriction, or process quotas.
 - **Live-verified**, not just unit-tested: against the real `qgis/qgis@sha256:
   6ffe6b31...` Docker image this repo's CI itself pins (QGIS 4.2.2) —
   `tests/manual_isolation_bench/phase1_live_check.py` (new-layer creation,

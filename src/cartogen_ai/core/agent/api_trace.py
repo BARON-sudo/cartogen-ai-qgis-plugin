@@ -5,8 +5,9 @@ system instruction (no messages, tools or replies), and the Log Messages panel i
 disk showed what a loop actually sent and received. This writes one JSON line per call so a run can be replayed, counted and compared.
 
 Privacy, deliberately unlike core/logger.py: these lines hold RAW prompts, replies, layer and field names, attribute values and tool results.
-So it is OFF by default (Settings > "Record every model request and reply"), written only into a local folder next to the project (or the
-profile export folder for an unsaved project), never uploaded, and API-key-shaped strings are still redacted. The system instruction is
+So it is OFF by default (Settings > "Record every model request and reply"), written only into a private folder in the QGIS user profile
+(never next to the project: a project in a shared or synced folder would share the trace with it, external audit of 1.20.0, 2026-12-18),
+never uploaded, kept for RETENTION_DAYS, and API-key-shaped strings are still redacted. The system instruction is
 stored once per distinct text (by SHA-256) and each call line carries its hash, so ~30,000 characters are not repeated on every line and
 "which prompt shape was this call" is a one-glance question. Qt-free and QGIS-free; not hand-tested in the QGIS UI."""
 import contextlib
@@ -19,6 +20,7 @@ from ..logger import log_event
 MAX_MESSAGE_CHARS = 30000
 MAX_FILE_BYTES = 100 * 1024 * 1024
 FOLDER_NAME = "cartogen_api_trace"
+RETENTION_DAYS = 7
 
 
 def _redact(text):
@@ -89,18 +91,62 @@ def tool_summary(tools):
     return {"count": len(names), "names": names, "schema_chars": chars}
 
 
+def private_folder(profile_dir=None):
+    """Where the trace lives: `<QGIS profile>/cartogen_ai/api_trace`, never beside the project. `profile_dir` is injectable for tests."""
+    if profile_dir is None:
+        try:
+            from qgis.core import QgsApplication
+            profile_dir = QgsApplication.qgisSettingsDirPath()
+        except Exception as _exc:
+            log_event("swallowed_exception", tag="Tools", tool="private_folder", error_class=type(_exc).__name__, error=True)
+            profile_dir = os.path.join(os.path.expanduser("~"), ".cartogen_ai")
+    return os.path.join(profile_dir, "cartogen_ai", "api_trace")
+
+
+def _make_private_dir(path):
+    """Creates `path` readable by this user only (POSIX; Windows keeps the profile folder's own per-user access rules)."""
+    os.makedirs(path, exist_ok=True)
+    with contextlib.suppress(OSError, NotImplementedError):
+        os.chmod(path, 0o700)
+
+
+def _open_private(path, mode):
+    """Opens a trace file; a file this call creates is readable by this user only (POSIX)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | (os.O_APPEND if "a" in mode else os.O_TRUNC), 0o600)
+    return os.fdopen(fd, mode, encoding="utf-8")
+
+
+def purge_old(folder, days=RETENTION_DAYS, now=None):
+    """Deletes trace files older than `days` days. Returns how many were removed. Never raises. Called each time a trace starts, so a
+    switched-on diagnostic cannot quietly accumulate raw prompts for months."""
+    removed = 0
+    cutoff = (now if now is not None else datetime.datetime.now().timestamp()) - days * 86400
+    try:
+        for root, _dirs, files in os.walk(folder):
+            for name in files:
+                path = os.path.join(root, name)
+                with contextlib.suppress(OSError):
+                    if os.path.getmtime(path) < cutoff:
+                        os.remove(path)
+                        removed += 1
+    except OSError as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="purge_old", error_class=type(_exc).__name__, error=True)
+    return removed
+
+
 class ApiTrace:
     def __init__(self, folder):
         self.folder = folder
         self._stopped = False
+        purge_old(folder)
 
     def _write_system_text(self, text):
         digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
         directory = os.path.join(self.folder, "system_instructions")
-        os.makedirs(directory, exist_ok=True)
+        _make_private_dir(directory)
         path = os.path.join(directory, digest[:12] + ".txt")
         if not os.path.exists(path):
-            with open(path, "w", encoding="utf-8") as fh:
+            with _open_private(path, "w") as fh:
                 fh.write(_redact(text))
         return digest[:12]
 
@@ -110,11 +156,11 @@ class ApiTrace:
         if self._stopped:
             return False
         try:
-            os.makedirs(self.folder, exist_ok=True)
+            _make_private_dir(self.folder)
             stamp = now or datetime.datetime.now()
             path = os.path.join(self.folder, f"api_calls_{stamp.strftime('%Y%m%d')}.jsonl")
             if os.path.exists(path) and os.path.getsize(path) > MAX_FILE_BYTES:
-                with open(path, "a", encoding="utf-8") as fh:
+                with _open_private(path, "a") as fh:
                     fh.write(json.dumps({"note": "size limit reached; later calls in this file are not recorded"}) + "\n")
                 self._stopped = True
                 return False
@@ -134,7 +180,7 @@ class ApiTrace:
                 "response": sanitize_message(response) if response is not None else None,
                 "usage": usage, "error": _clip(error, 2000) if error else None,
             }
-            with open(path, "a", encoding="utf-8") as fh:
+            with _open_private(path, "a") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
             return True
         except Exception as _exc:
@@ -205,4 +251,5 @@ def summarize(records, loop_threshold=6):
 
 
 def relative_folder():
+    """Kept for old callers; the trace no longer lives in a project-relative folder (see private_folder)."""
     return FOLDER_NAME

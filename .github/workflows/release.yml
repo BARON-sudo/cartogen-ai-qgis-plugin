@@ -1,4 +1,6 @@
 # Builds the release zip from a chosen ref with plugin_upload.py and publishes it as a GitHub pre-release asset.
+# Three jobs (external audit of 1.20.0, 2026-12-18): `gate` refuses a commit whose CI checks (including the real-QGIS jobs) did not all
+# succeed, `build` tests and builds with a read-only token and keeps no credential, and only `publish` holds write permission.
 # Manual only (workflow_dispatch): publishing is a deliberate act, never a side effect of a push. Added 2026-10-01 because
 # rc7-rc9 had no GitHub release (the earlier ones were made by hand). Unverified until its first run.
 name: release
@@ -25,12 +27,45 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
+# Nothing is writable by default: each job asks for exactly what it needs.
+permissions: {}
 
 jobs:
-  release:
+  # Refuses the release unless the checks that ran on THIS commit (plain tests on both systems and the two real-QGIS jobs) all succeeded.
+  # tools/release_gate.py holds the list of required checks; tests/test_release_gate.py keeps it in step with tests.yml.
+  gate:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Check the inputs (a full commit SHA and a candidate tag)
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          printf '%s' "$INPUT_REF" | grep -qE '^[0-9a-f]{40}$' || { echo "ref must be a full 40-character commit SHA, got: $INPUT_REF"; exit 1; }
+          printf '%s' "$INPUT_TAG" | grep -qE '^cartogen-ai-v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$' || { echo "tag must look like cartogen-ai-v1.20.0-rc11, got: $INPUT_TAG"; exit 1; }
+      - uses: actions/checkout@v5
+        with:
+          # The gate script comes from the commit the workflow was dispatched from (the default branch), NOT from the candidate being
+          # released: a candidate must not be able to supply the script that judges it (CodeQL, "untrusted checkout", 2026-12-18).
+          # The checkout keeps no token.
+          persist-credentials: false
+      - name: Require the real-QGIS and plain test checks for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.ref }}
+          REPO: ${{ github.repository }}
+        run: python3 tools/release_gate.py --repo "$REPO" --sha "$SHA"
+
+  build:
+    needs: gate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.zip.outputs.version }}
     steps:
       # Audit 2026-12-09 (AUD-18): the inputs used to be pasted into the shell script and `ref` could be a branch name, so a candidate did not point at one fixed commit. Both are now checked in a step that
       # reads them from the environment, before anything is built, and the rest of the job uses the checked values.
@@ -46,6 +81,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
       - name: Confirm the checkout is that commit
         run: test "$(git rev-parse HEAD)" = "$SHA"
       - uses: actions/setup-python@v6
@@ -65,6 +101,7 @@ jobs:
       - name: Build the zip
         run: python plugin_upload.py
       - name: Check the zip matches metadata.txt and has the single top-level folder
+        id: zip
         run: |
           VERSION=$(grep '^version=' metadata.txt | cut -d= -f2)
           ZIP="dist/cartogen_ai_v${VERSION}.zip"
@@ -77,22 +114,43 @@ jobs:
           print(len(names), "files; top-level:", tops)
           PY
           sha256sum "$ZIP" | tee dist/SHA256.txt
-          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: cartogen_ai_v${{ env.VERSION }}
+          name: cartogen_ai_release
           path: |
-            ${{ env.ZIP }}
+            dist/cartogen_ai_v*.zip
             dist/SHA256.txt
+          if-no-files-found: error
+
+  # The only job that can write. It runs the tested zip from the build job and nothing else: no checkout, no dependency install, no repository
+  # code. The `release` environment is where required reviewers are set (Settings > Environments), so a person approves before anything is created.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartogen_ai_release
+          path: dist
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ inputs.ref }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
           # passed through the environment, never pasted into the script, so a quote or $() in the note cannot run as a command
           STATUS_NOTE: ${{ inputs.status_note }}
           PRERELEASE: ${{ inputs.prerelease }}
           DRAFT: ${{ inputs.draft }}
         run: |
+          ZIP="dist/cartogen_ai_v${VERSION}.zip"
+          test -f "$ZIP" || { echo "missing $ZIP"; ls dist; exit 1; }
+          (cd dist && sha256sum -c SHA256.txt)
           NOTES="Install the attached cartogen_ai_v${VERSION}.zip (Plugins > Install from ZIP), NOT 'Source code (zip)' -- GitHub's source zip folder name contains dots and QGIS cannot load it. Built from commit ${SHA} by the release workflow. SHA256: $(cut -d' ' -f1 dist/SHA256.txt)"
           if [ -n "$STATUS_NOTE" ]; then NOTES="$NOTES"$'\n\n'"Status: $STATUS_NOTE"; fi
           FLAGS=""
@@ -100,4 +158,4 @@ jobs:
           # A published release emails everyone who watches the repo's releases (the owner reported 2026-10-30 that each update mailed
           # all watchers). A draft is invisible to them until it is published by hand, so drafting is the default.
           if [ "$DRAFT" = "true" ]; then FLAGS="$FLAGS --draft"; fi
-          gh release create "$TAG" "$ZIP" dist/SHA256.txt --target "$SHA" --title "v${VERSION}" --notes "$NOTES" $FLAGS
+          gh release create "$TAG" "$ZIP" dist/SHA256.txt --repo "$REPO" --target "$SHA" --title "v${VERSION}" --notes "$NOTES" $FLAGS

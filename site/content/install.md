@@ -32,7 +32,7 @@ The core plugin needs only `requests`, which QGIS's Python normally already prov
 | PDF, Word and Excel attachments | `pypdf`, `python-docx`, `openpyxl`, `pandas`, `pdfplumber` |
 | `search_web` | `ddgs` |
 | Charts and dashboards | `matplotlib`, `folium` |
-| Imagery feature extraction (heavy, one tool) | `ultralytics`, which pulls in `torch`; plus a model checkpoint downloaded on first use |
+| Imagery feature extraction (heavy, one tool) | `ultralytics`, which pulls in `torch`; plus a model checkpoint downloaded on first use. Install it on purpose with `python -m pip install -r requirements-imagery.txt`; `requirements.txt` does not include it |
 
 Install them through the bundled `qpip` plugin dependency (QGIS offers to), or in the OSGeo4W Shell with `python -m pip install -r requirements.txt`. A missing package turns off that one feature with a clear message; it does not break the plugin.
 
