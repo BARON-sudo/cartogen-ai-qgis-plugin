@@ -499,9 +499,15 @@ def apply_categorized_style(layer_name, field, opacity=None, palette=None):
         categories = []
         unique_values = layer.uniqueValues(layer.fields().indexOf(field))
         default_symbol = QgsSymbol.defaultSymbol(layer.geometryType())
+        # Real crash (2026-12-19, QGIS 4.2.3, access violation in QgsSymbol::setColor called from
+        # QgsCategorizedSymbolRenderer::updateColorRamp): defaultSymbol() returns None for a layer with no drawable
+        # geometry (attribute table, NoGeometry/Unknown), the old code then built categories around a null symbol and
+        # updateColorRamp dereferenced it natively -- a hard process crash Python cannot catch. Refuse up front.
+        if default_symbol is None:
+            return {"error": f"'{layer_name}' has no drawable geometry (it is a table), so it cannot be colour-styled."}
 
         for val in unique_values:
-            sym = default_symbol.clone() if default_symbol else QgsSymbol.defaultSymbol(layer.geometryType())
+            sym = default_symbol.clone()
             cat = QgsRendererCategory(val, sym, str(val))
             categories.append(cat)
 
@@ -516,7 +522,16 @@ def apply_categorized_style(layer_name, field, opacity=None, palette=None):
         # specifically for maximally distinguishing unordered categories.
         ramp = style.colorRamp("Set2") or style.colorRamp("Spectral")
         if ramp:
-            renderer.updateColorRamp(ramp)
+            # Colour each category ourselves instead of renderer.updateColorRamp(): that native call walks every
+            # category symbol and was the crash site above. Same colours (ramp sampled at i/(n-1)), no native loop.
+            last = max(len(categories) - 1, 1)
+            for i in range(len(categories)):
+                sym = renderer.categories()[i].symbol()
+                if sym is None:
+                    continue
+                sym = sym.clone()
+                sym.setColor(ramp.color(i / last))
+                renderer.updateCategorySymbol(i, sym)
 
         cluster_matches = {}
         palette_warning = None
