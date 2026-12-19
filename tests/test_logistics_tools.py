@@ -1441,6 +1441,12 @@ class TestOptimalHubSitingWithMockedLayers(unittest.TestCase):
     fake feature/geometry objects, confirming the glue code (distance calls,
     attribute reads) is wired correctly end to end."""
 
+    def setUp(self):
+        # These tests are about the distance maths, not the layer type: the point-layer check has its own tests below.
+        patcher = patch("cartogen_ai.core.agent.tools.logistics_tools._point_layer_error", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_ranks_candidates_by_mocked_geometry_distances(self, mock_find):
@@ -1641,6 +1647,12 @@ class TestLocationAllocationDegradesOutsideQgis(unittest.TestCase):
 
 @patch("cartogen_ai.core.agent.tools.logistics_tools._geoms_in_crs", new=lambda geoms, a, b: list(geoms))
 class TestLocationAllocationValidation(unittest.TestCase):
+
+    def setUp(self):
+        # These tests are about the distance maths, not the layer type: the point-layer check has its own tests below.
+        patcher = patch("cartogen_ai.core.agent.tools.logistics_tools._point_layer_error", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     def test_rejects_non_positive_num_facilities(self):
         res = location_allocation("candidates", "demand", 0)
@@ -2809,3 +2821,81 @@ class TestTwoOptFastPath(unittest.TestCase):
         d = self._matrix(3)
         self.assertEqual(lt._two_opt([0, 1, 2], d), lt._two_opt([0, 1, 2], d))
         self.assertEqual(sorted(lt._two_opt([0, 1, 2], d)), [0, 1, 2])
+
+
+class TestReadByEyeFixesRound3(unittest.TestCase):
+    """Defects found by reading logistics_tools.py line by line on 2026-12-19."""
+
+    def test_demand_weight_accepts_only_finite_non_negative_numbers(self):
+        from cartogen_ai.core.agent.tools.logistics_tools import _demand_weight
+        for bad in (float("nan"), float("inf"), float("-inf"), -3, None, "n/a", ""):
+            self.assertEqual(_demand_weight(bad), 0.0, repr(bad))
+        self.assertEqual(_demand_weight(2.5), 2.5)
+        self.assertEqual(_demand_weight("4"), 4.0)
+        self.assertEqual(_demand_weight(0), 0.0)
+
+    def test_a_nan_weight_no_longer_makes_the_greedy_choice_arbitrary(self):
+        from cartogen_ai.core.agent.tools.logistics_tools import _demand_weight, _greedy_p_median
+        # B is the right pick for the one heavy demand point; with the NaN weight left in, every total was NaN and A (first in order) won.
+        distances = {"A": [10.0, 10.0], "B": [1.0, 10.0]}
+        weights = [_demand_weight(5), _demand_weight(float("nan"))]
+        self.assertEqual(_greedy_p_median(distances, weights, 1)["selected_facilities"], ["B"])
+
+    def test_the_degenerate_hull_buffer_is_metres_converted_for_a_geographic_crs(self):
+        from cartogen_ai.core.agent.tools.logistics_tools import _degenerate_buffer_size
+        self.assertEqual(_degenerate_buffer_size(1000, geographic=False), 1.0)
+        self.assertEqual(_degenerate_buffer_size(50000, geographic=False), 50.0)
+        in_degrees = _degenerate_buffer_size(1000, geographic=True)
+        self.assertLess(in_degrees, 0.001)                      # the old code buffered a 1,000 m area by a whole degree
+        self.assertAlmostEqual(in_degrees * 111_320.0, 1.0, places=6)
+        self.assertEqual(_degenerate_buffer_size(0.5, geographic=False), 1.0)    # hours: a thin outline, not 0.0005
+
+    def test_service_area_and_route_options_refuse_non_finite_numbers(self):
+        from cartogen_ai.core.agent.tools.logistics_tools import _route_option_error, _service_area_costs
+        for bad in (float("nan"), float("inf")):
+            self.assertIn("error", _service_area_costs(bad, "shortest")[3])
+            self.assertIn("error", _service_area_costs([10, bad], "shortest")[3])
+            self.assertIsNotNone(_route_option_error("shortest", None, bad))
+        self.assertIsNone(_service_area_costs(500, "shortest")[3])
+
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsWkbTypes", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
+    def test_hub_siting_and_allocation_refuse_a_polygon_layer(self, mock_find, mock_wkb):
+        mock_wkb.GeometryType.PointGeometry = "point"
+        mock_wkb.geometryType.side_effect = lambda w: "point" if w == "pt" else "polygon"
+        points, polygons = MagicMock(), MagicMock()
+        points.wkbType.return_value = "pt"
+        polygons.wkbType.return_value = "poly"
+        layers = {"hubs": points, "villages": polygons, "villages_pts": points}
+        mock_find.side_effect = layers.get
+        for call in (lambda: optimal_hub_siting("hubs", "villages"), lambda: location_allocation("hubs", "villages", 1),
+                     lambda: optimal_hub_siting("villages", "villages_pts"), lambda: location_allocation("villages", "villages_pts", 1)):
+            res = call()
+            self.assertIn("not a point layer", res.get("error", ""), res)
+
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsProject", create=True)
+    def test_a_route_with_a_missing_leg_is_not_reported_as_a_complete_road_route(self, mock_project):
+        from cartogen_ai.core.agent.tools import logistics_tools as lt_
+        layer = MagicMock()
+        layer.featureCount.return_value = 1
+        mock_project.instance.return_value.mapLayersByName.return_value = [layer]
+        with patch.object(lt_, "_build_road_snapped_route", return_value="R_road_route"), \
+                patch.object(lt_, "_route_cost_sum", return_value=None):
+            result = {}
+            lt_._add_road_route(result, "R", MagicMock(), [], [0, 1, 2], None, {}, False, 50, None, None)
+        self.assertFalse(result["road_snapped"])
+        self.assertIn("1 of 2 legs", result["warning"])
+        layer.featureCount.return_value = 2
+        with patch.object(lt_, "_build_road_snapped_route", return_value="R_road_route"), \
+                patch.object(lt_, "_route_cost_sum", return_value=None):
+            result = {}
+            lt_._add_road_route(result, "R", MagicMock(), [], [0, 1, 2], None, {}, False, 50, None, None)
+        self.assertTrue(result["road_snapped"])
+        self.assertNotIn("warning", result)
+
+    def test_estimate_road_speeds_refuses_a_bad_default_speed(self):
+        with patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True):
+            for bad in (0, -5, float("nan"), "fast", True):
+                res = lt.estimate_road_speeds("Roads", default_speed_kmh=bad, confirmed=True)
+                self.assertIn("default_speed_kmh", res.get("error", ""), repr(bad))
