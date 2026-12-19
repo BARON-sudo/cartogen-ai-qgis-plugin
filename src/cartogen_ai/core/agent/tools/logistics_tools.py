@@ -58,7 +58,7 @@ try:
     except ImportError:
         Qgis = None
     from qgis.PyQt.QtGui import QColor
-    from qgis.PyQt.QtCore import QVariant, Qt
+    from qgis.PyQt.QtCore import QMetaType, Qt
     import processing
     QGIS_AVAILABLE = True
 except ImportError:
@@ -387,7 +387,7 @@ def _network_with_class_speeds(network, class_field, default_speed):
         if copy is None or not copy.isValid():
             return None, 0, 0
         if copy.fields().indexOf(ASSUMED_SPEED_FIELD) < 0:
-            copy.dataProvider().addAttributes([QgsField(ASSUMED_SPEED_FIELD, QVariant.Double)])
+            copy.dataProvider().addAttributes([QgsField(ASSUMED_SPEED_FIELD, QMetaType.Type.Double)])
             copy.updateFields()
         idx = copy.fields().indexOf(ASSUMED_SPEED_FIELD)
         if idx < 0:
@@ -2326,7 +2326,7 @@ def _merge_band_hulls(band_hulls, output_name):
     crs = band_hulls[0][1].crs()
     merged = QgsVectorLayer(f"Polygon?crs={crs.authid()}", output_name, "memory")
     require_valid_layer(merged)
-    merged.dataProvider().addAttributes([QgsField("travel_cost_band", QVariant.Double)])
+    merged.dataProvider().addAttributes([QgsField("travel_cost_band", QMetaType.Type.Double)])
     merged.updateFields()
     feats = []
     for band, hull_layer in band_hulls:
@@ -2490,7 +2490,7 @@ def _cost_graded_roads(network, origin_xy, strategy, default_speed, speed_field,
         value_forward, value_backward, value_both, ellipsoid)
     layer = QgsVectorLayer(f"LineString?crs={network.crs().authid()}", name, "memory")
     require_valid_layer(layer)
-    layer.dataProvider().addAttributes([QgsField("travel_cost", QVariant.Double)])
+    layer.dataProvider().addAttributes([QgsField("travel_cost", QMetaType.Type.Double)])
     layer.updateFields()
     seen = {}
     for i in range(graph.edgeCount()):
@@ -3108,7 +3108,7 @@ def classify_facilities_by_access(origin_layer, facility_layer, road_network_lay
         out = QgsVectorLayer(f"Point?crs={facilities.crs().authid()}", "tmp", "memory")
         require_valid_layer(out)
         provider = out.dataProvider()
-        provider.addAttributes([*list(facilities.fields()), QgsField("access_class", QVariant.String), QgsField("dist_to_reach_m", QVariant.Double)])
+        provider.addAttributes([*list(facilities.fields()), QgsField("access_class", QMetaType.Type.QString), QgsField("dist_to_reach_m", QMetaType.Type.Double)])
         out.updateFields()
         rows = []
         for f, cls, d in zip(feats, classes, distances, strict=False):
@@ -3673,7 +3673,7 @@ def estimate_road_speeds(road_network_layer, default_speed_kmh=30, overwrite=Fal
 
         provider = network.dataProvider()
         if "assumed_speed_kmh" not in field_names:
-            provider.addAttributes([QgsField("assumed_speed_kmh", QVariant.Double)])
+            provider.addAttributes([QgsField("assumed_speed_kmh", QMetaType.Type.Double)])
             network.updateFields()
         field_idx = network.fields().indexOf("assumed_speed_kmh")
         if field_idx < 0:

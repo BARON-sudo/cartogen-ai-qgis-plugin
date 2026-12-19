@@ -53,9 +53,8 @@ def refusal(tool_name, reasons):
 
 
 def _text_field_indexes(layer):
-    from qgis.PyQt.QtCore import QVariant
-    string_type = getattr(QVariant, "String", 10)
-    return [i for i, f in enumerate(layer.fields()) if f.type() == string_type]
+    from ...field_types import has_type
+    return [i for i, f in enumerate(layer.fields()) if has_type(f, "String")]
 
 
 def _protected_layers(all_layers):

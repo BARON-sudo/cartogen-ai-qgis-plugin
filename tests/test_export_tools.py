@@ -717,7 +717,7 @@ class TestSanitizeCsvFormulaInjection(unittest.TestCase):
 
 class TestExportToCsvSanitizesStringFields(unittest.TestCase):
     """Wiring test: export_to_csv must compute string_field_names from the real layer's
-    fields (QVariant.String only) and route the written file through the sanitizer above --
+    fields (QMetaType.Type.QString only) and route the written file through the sanitizer above --
     not just that the sanitizer works in isolation."""
 
     def test_string_field_sanitized_after_real_export_succeeds(self):
@@ -743,8 +743,6 @@ class TestExportToCsvSanitizesStringFields(unittest.TestCase):
         layer.customProperty.return_value = ""
         layer.fields.return_value = [name_field]
 
-        fake_qvariant = MagicMock()
-        fake_qvariant.String = 10
 
         fd, output_path = tempfile.mkstemp(suffix=".csv")
         os.close(fd)
@@ -754,7 +752,7 @@ class TestExportToCsvSanitizesStringFields(unittest.TestCase):
              patch.object(export_tools_mod, "QgsVectorFileWriter", fake_writer, create=True), \
              patch.object(export_tools_mod, "QgsCoordinateTransformContext", MagicMock(), create=True), \
              patch.object(export_tools_mod, "_VFW_NO_ERROR", 0), \
-             patch.object(export_tools_mod, "QVariant", fake_qvariant, create=True), \
+             patch.object(export_tools_mod, "has_type", lambda field, word: word == "String" and field.type() == 10), \
              patch.object(export_tools_mod, "_find_layer_by_name", return_value=layer):
             res = export_to_csv("incidents", output_path)
 

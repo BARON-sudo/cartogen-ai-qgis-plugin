@@ -15,11 +15,11 @@ the QGIS calls are read back from real layers by tests/test_edit_ops_tools_live.
 from .attribute_edit_tools import _expression_ok, _layer, _matching_ids, _unsaved_note, preview
 from .edit_options import conversion_kind, convert_value, describe_transform, filter_violation, transform_options
 from ...validators.subset_literals import sql_safe_booleans
+from ...field_types import field_type as qgis_field_type
 from .registry import register_tool
 
 try:
     from qgis.core import Qgis, QgsFeatureRequest, QgsField, QgsGeometry, QgsPointXY, QgsProject
-    from qgis.PyQt.QtCore import QVariant
     from qgis.PyQt.QtGui import QTransform
     QGIS_AVAILABLE = True
 except ImportError:
@@ -355,7 +355,7 @@ def change_field_type(layer_name, field, new_type, confirmed=False):
     temp = f"{field}_conv_tmp"
     while layer.fields().indexOf(temp) >= 0:
         temp += "_"
-    qtype = getattr(QVariant, kind)
+    qtype = qgis_field_type(kind)
     from ._edit_session import EditError, edit_command
     try:
         with edit_command(layer, "Cartogen AI: change field type") as owned:

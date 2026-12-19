@@ -630,7 +630,7 @@ class TestCalculateServiceAreaMultiBand(_LineNetworkMixin, unittest.TestCase):
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.styling_tools.apply_graduated_style")
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsFeature", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsVectorLayer", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsProject", create=True)
@@ -2504,7 +2504,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_a_refused_commit_is_an_error_not_a_success(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2522,7 +2522,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_a_refused_attribute_write_is_an_error(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2537,7 +2537,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_fills_speed_from_road_class_table(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2561,7 +2561,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_a_refused_new_field_is_a_clear_error_not_a_bare_minus_one(self, mock_find, mock_geom_err, mock_qv, mock_qf):
@@ -2582,7 +2582,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_unknown_road_class_uses_default_speed(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2599,7 +2599,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_default_overwrite_false_skips_features_with_existing_value(self, mock_find, mock_geom_err,
@@ -2630,7 +2630,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_country_override_scales_known_country(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2653,7 +2653,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_country_override_leaves_pedestrian_classes_untouched(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):
@@ -2671,7 +2671,7 @@ class TestEstimateRoadSpeeds(unittest.TestCase):
 
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools.QgsField", create=True)
-    @patch("cartogen_ai.core.agent.tools.logistics_tools.QVariant", create=True)
+    @patch("cartogen_ai.core.agent.tools.logistics_tools.QMetaType", create=True)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._network_geometry_error", return_value=None)
     @patch("cartogen_ai.core.agent.tools.logistics_tools._find_layer_by_name")
     def test_unrecognized_country_falls_back_to_generic_table(self, mock_find, mock_geom_err, mock_qvariant, mock_qfield):

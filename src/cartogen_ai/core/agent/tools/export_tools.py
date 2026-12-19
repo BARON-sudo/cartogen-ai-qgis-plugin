@@ -18,6 +18,7 @@ from ....infrastructure.settings_keys import PROJECT_PROPERTY_FETCHED_AT
 import contextlib
 from ._layer_checks import require_valid_layer
 from ...expression_quote import quote_column, quote_text
+from ...field_types import has_type
 from ...logger import log_event
 
 try:
@@ -26,7 +27,6 @@ try:
         QgsCoordinateReferenceSystem, QgsCoordinateTransform,
         QgsVectorLayer, QgsFeature, QgsWkbTypes, QgsApplication, QgsRasterLayer,
     )
-    from qgis.PyQt.QtCore import QVariant
     from qgis.utils import iface
     QGIS_AVAILABLE = True
     # QGIS 4.x/Qt6 scopes this under QgsVectorFileWriter.WriterError.NoError;
@@ -711,7 +711,7 @@ def export_to_csv(layer_name, output_path=None, only_selected=None, wkt_geometry
         only_selected=only_selected,
     )
     if result.get("success"):
-        string_field_names = {f.name() for f in layer.fields() if f.type() == QVariant.String}
+        string_field_names = {f.name() for f in layer.fields() if has_type(f, "String")}
         sanitize_error = _sanitize_csv_formula_injection(path, string_field_names)
         if sanitize_error:
             return {"error": sanitize_error}

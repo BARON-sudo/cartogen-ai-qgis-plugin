@@ -746,7 +746,7 @@ def _zonal_stats_into_layer(raster, polygon_layer):
     in place on the GUI thread and cannot run on a worker. The values are then written into the real layer on the GUI thread as
     one undoable edit command. An existing zs_ field is overwritten rather than duplicated. Raises on failure."""
     from qgis.core import QgsFeature, QgsField, QgsProcessingContext, QgsVectorLayer
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import QMetaType
     from ... import _background_processing as _bg
     from ._edit_session import edit_command
 
@@ -776,7 +776,7 @@ def _zonal_stats_into_layer(raster, polygon_layer):
 
     with edit_command(polygon_layer, "Zonal statistics"):
         for name in _ZONAL_FIELDS:
-            if polygon_layer.fields().indexOf(name) < 0 and not polygon_layer.addAttribute(QgsField(name, QVariant.Double)):
+            if polygon_layer.fields().indexOf(name) < 0 and not polygon_layer.addAttribute(QgsField(name, QMetaType.Type.Double)):
                 raise RuntimeError(f"could not add the field {name}")
         polygon_layer.updateFields()
         indexes = [polygon_layer.fields().indexOf(name) for name in _ZONAL_FIELDS]
@@ -1662,7 +1662,7 @@ def _add_exposure_layer(vector, zones, keys, layer_name):
     new layer gets a numeric suffix instead. Returns result entries, or a warning entry when the layer could not be made."""
     try:
         from qgis.core import QgsFeature, QgsVectorLayer, QgsField
-        from qgis.PyQt.QtCore import QVariant
+        from qgis.PyQt.QtCore import QMetaType
         from .humanitarian_style import style_result_field
         project = QgsProject.instance()
         name = str(layer_name)
@@ -1677,8 +1677,8 @@ def _add_exposure_layer(vector, zones, keys, layer_name):
         layer = QgsVectorLayer(f"Polygon?crs={vector.crs().authid()}", name, "memory")
         require_valid_layer(layer)
         provider = layer.dataProvider()
-        provider.addAttributes([QgsField("zone", QVariant.String), QgsField("feature_id", QVariant.LongLong),
-                                QgsField("pop_estimate", QVariant.Double)])
+        provider.addAttributes([QgsField("zone", QMetaType.Type.QString), QgsField("feature_id", QMetaType.Type.LongLong),
+                                QgsField("pop_estimate", QMetaType.Type.Double)])
         layer.updateFields()
         by_id = {z["feature_id"]: z for z in zones}
         feats = []

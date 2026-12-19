@@ -9,11 +9,11 @@ break it (they are reported, never changed).
 Written without a QGIS install; tests/test_field_rules_tools_live.py is their first execution in CI."""
 from . import field_rules as fr
 from .attribute_edit_tools import FIELD_TYPE_WORDS, _expression_ok, _layer
+from ...field_types import field_type as qgis_field_type
 from .registry import register_tool
 
 try:
     from qgis.core import (QgsDefaultValue, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsField, QgsFieldConstraints, QgsVectorLayerUtils)
-    from qgis.PyQt.QtCore import QVariant
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
@@ -70,7 +70,7 @@ def add_virtual_field(layer_name, name, expression, field_type="string"):
     if why:
         return {"error": f"The expression was not accepted: {why}"}
     word = FIELD_TYPE_WORDS[str(field_type or "string").strip().lower()]
-    if layer.addExpressionField(expression, QgsField(name, getattr(QVariant, word))) < 0:
+    if layer.addExpressionField(expression, QgsField(name, qgis_field_type(word))) < 0:
         return {"error": "QGIS refused to add the virtual field."}
     layer.updateFields()
     shown = None if sample is None else (sample if isinstance(sample, int | float | str | bool) else str(sample))

@@ -32,7 +32,7 @@ from ._layer_checks import require_valid_layer
 
 try:
     from qgis.core import QgsProject, QgsRasterLayer, QgsVectorLayer, QgsFeature, QgsField, QgsGeometry
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import QMetaType
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
@@ -399,7 +399,7 @@ def extract_features_from_imagery(raster_layer, output_layer_name=None, min_area
     out_layer = QgsVectorLayer(f"Polygon?crs={crs}", out_name, "memory")
     require_valid_layer(out_layer)
     provider = out_layer.dataProvider()
-    provider.addAttributes([QgsField("confidence", QVariant.Double)])
+    provider.addAttributes([QgsField("confidence", QMetaType.Type.Double)])
     out_layer.updateFields()
 
     srs = osr.SpatialReference()

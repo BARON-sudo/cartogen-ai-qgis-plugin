@@ -24,7 +24,7 @@ try:
         QgsCoordinateTransform,
         QgsProcessingException,
     )
-    from qgis.PyQt.QtCore import QCoreApplication, QVariant
+    from qgis.PyQt.QtCore import QCoreApplication, QMetaType
     from qgis.PyQt.QtGui import QIcon
     try:
         import processing
@@ -253,12 +253,12 @@ class OptimalHubSitingAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT_DEMAND))
 
         fields = QgsFields(candidates_source.fields())
-        fields.append(QgsField("avg_dist_m", QVariant.Double))
-        fields.append(QgsField("max_dist_m", QVariant.Double))
-        fields.append(QgsField("rank", QVariant.Int))
+        fields.append(QgsField("avg_dist_m", QMetaType.Type.Double))
+        fields.append(QgsField("max_dist_m", QMetaType.Type.Double))
+        fields.append(QgsField("rank", QMetaType.Type.Int))
         if max_dist > 0.0:
-            fields.append(QgsField("served_count", QVariant.Int))
-            fields.append(QgsField("served_pct", QVariant.Double))
+            fields.append(QgsField("served_count", QMetaType.Type.Int))
+            fields.append(QgsField("served_pct", QMetaType.Type.Double))
 
         sink, dest_id = self.parameterAsSink(
             parameters,
@@ -503,7 +503,7 @@ class CalculateServiceAreaAlgorithm(QgsProcessingAlgorithm):
                 sink_fields = QgsFields()
                 for fld in lines_layer.fields():
                     sink_fields.append(fld)
-                sink_fields.append(QgsField("facility_fid", QVariant.LongLong))
+                sink_fields.append(QgsField("facility_fid", QMetaType.Type.LongLong))
                 sink, dest_id = self.parameterAsSink(
                     parameters, self.OUTPUT_LINES, context, sink_fields, lines_layer.wkbType(),
                     lines_layer.crs() if lines_layer.crs().isValid() else net_crs)

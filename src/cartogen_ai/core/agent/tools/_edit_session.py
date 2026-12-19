@@ -88,13 +88,13 @@ def add_numeric_field(layer, field_name):
     """Index of `field_name` on `layer`, adding it as a Double field THROUGH THE EDIT BUFFER if it does not exist. Call inside
     edit_command. Raises EditError if the field exists but is not numeric, or cannot be added."""
     from qgis.core import QgsField
-    from qgis.PyQt.QtCore import QVariant
+    from ...field_types import field_type
     idx = layer.fields().indexOf(field_name)
     if idx >= 0:
         if not layer.fields().at(idx).isNumeric():
             raise EditError(f"field '{field_name}' already exists with a non-numeric type; refusing to overwrite it.")
         return idx
-    if not layer.addAttribute(QgsField(field_name, QVariant.Double)):
+    if not layer.addAttribute(QgsField(field_name, field_type("Double"))):
         raise EditError(f"field '{field_name}' could not be added to this layer.")
     layer.updateFields()
     idx = layer.fields().indexOf(field_name)
@@ -106,22 +106,22 @@ def add_numeric_field(layer, field_name):
 def is_text_field(layer, field_name):
     """True when `field_name` already exists on `layer` as a String field. Same test add_text_field applies. Used by field_calculator so an EXISTING text field can be filled
     (2026-11-20 live run, row V9: add_field made a String field and field_calculator then refused to write 'checked' into it, reproduced twice)."""
-    from qgis.PyQt.QtCore import QVariant
+    from ...field_types import has_type
     idx = layer.fields().indexOf(field_name)
-    return idx >= 0 and layer.fields().at(idx).type() == QVariant.String
+    return idx >= 0 and has_type(layer.fields().at(idx), "String")
 
 
 def add_text_field(layer, field_name):
     """Index of `field_name` on `layer`, adding it as a String field THROUGH THE EDIT BUFFER if it does not exist. Call inside
     edit_command. Raises EditError if the field exists but is not a text field, or cannot be added."""
     from qgis.core import QgsField
-    from qgis.PyQt.QtCore import QVariant
+    from ...field_types import field_type, has_type
     idx = layer.fields().indexOf(field_name)
     if idx >= 0:
-        if layer.fields().at(idx).type() != QVariant.String:
+        if not has_type(layer.fields().at(idx), "String"):
             raise EditError(f"field '{field_name}' already exists with a non-text type; refusing to overwrite it.")
         return idx
-    if not layer.addAttribute(QgsField(field_name, QVariant.String)):
+    if not layer.addAttribute(QgsField(field_name, field_type("String"))):
         raise EditError(f"field '{field_name}' could not be added to this layer.")
     layer.updateFields()
     idx = layer.fields().indexOf(field_name)
