@@ -132,7 +132,7 @@ def search_hdx_datasets(query: str, limit: int = 5, country: str | None = None):
                      # A link to another site is the one address that is given, so the person can open it themselves.
                      **({} if _hosted_url(r.get("url")) else {"url": r.get("url")})}
                     for r in item.get("resources", [])
-                    if r.get("format", "").lower() in ("geojson", "csv", "shp", "zip", "kml", "gpkg", "geotiff", "xlsx", "zipped shapefile", "geopackage")
+                    if (r.get("format") or "").lower() in ("geojson", "csv", "shp", "zip", "kml", "gpkg", "geotiff", "xlsx", "zipped shapefile", "geopackage")
                 ]
                 output.append({
                     "title": item.get("title"),
@@ -276,8 +276,13 @@ def fetch_fts_funding_data(country_iso3, year=None, plan_id=None):
 @register_tool("fetch_osm_features", "Fetch OpenStreetMap vector features via Overpass API for a bounding box.", {"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}, "bbox": {"type": "array", "items": {"type": "number"}}}, "required": ["key", "value", "bbox"]})
 def fetch_osm_features(key: str, value: str, bbox: list):
     """Fetches OSM features (e.g. key='amenity', value='hospital', bbox=[min_lat, min_lon, max_lat, max_lon])."""
-    if len(bbox) != 4:
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
         return {"error": "bbox must be list of 4 numbers [south, west, north, east]"}
+    # The four values go straight into the Overpass query text below, so each must be a real number (a string there is query injection).
+    box, box_error = _osm_bbox(bbox, None, None, None)
+    if box_error:
+        return {"error": box_error}
+    bbox = list(box)
 
     cache_key = ("osm", key, value, tuple(bbox))
     cached = _LOOKUP_CACHE.get(cache_key)
@@ -553,19 +558,31 @@ def _fallback_to_local_osm_extract(key: str, value: str, bbox: list | None = Non
 def _osm_bbox(bbox, center_lat, center_lon, radius_km):
     """((south, west, north, east), error) for an OSM query: the given bbox, or a box of `radius_km` (default 10) around a centre point (a degree
     of longitude shrinks with latitude). `error` is a sentence when neither is given or the box is upside down. Pure."""
-    if bbox is not None and isinstance(bbox, (list, tuple)) and len(bbox) == 4:
-        s, w, n, e = [float(x) for x in bbox]
-    elif center_lat is not None and center_lon is not None:
-        r = float(radius_km) if (radius_km is not None and radius_km > 0) else 10.0
-        lat_delta = r / 111.0
-        cos_lat = math.cos(math.radians(float(center_lat)))
-        lon_delta = r / (111.0 * max(0.01, abs(cos_lat)))
-        s = float(center_lat) - lat_delta
-        n = float(center_lat) + lat_delta
-        w = float(center_lon) - lon_delta
-        e = float(center_lon) + lon_delta
-    else:
-        return None, "Either 'bbox' ([south, west, north, east]) or ('center_lat', 'center_lon') must be provided."
+    try:
+        if bbox is not None and isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+            s, w, n, e = [float(x) for x in bbox]
+            explicit = True
+        elif center_lat is not None and center_lon is not None:
+            r = float(radius_km) if (radius_km is not None and radius_km > 0) else 10.0
+            lat_delta = r / 111.0
+            cos_lat = math.cos(math.radians(float(center_lat)))
+            lon_delta = r / (111.0 * max(0.01, abs(cos_lat)))
+            s = float(center_lat) - lat_delta
+            n = float(center_lat) + lat_delta
+            w = float(center_lon) - lon_delta
+            e = float(center_lon) + lon_delta
+            explicit = False
+        else:
+            return None, "Either 'bbox' ([south, west, north, east]) or ('center_lat', 'center_lon') must be provided."
+    except (TypeError, ValueError):
+        return None, "bbox, center_lat, center_lon and radius_km must be numbers."
+    if not all(math.isfinite(v) for v in (s, w, n, e)):
+        return None, "The bounding box must be made of finite numbers."
+    if not explicit:
+        # A radius near a pole or the antimeridian can run past the valid range; the box is trimmed to the globe rather than refused.
+        s, n, w, e = max(s, -90.0), min(n, 90.0), max(w, -180.0), min(e, 180.0)
+    elif not (-90 <= s <= 90 and -90 <= n <= 90 and -180 <= w <= 180 and -180 <= e <= 180):
+        return None, "bbox values out of range -- expected [south, west, north, east] in WGS84 degrees."
     if s >= n or w >= e:
         return None, f"Invalid bounding box: south ({s}) must be < north ({n}) and west ({w}) < east ({e})."
     return (s, w, n, e), None
@@ -991,8 +1008,15 @@ def fetch_geoboundaries_network_phase(iso3: str, admin_level: str = "ADM1", allo
     run on a background thread. Used by agent_orchestrator.py's two-phase dispatch to keep
     both HTTP requests off the QGIS main GUI thread; fetch_geoboundaries() below
     also calls this directly so it still works standalone."""
-    iso3 = iso3.upper().strip()
-    admin_level = admin_level.upper().strip()
+    iso3 = (iso3 or "").upper().strip()
+    admin_level = (admin_level or "").upper().strip()
+    if admin_level.isdigit():
+        admin_level = f"ADM{admin_level}"
+    # Both go into the request address; anything but a 3-letter code and ADM<digit> would be a different path on the service.
+    if len(iso3) != 3 or not iso3.isalpha():
+        return {"error": "iso3 must be a 3-letter ISO country code, e.g. 'YEM'."}
+    if not re.fullmatch(r"ADM[0-5]", admin_level):
+        return {"error": f"admin_level must be 'ADM0' to 'ADM5' (or just the digit), got '{admin_level}'."}
 
     cache_key = ("geoboundaries", iso3, admin_level)
     cached = _cached_download(_LOOKUP_CACHE.get(cache_key))
@@ -1138,8 +1162,10 @@ def fetch_hdx_admin_boundaries_network_phase(iso3: str, admin_level: str = "ADM1
     confirmed across multiple countries (Syria, Yemen, DR Congo, Somalia) --
     but coverage isn't universal, so a 404 here is a real "no COD-AB dataset
     for this country" outcome, not necessarily a bug."""
-    iso3 = iso3.upper().strip()
-    admin_level = admin_level.upper().strip()
+    iso3 = (iso3 or "").upper().strip()
+    admin_level = (admin_level or "").upper().strip()
+    if len(iso3) != 3 or not iso3.isalpha():
+        return {"error": "iso3 must be a 3-letter ISO country code, e.g. 'YEM'."}
 
     level_match = re.search(r"(\d+)", admin_level)
     if not level_match:
@@ -1184,7 +1210,7 @@ def fetch_hdx_admin_boundaries_network_phase(iso3: str, admin_level: str = "ADM1
     zip_resource = next(
         (
             r for r in resources
-            if r.get("format", "").lower() == "geojson" and (r.get("url") or "").lower().endswith(".zip")
+            if (r.get("format") or "").lower() == "geojson" and (r.get("url") or "").lower().endswith(".zip")
         ),
         None,
     )
@@ -1417,9 +1443,12 @@ def _iter_coords(coords):
 
 def _bbox_problem(bbox):
     """A sentence when `bbox` is not a usable [south, west, north, east] in WGS84 degrees (wrong length, out of range, or upside down), else None. Pure."""
-    if len(bbox) != 4:
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
         return "bbox must be [south, west, north, east]."
-    south, west, north, east = bbox
+    try:
+        south, west, north, east = (float(v) for v in bbox)
+    except (TypeError, ValueError):
+        return "bbox must be four numbers: [south, west, north, east]."
     if not (-90 <= south <= 90 and -90 <= north <= 90 and -180 <= west <= 180 and -180 <= east <= 180):
         return "bbox values out of range -- expected [south, west, north, east] in WGS84 degrees."
     if south >= north or west >= east:
@@ -1448,7 +1477,11 @@ def fetch_building_footprints_network_phase(country_name, bbox, max_features=500
     bbox_error = _bbox_problem(bbox)
     if bbox_error:
         return {"error": bbox_error}
-    south, west, north, east = bbox
+    south, west, north, east = (float(v) for v in bbox)
+    try:
+        max_features = max(1, int(max_features))
+    except (TypeError, ValueError):
+        max_features = 5000
 
     cache_key = ("building_footprints_links",)
     cached = _LOOKUP_CACHE.get(cache_key)
@@ -1611,6 +1644,11 @@ def add_building_footprints_layer_main_thread_phase(fetch_result):
         style_footprints(layer)         # HX1b: quiet reference layer (best effort)
         result["layer_name"] = layer_name
         result["success"] = True
+    else:
+        # The network phase's success flag was copied into `result`, so an unreadable file used to come back as a success with no layer.
+        result.pop("success", None)
+        result["error"] = (f"The building-footprint file for {fetch_result.get('location')} was downloaded but QGIS could not open it as a layer, "
+                           "so nothing was added to the project.")
     return result
 
 
@@ -1803,6 +1841,9 @@ def _is_transport_failure(error):
     return not any(marker in text for marker in ("does not overlap", "rotated", "geographic", "bindings"))
 
 
+_MAX_COUNTRY_FILE_BYTES = 4 * (1 << 30)     # the largest WorldPop country rasters are well under this
+
+
 def _download_to_file(url, dest, chunk=1 << 20):
     """Streams `url` to `dest` through the SSRF-guarded opener, via a .part file so an interrupted download never
     leaves a truncated raster that later looks like a cache hit."""
@@ -1815,10 +1856,14 @@ def _download_to_file(url, dest, chunk=1 << 20):
     req = _net_build_request(url, headers={'User-Agent': 'QGIS-AI-Assistant'})
     try:
         with _build_safe_opener().open(req, timeout=300) as response, open(part, "wb") as out:
+            written = 0
             while True:
                 block = response.read(chunk)
                 if not block:
                     break
+                written += len(block)
+                if written > _MAX_COUNTRY_FILE_BYTES:
+                    raise RuntimeError(f"the file is larger than {_MAX_COUNTRY_FILE_BYTES // (1 << 30)} GB, which is more than any WorldPop country file")
                 out.write(block)
         os.replace(part, dest)
     except Exception as e:
@@ -2079,7 +2124,8 @@ def add_worldpop_population_layer_main_thread_phase(fetch_result: dict) -> dict:
                                 "areas inside it match the full-country raster. Areas outside it have no data.")
         return out
 
-    return {"success": True, "iso3": fetch_result.get("iso3"), "year": fetch_result.get("year")}
+    return {"error": (f"The {fetch_result.get('iso3')} population raster was downloaded but QGIS could not open it as a raster layer, "
+                      "so nothing was added to the project. Do not report population figures for it.")}
 
 
 @register_tool(
@@ -2199,6 +2245,22 @@ def _validate_incident_temporal(event_start=None, event_end=None):
     return warnings
 
 
+def _not_wgs84_layer_error(layer, layer_name):
+    """A sentence when an existing layer that new points would be added to is not in EPSG:4326, else None. Pure.
+
+    The points are built from longitude/latitude, so adding them to a layer in another CRS (a user's own layer called 'Incidents', say) put
+    them at the wrong place with no sign of it (found by the 2026-12-19 line-by-line read)."""
+    try:
+        authid = layer.crs().authid()
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="_not_wgs84_layer_error", error_class=type(_exc).__name__, error=True)
+        return None
+    if isinstance(authid, str) and authid and authid != "EPSG:4326":
+        return (f"A layer called '{layer_name}' already exists in {authid}, but these points are given in longitude/latitude (EPSG:4326) and "
+                "would land in the wrong place. Use another layer name, or reproject that layer to EPSG:4326 first.")
+    return None
+
+
 def _style_incident_layer(layer):
     """Hardcoded professional cartography: red point marker, white-background/
     red-text label. Keeping this fixed in plugin code (rather than letting the
@@ -2310,6 +2372,9 @@ def add_incident_point(
     existing = QgsProject.instance().mapLayersByName(INCIDENT_LAYER_NAME)
     if existing:
         layer = existing[0]
+        wrong_crs = _not_wgs84_layer_error(layer, INCIDENT_LAYER_NAME)
+        if wrong_crs:
+            return {"error": wrong_crs}
     else:
         layer = QgsVectorLayer(
             "Point?crs=EPSG:4326&field=date:string(50)&field=description:string(255)&field=severity:string(50)"
@@ -2650,6 +2715,9 @@ def add_point_layer(layer_name: str, points: list, crs: str | None = None, crs_s
             return reused_result
     if existing:
         layer = existing[0]
+        wrong_crs = _not_wgs84_layer_error(layer, layer_name)
+        if wrong_crs:
+            return {"error": wrong_crs}
     else:
         layer = QgsVectorLayer(
             "Point?crs=EPSG:4326&field=name:string(255)&field=description:string(500)&field=category:string(50)"
