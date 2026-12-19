@@ -498,7 +498,7 @@ class TestTheBuiltPackage(unittest.TestCase):
         for need in ("RUN_EVERYTHING.bat", "PY.bat", "RECORD.bat", "tools/supervisor.ps1", "tools/record_result.py", "6_tools/mcp_probe.py", "6_tools/check_workflow_file.py", "2_layout_check/layout_check_script.py"):
             self.assertIn(need, names)
         sup = self.zip.read(f"{self.top}/tools/supervisor.ps1").decode()
-        for need in ("qgiscrashhandler", "$i -le 40", "run_smoke_headless.py", "analyze_smoke_run.py", "CARTOGEN_SMOKE_DIR", "RESULTS_GUI.csv"):
+        for need in ("qgiscrashhandler", "$i -le $MaxStarts", "run_smoke_headless.py", "analyze_smoke_run.py", "CARTOGEN_SMOKE_DIR", "RESULTS_GUI.csv"):
             self.assertIn(need, sup)
         self.assertIn("supervisor.ps1", self.zip.read(f"{self.top}/RUN_EVERYTHING.bat").decode())
         analyze = self.zip.read(f"{self.top}/ANALYZE.bat").decode()
