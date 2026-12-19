@@ -72,7 +72,7 @@
 <context>
     <name>CartogenAI</name>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="282"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="284"/>
         <source> MB</source>
         <translation type="unfinished"></translation>
     </message>
@@ -92,7 +92,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="262"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="264"/>
         <source>#1f2d3a (default slate)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -122,7 +122,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="96"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="97"/>
         <source>API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -137,7 +137,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="269"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="271"/>
         <source>Add a boundary / data-sensitivity line to the footer of print layouts</source>
         <translation type="unfinished"></translation>
     </message>
@@ -149,6 +149,11 @@
     <message>
         <location filename="../src/cartogen_ai/core/ui/mcp_approval.py" line="18"/>
         <source>Allow once</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="322"/>
+        <source>Allow the assistant to run scripts it writes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -167,7 +172,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="288"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="290"/>
         <source>Ask before downloads larger than:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -187,12 +192,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="295"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="297"/>
         <source>Backup servers:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="306"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="308"/>
         <source>Block</source>
         <translation type="unfinished"></translation>
     </message>
@@ -227,7 +232,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="50"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="51"/>
         <source>Cartogen AI — Settings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -287,12 +292,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="319"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="321"/>
         <source>Cloud data protection:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="95"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="96"/>
         <source>Connections…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -302,12 +307,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="461"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="470"/>
         <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="463"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="472"/>
         <source>Copy this text to paste into a bug report. It holds versions only: no folder, user or computer name.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -337,27 +342,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="402"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="411"/>
         <source>Diagnostic recording</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="398"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="407"/>
         <source>Diagnostics</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="279"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="281"/>
         <source>Disclaimer wording:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="286"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="288"/>
         <source>Downloads larger than this (or of unknown size, or on a metered connection) ask you first. Default 50 MB; 'always ask' asks for every download.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="384"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="393"/>
         <source>Edit My Profile…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -367,7 +372,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="369"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="378"/>
         <source>Experimental options</source>
         <translation type="unfinished"></translation>
     </message>
@@ -387,7 +392,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="400"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="409"/>
         <source>For testing and support. These write raw request data to local folders; nothing is uploaded.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -397,12 +402,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="395"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="404"/>
         <source>How exported maps look and what their footer says.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="365"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="374"/>
         <source>How the assistant works</source>
         <translation type="unfinished"></translation>
     </message>
@@ -412,7 +417,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="210"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="212"/>
         <source>Include print layouts, map themes, and project metadata in context</source>
         <translation type="unfinished"></translation>
     </message>
@@ -442,7 +447,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="271"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="273"/>
         <source>Layout disclaimer:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -467,18 +472,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="260"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="262"/>
         <source>Max tokens per request:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="251"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="253"/>
         <source>Max tool-call rounds per request:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="220"/>
         <source>Model lists refresh automatically when you leave an API key field.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="328"/>
+        <source>Model-written scripts:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -512,7 +522,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="304"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="306"/>
         <source>Off</source>
         <translation type="unfinished"></translation>
     </message>
@@ -522,7 +532,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="127"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="128"/>
         <source>On by default. The full conversation for this project is saved inside its .qgz file and kept for the life of the project, so it is still there -- and exportable -- next time you open it (very long projects are bounded; the oldest messages are dropped first). The project file may be shared, emailed, or committed elsewhere, and the conversation travels with it: turn this off for projects that discuss sensitive material. Turning it off does not remove what is already saved; use 'Clear Saved Chat' in the Memory window for that.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -537,12 +547,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="119"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="120"/>
         <source>Open the Cartogen AI panel when QGIS starts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="292"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="294"/>
         <source>OpenStreetMap's main data server sometimes answers 'busy' or 'bad gateway'. When this is on, the plugin tries two public backup servers (overpass.kumi.systems and overpass.private.coffee) after the main one fails, and the area you asked about is sent to whichever answers. Turn it off to send OpenStreetMap queries to the main server only: a busy server then means an error instead of a retry elsewhere.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -589,17 +599,17 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="268"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="270"/>
         <source>Print layout title colour:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="394"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="403"/>
         <source>Print layouts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="359"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="368"/>
         <source>Privacy and data protection</source>
         <translation type="unfinished"></translation>
     </message>
@@ -619,22 +629,22 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="366"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="375"/>
         <source>Prompts, limits and downloads. The experimental options are off by default.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="312"/>
-        <source>Protects layers you have tagged RESTRICTED or SENSITIVE (and layers derived from them) from being sent to a cloud AI provider. 'Block' stops the tool call; 'Warn only' lets it run and tells you. It only applies while a cloud provider is selected -- a local Ollama server on this machine or your own network is never restricted. Off by default. This guards against mistakes, not against someone determined to bypass it. See SECURITY.md, 'DPIA determination and deployment constraints'.</source>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="314"/>
+        <source>Protects layers you have tagged RESTRICTED or SENSITIVE (and layers derived from them) from being sent to a cloud AI provider. 'Block' stops the tool call; 'Warn only' lets it run and tells you. It only applies while a cloud provider is selected -- a local Ollama server on this machine or your own network is never restricted. Warn only by default for a new profile (it speaks up only about layers you tagged). This guards against mistakes, not against someone determined to bypass it. See SECURITY.md, 'DPIA determination and deployment constraints'.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="329"/>
-        <source>Recommended: set this to “Block” once your deployment has completed the DPIA sign-off for protection, incident, or displacement data (see SECURITY.md, “DPIA determination and deployment constraints”). Off is the safe, no-surprises default for a general install -- this plugin cannot detect on its own whether your deployment's DPIA is complete, so it is not switched automatically.</source>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="338"/>
+        <source>Recommended: set this to “Block” once your deployment has completed the DPIA sign-off for protection, incident, or displacement data (see SECURITY.md, “DPIA determination and deployment constraints”). Warn only is the default for a new profile: it changes nothing until you tag a layer. This plugin cannot detect on its own whether your deployment's DPIA is complete, so it is not switched automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="162"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="163"/>
         <source>Record every model request and reply to a local folder (diagnostics)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -659,7 +669,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="229"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="231"/>
         <source>Require a stated plan before destructive or export/report actions</source>
         <translation type="unfinished"></translation>
     </message>
@@ -669,17 +679,17 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="152"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="153"/>
         <source>Save an evidence folder for each request (testing and review)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="140"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="141"/>
         <source>Save project notes/memory in the project file and sidecar database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="123"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="124"/>
         <source>Save the conversation in the project file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -699,7 +709,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="193"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="195"/>
         <source>Show the prompt and reasoning before sending</source>
         <translation type="unfinished"></translation>
     </message>
@@ -749,17 +759,17 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="258"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="260"/>
         <source>Stops a request once the model calls in it have used this many tokens (input + output; input the provider served from its cache counts at 10 percent). 0 = no limit. The default (450,000) is a provisional guardrail from observed use, not an optimum; the chat footer shows what each request used, so you can pick a number from real use.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="352"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="361"/>
         <source>Strict mode: on a cloud provider, only layers explicitly tagged PUBLIC or INTERNAL may be used; an untagged layer counts as protected. Safer, but every layer must be classified before the cloud assistant can work with it. Off by default -- without it, a layer you forgot to tag is NOT protected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="176"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="178"/>
         <source>Suggest clarified prompt rewrites before sending</source>
         <translation type="unfinished"></translation>
     </message>
@@ -779,32 +789,32 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="277"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="279"/>
         <source>The exact boundary and data-sensitivity wording your organisation requires on a published map. Empty uses the standard Cartogen AI disclaimer (about four lines). Keep your own to a few lines: the footer grows to fit, taking height from the bottom of the map, but the space on the page is limited.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="250"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="252"/>
         <source>The most tool-call rounds one request may use before the assistant stops and says so. Default 20.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="404"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="413"/>
         <source>This computer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="266"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="268"/>
         <source>Title-bar colour on exported print layouts, as #rrggbb. Empty or invalid = the default slate. Light colours automatically get dark title text.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="346"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="355"/>
         <source>Treat layers with no sensitivity tag as protected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="289"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="291"/>
         <source>Try backup OpenStreetMap servers when the main one is busy</source>
         <translation type="unfinished"></translation>
     </message>
@@ -829,62 +839,67 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="305"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="307"/>
         <source>Warn only</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="361"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="370"/>
         <source>What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="181"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="325"/>
+        <source>When on (the default), the assistant may write a PyQGIS script and run it in a separate process with a restricted namespace. That is process separation, not an operating-system sandbox: the script runs as your user account. Untick it for sensitive projects; the assistant then uses its dedicated tools only. See SECURITY.md, section 1b.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="183"/>
         <source>When on, a longer or ambiguous message shows two AI-rewritten alternatives to pick from, edit, or skip before it's sent. Off by default -- this adds one small extra API call per refined message (roughly 300-650 tokens, see docs/archive/API_COST_OPTIMIZATION_REVIEW.md and docs/archive/PROMPT_REFINEMENT_LAYER_SPEC.md §8).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="198"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="200"/>
         <source>When on, a message that matches a task in the Humanitarian Mapping Task Register shows the exact text that will be sent -- including any values assumed on your behalf and what each attached file will be read as -- with the reasoning behind it, before anything reaches the API. No extra API call. On by default.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="165"/>
-        <source>When on, every call to the model provider is written as one line to 'cartogen_api_trace/api_calls_&lt;date&gt;.jsonl' next to the project (or in the QGIS profile folder for an unsaved project): the system instruction (kept once per distinct text), the messages sent, the tool names offered, the reply and the token usage. It holds RAW text, including layer and field names, attribute values and tool results, so check the folder before you share it. Nothing is uploaded. Off by default. Use tools/summarize_api_trace.py to read it.</source>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="166"/>
+        <source>When on, every call to the model provider is written as one line to 'api_calls_&lt;date&gt;.jsonl' in a private folder of your QGIS user profile ('&lt;profile&gt;/cartogen_ai/api_trace', readable by your account only), not next to your project. It holds the system instruction (kept once per distinct text), the messages sent, the tool names offered, the reply and the token usage: RAW text, including layer and field names, attribute values and tool results, so do not share the folder. Files older than 7 days are deleted each time a trace starts; delete the folder yourself to purge it at once. Nothing is uploaded. Off by default. Use tools/summarize_api_trace.py to read it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="155"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="156"/>
         <source>When on, every request writes a folder 'cartogen_evidence/&lt;time&gt;_&lt;n&gt;' next to the project (or in the QGIS profile folder for an unsaved project) holding the request, every tool call with its REAL arguments and results, timings, the layers created, the final reply, a map-canvas screenshot and copies of any files written, with SHA-256 hashes. Unlike the logs, this includes raw values such as coordinates and attribute data, so do not share the folder without checking it. Nothing is uploaded. Off by default.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="145"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="146"/>
         <source>When on, project-scoped AI memory notes are saved inside this project's .qgz file and a sidecar .sqlite database next to it, so they're still there next time you open it. Both files may be shared, emailed, or committed elsewhere -- the notes travel with them. Turning this off does not remove notes already saved from before this was disabled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="235"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="237"/>
         <source>When on, the assistant must state a plan (create_plan) before removing a layer, replacing the project, running a script, or exporting/printing/reporting anything -- once per turn, not before every individual call. Off by default -- this is a narrow, experimental safety gate (IMPLEMENTATION_TRACKER.md §1.6) that adds friction to exactly the operation types that already carry the most real-world consequence if wrong, at the cost of one extra tool call before the first one of them each turn.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="216"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="218"/>
         <source>When on, the assistant sees this project's saved print layouts, map themes, and title/abstract/author/keywords metadata on every turn, without needing a separate tool call to look them up. Off by default -- this is a narrow, experimental addition (IMPLEMENTATION_TRACKER.md §1.5) that adds a small amount of extra prompt content on every turn, whether or not the current request needs it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="372"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="381"/>
         <source>Who the assistant writes for</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="387"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="396"/>
         <source>Your role, QGIS experience level, and preferred communication style -- helps Cartogen AI tailor its tone and detail level. Saved as a local .md file you can also edit by hand.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="274"/>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="276"/>
         <source>empty = the standard Cartogen AI disclaimer; enter your organisation's wording here</source>
         <translation type="unfinished"></translation>
     </message>

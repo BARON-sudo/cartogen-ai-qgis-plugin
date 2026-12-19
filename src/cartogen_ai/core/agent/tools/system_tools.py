@@ -636,6 +636,22 @@ def add_sandbox_hint(result):
     return result
 
 
+def model_scripts_enabled():
+    """True unless the profile switched off model-written scripts. Outside QGIS (tests) the answer is True; inside QGIS an unreadable setting
+    answers False, so a failure to read the switch never runs code on a profile that may have turned it off (fail closed, as the egress gate does)."""
+    try:
+        from qgis.core import QgsSettings
+    except ImportError:
+        return True
+    try:
+        from ....infrastructure.settings_keys import SETTINGS_MODEL_SCRIPTS_ENABLED
+        return str(QgsSettings().value(SETTINGS_MODEL_SCRIPTS_ENABLED, True)).lower() not in ("false", "0")
+    except Exception as exc:
+        from ...logger import log_event
+        log_event("model_scripts_setting_unreadable", error_class=type(exc).__name__, error=True)
+        return False
+
+
 @register_tool(
     "execute_pyqgis_script",
     "LAST RESORT ONLY -- run this only when no other registered tool covers the task; check "
@@ -651,6 +667,10 @@ def add_sandbox_hint(result):
 )
 def execute_pyqgis_script(script: str):
     import traceback
+
+    if not model_scripts_enabled():
+        return {"error": "Model-written scripts are switched off in this profile (Settings > Privacy > 'Allow the assistant to run scripts it writes'). "
+                         "Use one of the dedicated tools instead, or ask the person to switch the setting on."}
 
     safety_error = _validate_script_safety(script)
     if safety_error:

@@ -77,9 +77,12 @@ SETTINGS_ONBOARDING_COMPLETED = "cartogen_ai/onboarding_completed"
 SETTINGS_HELP_LAST_SHOWN_VERSION = "cartogen_ai/help_last_shown_version"
 
 # Cloud-provider egress gate (docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md) -- mode is
-# "off" (default) / "warn" / "enforce"; strict additionally treats UNTAGGED layers as protected.
+# "off" / "warn" (default for a new profile since 2026-12-19) / "enforce"; strict additionally treats UNTAGGED layers as protected.
 SETTINGS_EGRESS_GATE_MODE = "cartogen_ai/egress_gate_mode"
 SETTINGS_EGRESS_GATE_STRICT = "cartogen_ai/egress_gate_strict"
+# Model-written PyQGIS scripts (execute_pyqgis_script). True (default) keeps today's behaviour; False refuses the tool, for sensitive deployments
+# (external audit of 1.20.0, owner decision 2026-12-19). Process separation is not an OS sandbox: see SECURITY.md section 1b.
+SETTINGS_MODEL_SCRIPTS_ENABLED = "cartogen_ai/model_scripts_enabled"
 
 # Prompt Refiner Settings
 SETTINGS_PROMPT_REFINEMENT_ENABLED = "cartogen_ai/prompt_refinement_enabled"

@@ -459,8 +459,7 @@ class CartogenAi:
                 return None
             trace = self.__dict__.get("_api_trace_obj")
             if trace is None:
-                from .tools._paths import resolve_output_path
-                trace = api_trace.ApiTrace(resolve_output_path(api_trace.relative_folder()))
+                trace = api_trace.ApiTrace(api_trace.private_folder())
                 self._api_trace_obj = trace
             return trace
         except Exception as _exc:
