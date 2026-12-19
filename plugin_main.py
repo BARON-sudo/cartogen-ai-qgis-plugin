@@ -34,6 +34,7 @@ from cartogen_ai.infrastructure.settings_keys import (
 )
 import contextlib
 
+from cartogen_ai.core import i18n
 from cartogen_ai.core.logger import log_event, log_exception_frames, log_info, log_warning, startup_state_fields
 
 SETTINGS_KEY = SETTINGS_API_KEY
@@ -70,12 +71,17 @@ class CartogenAi:
         self.translator = None
 
         try:
-            locale = QgsSettings().value("locale/userLocale", QLocale().name())[0:2]
-            locale_path = os.path.join(self.plugin_dir, "i18n", f"{locale}.qm")
-            if os.path.exists(locale_path):
-                self.translator = QTranslator()
-                self.translator.load(locale_path)
-                QCoreApplication.installTranslator(self.translator)
+            settings = QgsSettings()
+            locale = i18n.locale_to_use(settings.value("locale/overrideFlag", False, type=bool), settings.value("locale/userLocale", ""),
+                                        QLocale().name())
+            locale_path = i18n.first_existing(i18n.candidates(self.plugin_dir, locale))
+            if locale_path:
+                translator = QTranslator()
+                if translator.load(locale_path):
+                    self.translator = translator
+                    QCoreApplication.installTranslator(translator)
+                else:
+                    log_event("translation_file_unreadable", tag="CartogenAi", error=True)
         except Exception as e:
             log_event("locale_init_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
 

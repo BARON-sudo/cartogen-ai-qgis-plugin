@@ -6,6 +6,7 @@ sections (tasks_tab_widget.py, deleted in this same change) as their own dialog,
 opened from a header button, rather than tab content competing for space with the
 live plan."""
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser,
     QComboBox, QLineEdit, QMessageBox, QFileDialog,
@@ -23,7 +24,7 @@ class CartogenAiMemoryDialog(QDialog):
         self._dock = dock
         self._raw_memory_context = ""
         self._learned_item_keys = []
-        self.setWindowTitle("Project Notes & Memory")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Project Notes & Memory"))
         self.resize(420, 520)
         self.init_ui()
         self.refresh()
@@ -36,26 +37,26 @@ class CartogenAiMemoryDialog(QDialog):
         layout = QVBoxLayout(self)
 
         actions_row = QHBoxLayout()
-        self.export_data_btn = QPushButton("💾 Export My Data")
+        self.export_data_btn = QPushButton(QCoreApplication.translate("CartogenAI", "💾 Export My Data"))
         self.export_data_btn.setObjectName("secondaryButton")
         self.export_data_btn.setToolTip(
-            "Export everything Cartogen AI has stored for this project and this machine -- project "
+            QCoreApplication.translate("CartogenAI", "Export everything Cartogen AI has stored for this project and this machine -- project "
             "memory, global memory, and the saved conversation (if saving it is enabled) -- as one "
-            "JSON file."
+            "JSON file.")
         )
         self.export_data_btn.clicked.connect(self._export_stored_data_clicked)
-        self.clear_memory_btn = QPushButton("🗑 Clear Project Memory")
+        self.clear_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Project Memory"))
         self.clear_memory_btn.setObjectName("dangerButton")
         self.clear_memory_btn.clicked.connect(self._clear_project_memory_clicked)
-        self.clear_global_memory_btn = QPushButton("🗑 Clear Global Memory")
+        self.clear_global_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Global Memory"))
         self.clear_global_memory_btn.setObjectName("dangerButton")
         self.clear_global_memory_btn.clicked.connect(self._clear_global_memory_clicked)
-        self.clear_saved_chat_btn = QPushButton("🗑 Clear Saved Chat")
+        self.clear_saved_chat_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Saved Chat"))
         self.clear_saved_chat_btn.setObjectName("dangerButton")
         self.clear_saved_chat_btn.setToolTip(
-            "Delete the conversation saved inside this project's file (the full transcript and the short "
+            QCoreApplication.translate("CartogenAI", "Delete the conversation saved inside this project's file (the full transcript and the short "
             "summary of older turns). Does not affect the conversation currently on screen, and cannot "
-            "reach copies of the project file that were already shared."
+            "reach copies of the project file that were already shared.")
         )
         self.clear_saved_chat_btn.clicked.connect(self._clear_saved_chat_clicked)
         actions_row.addWidget(self.export_data_btn)
@@ -65,7 +66,7 @@ class CartogenAiMemoryDialog(QDialog):
         layout.addLayout(actions_row)
 
         self.memory_search_edit = QLineEdit()
-        self.memory_search_edit.setPlaceholderText("🔎 Filter memory notes...")
+        self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "🔎 Filter memory notes..."))
         self.memory_search_edit.textChanged.connect(self._on_memory_search_changed)
         layout.addWidget(self.memory_search_edit)
 
@@ -74,21 +75,21 @@ class CartogenAiMemoryDialog(QDialog):
         layout.addWidget(self.storage_label)
 
         self.memory_browser = QTextBrowser()
-        self.memory_browser.setPlaceholderText("Project Notes and Memory...")
+        self.memory_browser.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Project Notes and Memory..."))
         layout.addWidget(self.memory_browser, stretch=1)
 
-        layout.addWidget(QLabel("<b>Learned Preferences and Rules</b>"))
+        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "<b>Learned Preferences and Rules</b>")))
         forget_row = QHBoxLayout()
         self.learned_items_combo = QComboBox()
-        self.learned_items_combo.setPlaceholderText("(no learned preferences or rules yet)")
-        self.forget_learned_btn = QPushButton("🗑 Forget Selected")
+        self.learned_items_combo.setPlaceholderText(QCoreApplication.translate("CartogenAI", "(no learned preferences or rules yet)"))
+        self.forget_learned_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Forget Selected"))
         self.forget_learned_btn.setObjectName("dangerButton")
         self.forget_learned_btn.clicked.connect(self._forget_selected_learned_item_clicked)
         forget_row.addWidget(self.learned_items_combo, stretch=1)
         forget_row.addWidget(self.forget_learned_btn)
         layout.addLayout(forget_row)
 
-        close_btn = QPushButton("Close")
+        close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         close_btn.setObjectName("secondaryButton")
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn)
@@ -150,7 +151,7 @@ class CartogenAiMemoryDialog(QDialog):
         from ..agent import chat_persistence
         stored = len(chat_persistence.load_chat_transcript())
         reply = QMessageBox.question(
-            self, "Clear Saved Chat",
+            self, QCoreApplication.translate("CartogenAI", "Clear Saved Chat"),
             (f"Permanently delete the conversation saved in this project's file ({stored} messages)?\n\n"
              "The conversation on screen is not affected, and copies of the project file that were already "
              "shared keep their own copy."),
@@ -171,7 +172,7 @@ class CartogenAiMemoryDialog(QDialog):
         if not (agent and hasattr(agent, "memory_manager")):
             return
         reply = QMessageBox.question(
-            self, "Clear Project Memory", "Permanently clear all stored project notes for this project?",
+            self, QCoreApplication.translate("CartogenAI", "Clear Project Memory"), QCoreApplication.translate("CartogenAI", "Permanently clear all stored project notes for this project?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
@@ -184,9 +185,9 @@ class CartogenAiMemoryDialog(QDialog):
         if not (agent and hasattr(agent, "memory_manager")):
             return
         reply = QMessageBox.question(
-            self, "Clear Global Memory",
-            "Permanently clear ALL global memory notes (preferences, rules, and any other "
-            "notes remembered across every QGIS project on this machine)?\n\nThis cannot be undone.",
+            self, QCoreApplication.translate("CartogenAI", "Clear Global Memory"),
+            QCoreApplication.translate("CartogenAI", "Permanently clear ALL global memory notes (preferences, rules, and any other "
+            "notes remembered across every QGIS project on this machine)?\n\nThis cannot be undone."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
         if reply != QMessageBox.StandardButton.Yes:
@@ -227,7 +228,7 @@ class CartogenAiMemoryDialog(QDialog):
         if not (agent and hasattr(agent, "memory_manager")):
             return
         reply = QMessageBox.question(
-            self, "Forget Learned Item", f"Remove this learned item?\n\n{key}",
+            self, QCoreApplication.translate("CartogenAI", "Forget Learned Item"), f"Remove this learned item?\n\n{key}",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
         if reply != QMessageBox.StandardButton.Yes:

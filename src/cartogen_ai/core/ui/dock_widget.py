@@ -23,7 +23,7 @@ rule) and what still needs verifying in a real QGIS session (this file cannot be
 imported or run outside one -- no QGIS_AVAILABLE fallback -- so nothing here has run
 since the split; see docs/RELEASE_SMOKE_TEST.md before shipping)."""
 
-from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize
+from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox,
@@ -166,7 +166,7 @@ class CartogenAiDockWidget(QDockWidget):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel("<b>🗺️ Cartogen AI</b>")
+        title = QLabel(QCoreApplication.translate("CartogenAI", "<b>🗺️ Cartogen AI</b>"))
 
         # Quick provider switcher — lets you jump providers (e.g. after hitting a rate
         # limit) without opening the full Settings dialog each time.
@@ -192,12 +192,12 @@ class CartogenAiDockWidget(QDockWidget):
         # Broadsheet redesign Phase 1: Memory moved from a permanent Activity-tab section
         # into its own dialog (memory_dialog.py, mockup state 1o), opened from a header
         # button alongside Settings -- same "← back" dialog pattern Settings already uses.
-        self.memory_btn = QPushButton(" Memory")
+        self.memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", " Memory"))
         self.memory_btn.setIcon(themed_icon("notes", _settings_icon_fg))
         self.memory_btn.setIconSize(QSize(14, 14))
         self.memory_btn.setObjectName("secondaryButton")
         self.memory_btn.clicked.connect(self.open_memory)
-        self.settings_btn = QPushButton(" Settings")
+        self.settings_btn = QPushButton(QCoreApplication.translate("CartogenAI", " Settings"))
         self.settings_btn.setIcon(themed_icon("settings", _settings_icon_fg))
         self.settings_btn.setIconSize(QSize(14, 14))
         self.settings_btn.setObjectName("secondaryButton")
@@ -207,7 +207,7 @@ class CartogenAiDockWidget(QDockWidget):
         # in chat -- no direct UI control existed at all. Same header-button-opens-a-dialog
         # pattern as Memory/Settings, not a new top-level menu or a QGIS layer-tree context-menu
         # hook (that would risk interfering with QGIS's own native context menu).
-        self.sensitivity_btn = QPushButton(" Sensitivity")
+        self.sensitivity_btn = QPushButton(QCoreApplication.translate("CartogenAI", " Sensitivity"))
         self.sensitivity_btn.setIcon(themed_icon("shield", _settings_icon_fg))
         self.sensitivity_btn.setIconSize(QSize(14, 14))
         self.sensitivity_btn.setObjectName("secondaryButton")

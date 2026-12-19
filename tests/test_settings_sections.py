@@ -30,7 +30,7 @@ class TestSections(unittest.TestCase):
         self.assertIn("Connections…", SOURCE)
 
     def test_sections_are_numbered_in_order_with_the_agreed_titles(self):
-        found = re.findall(r'_section_header\("(\d\d)", "([^"]+)"\)', INIT)
+        found = re.findall(r'_section_header\("(\d\d)", QCoreApplication\.translate\("CartogenAI", "([^"]+)"\)\)', INIT)
         self.assertEqual(found, EXPECTED_SECTIONS)
 
     def test_each_setting_is_placed_in_its_sections_column(self):
@@ -44,9 +44,9 @@ class TestSections(unittest.TestCase):
 
     def test_print_layout_settings_are_in_their_own_form(self):
         for label in ("Print layout title colour:", "Layout disclaimer:", "Disclaimer wording:"):
-            self.assertIn(f'layout_form.addRow("{label}"', INIT)
+            self.assertIn(f'layout_form.addRow(QCoreApplication.translate("CartogenAI", "{label}")', INIT)
         for label in ("Max tool-call rounds per request:", "Max tokens per request:", "Ask before downloads larger than:"):
-            self.assertIn(f'limits_form.addRow("{label}"', INIT)
+            self.assertIn(f'limits_form.addRow(QCoreApplication.translate("CartogenAI", "{label}")', INIT)
 
     def test_no_widget_was_left_out_of_every_section(self):
         names = set(re.findall(r"self\.(\w+) = Q(?:CheckBox|SpinBox|LineEdit|ComboBox|PushButton)\(", INIT))

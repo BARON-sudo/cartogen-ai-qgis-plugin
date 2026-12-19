@@ -21,6 +21,7 @@ flow already grants, just via a second, more direct path to it, not a way
 around it.
 """
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import QgsProject
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
@@ -41,7 +42,7 @@ from ..logger import log_event
 class LayerSensitivityDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Layer Data Sensitivity")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Layer Data Sensitivity"))
         self.resize(420, 340)
         self.init_ui()
         self.refresh_layers()
@@ -50,10 +51,10 @@ class LayerSensitivityDialog(QDialog):
         layout = QVBoxLayout(self)
 
         intro = QLabel(
-            "Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export "
+            QCoreApplication.translate("CartogenAI", "Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export "
             "warning, and are protected from cloud AI providers whenever Settings → "
             "“Cloud data protection” is on. No automatic classification exists -- a "
-            "layer is only as sensitive as what you set here."
+            "layer is only as sensitive as what you set here.")
         )
         intro.setWordWrap(True)
         intro.setObjectName("secondaryLabel")
@@ -64,31 +65,31 @@ class LayerSensitivityDialog(QDialog):
         disclosure.setObjectName("secondaryLabel")
         layout.addWidget(disclosure)
 
-        layout.addWidget(QLabel("Layer:"))
+        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "Layer:")))
         self.layer_combo = QComboBox()
         self.layer_combo.currentIndexChanged.connect(self._on_layer_changed)
         layout.addWidget(self.layer_combo)
 
-        self.current_level_label = QLabel("Current: (no layers loaded)")
+        self.current_level_label = QLabel(QCoreApplication.translate("CartogenAI", "Current: (no layers loaded)"))
         self.current_level_label.setObjectName("secondaryLabel")
         layout.addWidget(self.current_level_label)
 
-        layout.addWidget(QLabel("New classification:"))
+        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "New classification:")))
         self.level_combo = QComboBox()
         self.level_combo.addItems(SENSITIVITY_LEVELS)
         layout.addWidget(self.level_combo)
 
         self.reason_edit = QLineEdit()
         self.reason_edit.setPlaceholderText(
-            "Optional reason, e.g. 'contains individual beneficiary GPS coordinates'"
+            QCoreApplication.translate("CartogenAI", "Optional reason, e.g. 'contains individual beneficiary GPS coordinates'")
         )
         layout.addWidget(self.reason_edit)
 
         btn_row = QHBoxLayout()
-        self.apply_btn = QPushButton("Apply")
+        self.apply_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Apply"))
         self.apply_btn.setObjectName("successButton")
         self.apply_btn.clicked.connect(self._apply_clicked)
-        self.close_btn = QPushButton("Close")
+        self.close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         self.close_btn.setObjectName("secondaryButton")
         self.close_btn.clicked.connect(self.accept)
         btn_row.addWidget(self.apply_btn)
@@ -113,7 +114,7 @@ class LayerSensitivityDialog(QDialog):
     def _on_layer_changed(self, *_args):
         name = self.layer_combo.currentText()
         if not name:
-            self.current_level_label.setText("Current: (no layers loaded)")
+            self.current_level_label.setText(QCoreApplication.translate("CartogenAI", "Current: (no layers loaded)"))
             return
         result = _get_layer_sensitivity(name)
         level = result.get("level")
@@ -176,7 +177,7 @@ class LayerSensitivityDialog(QDialog):
         current_level = fresh.get("level")
         if _egress.is_loosening(current_level, level, strict=_egress.read_strict()):
             reply = QMessageBox.question(
-                self, "Layer Data Sensitivity",
+                self, QCoreApplication.translate("CartogenAI", "Layer Data Sensitivity"),
                 f"'{name}' is currently {current_level or 'untagged'}. Change it to {level}?\n\n"
                 "This layer will no longer be protected from cloud AI providers.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,

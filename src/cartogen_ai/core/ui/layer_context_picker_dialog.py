@@ -11,6 +11,7 @@ applies to every send until the dialog is reopened and changed again -- it is no
 re-asked on every single turn, matching the mockup's own framing ("chosen before you ask
 rather than guessed", not "asked every time")."""
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QScrollArea, QWidget,
 )
@@ -31,7 +32,7 @@ class LayerContextPickerDialog(QDialog):
         called again after that -- see _checkboxes' construction below). Defaults to
         agent/tools/sensitivity_tools.get_layer_sensitivity when not given."""
         super().__init__(parent)
-        self.setWindowTitle("Context for this question")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Context for this question"))
         self._layers = layers
         self._selection = dict(selection or {})
         self._sensitivity_lookup = sensitivity_lookup or self._default_sensitivity_lookup
@@ -54,8 +55,8 @@ class LayerContextPickerDialog(QDialog):
         layout = QVBoxLayout(self)
 
         note = QLabel(
-            "Cartogen sends each checked layer's schema and a sample of rows -- never "
-            "the whole table. Uncheck anything sensitive."
+            QCoreApplication.translate("CartogenAI", "Cartogen sends each checked layer's schema and a sample of rows -- never "
+            "the whole table. Uncheck anything sensitive.")
         )
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -84,9 +85,9 @@ class LayerContextPickerDialog(QDialog):
         self._update_token_label()
 
         button_row = QHBoxLayout()
-        ok_btn = QPushButton("OK")
+        ok_btn = QPushButton(QCoreApplication.translate("CartogenAI", "OK"))
         ok_btn.clicked.connect(self.accept)
-        cancel_btn = QPushButton("Cancel")
+        cancel_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Cancel"))
         cancel_btn.setObjectName("secondaryButton")
         cancel_btn.clicked.connect(self.reject)
         button_row.addWidget(cancel_btn)

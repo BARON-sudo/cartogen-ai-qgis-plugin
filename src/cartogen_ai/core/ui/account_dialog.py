@@ -1,5 +1,5 @@
 import contextlib
-from qgis.PyQt.QtCore import QUrl
+from qgis.PyQt.QtCore import QUrl, QCoreApplication
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
     QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
@@ -29,7 +29,7 @@ class CartogenAccountDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Cartogen AI — Account")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI — Account"))
         self.setMinimumWidth(460)
         self.settings = QgsSettings()
         self.client = None
@@ -39,8 +39,8 @@ class CartogenAccountDialog(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
         intro = QLabel(
-            "Use a Cartogen AI account for hosted API access. Your password is sent only over HTTPS "
-            "to the configured Cartogen service and is never saved by the plugin."
+            QCoreApplication.translate("CartogenAI", "Use a Cartogen AI account for hosted API access. Your password is sent only over HTTPS "
+            "to the configured Cartogen service and is never saved by the plugin.")
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -48,22 +48,22 @@ class CartogenAccountDialog(QDialog):
         form = QFormLayout()
         self.base_url_edit = QLineEdit(self.settings.value(ACCOUNT_URL_KEY, DEFAULT_ACCOUNT_BASE_URL))
         self.base_url_edit.setPlaceholderText(DEFAULT_ACCOUNT_BASE_URL)
-        form.addRow("Account service URL:", self.base_url_edit)
+        form.addRow(QCoreApplication.translate("CartogenAI", "Account service URL:"), self.base_url_edit)
         self.email_edit = QLineEdit()
-        self.email_edit.setPlaceholderText("name@example.org")
-        form.addRow("Email:", self.email_edit)
+        self.email_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "name@example.org"))
+        form.addRow(QCoreApplication.translate("CartogenAI", "Email:"), self.email_edit)
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(_ECHO_PASSWORD)
-        self.password_edit.setPlaceholderText("At least 12 characters")
-        form.addRow("Password:", self.password_edit)
+        self.password_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "At least 12 characters"))
+        form.addRow(QCoreApplication.translate("CartogenAI", "Password:"), self.password_edit)
         self.application_key_edit = QLineEdit(CredentialManager.get_credential("cartogen"))
         self.application_key_edit.setEchoMode(_ECHO_PASSWORD)
-        self.application_key_edit.setPlaceholderText("Assigned cg_live_… key")
-        form.addRow("Cartogen AI API key:", self.application_key_edit)
+        self.application_key_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Assigned cg_live_… key"))
+        form.addRow(QCoreApplication.translate("CartogenAI", "Cartogen AI API key:"), self.application_key_edit)
         self.first_name_edit = QLineEdit()
-        form.addRow("First name (registration):", self.first_name_edit)
+        form.addRow(QCoreApplication.translate("CartogenAI", "First name (registration):"), self.first_name_edit)
         self.last_name_edit = QLineEdit()
-        form.addRow("Last name (registration):", self.last_name_edit)
+        form.addRow(QCoreApplication.translate("CartogenAI", "Last name (registration):"), self.last_name_edit)
         layout.addLayout(form)
 
         # BUG-2026-09-08-2 fix (2026-09-08): GDPR F2/addendum -- this dialog collects real
@@ -73,13 +73,13 @@ class CartogenAccountDialog(QDialog):
         # but has no visibility into that service's own retention/deletion practice --
         # see docs/GDPR_HOSTED_ACCOUNT_ADDENDUM_2026-09-08.md for the full inventory.
         self.privacy_notice_label = QLabel(
-            "Privacy notice: creating an account or signing in sends your email, name, and "
+            QCoreApplication.translate("CartogenAI", "Privacy notice: creating an account or signing in sends your email, name, and "
             "password to the Cartogen service at the URL above, to create or authenticate "
             "your account there. This plugin does not store your email or name -- only an "
             "encrypted session token, once you're signed in -- and never logs your password. "
             "How that service itself stores, retains, or lets you delete your account data is "
             "outside this plugin's control; check with whoever operates it. \"Sign out\" "
-            "removes the session token stored on this machine."
+            "removes the session token stored on this machine.")
         )
         self.privacy_notice_label.setWordWrap(True)
         self.privacy_notice_label.setStyleSheet("color: palette(mid); font-size: 90%;")
@@ -90,13 +90,13 @@ class CartogenAccountDialog(QDialog):
         layout.addWidget(self.status_label)
 
         actions = QHBoxLayout()
-        self.register_button = QPushButton("Create account")
+        self.register_button = QPushButton(QCoreApplication.translate("CartogenAI", "Create account"))
         self.register_button.clicked.connect(self._register)
-        self.login_button = QPushButton("Sign in")
+        self.login_button = QPushButton(QCoreApplication.translate("CartogenAI", "Sign in"))
         self.login_button.clicked.connect(self._login)
-        self.portal_button = QPushButton("Open account portal")
+        self.portal_button = QPushButton(QCoreApplication.translate("CartogenAI", "Open account portal"))
         self.portal_button.clicked.connect(self._open_portal)
-        self.signout_button = QPushButton("Sign out")
+        self.signout_button = QPushButton(QCoreApplication.translate("CartogenAI", "Sign out"))
         self.signout_button.clicked.connect(self._sign_out)
         actions.addWidget(self.register_button)
         actions.addWidget(self.login_button)
@@ -122,7 +122,7 @@ class CartogenAccountDialog(QDialog):
     def _refresh_session_state(self):
         cookie = CredentialManager.get_account_session()
         if not cookie:
-            self.status_label.setText("Not signed in. Create an account or sign in to connect hosted Cartogen AI access.")
+            self.status_label.setText(QCoreApplication.translate("CartogenAI", "Not signed in. Create an account or sign in to connect hosted Cartogen AI access."))
             self.signout_button.setEnabled(False)
             return
         self.client = self._make_client()
@@ -137,7 +137,7 @@ class CartogenAccountDialog(QDialog):
         except Exception as _exc:
             log_event("swallowed_exception", tag="Tools", tool="_refresh_session_state", error_class=type(_exc).__name__, error=True)
             CredentialManager.clear_account_session()
-            self.status_label.setText("Saved Cartogen session is no longer valid. Please sign in again.")
+            self.status_label.setText(QCoreApplication.translate("CartogenAI", "Saved Cartogen session is no longer valid. Please sign in again."))
             self.signout_button.setEnabled(False)
 
     def _save_application_key(self):
@@ -177,7 +177,7 @@ class CartogenAccountDialog(QDialog):
             if result["status"] == "verification_required":
                 self.status_label.setText(result["message"])
                 return
-            self.status_label.setText("Account created. Signing in…")
+            self.status_label.setText(QCoreApplication.translate("CartogenAI", "Account created. Signing in…"))
             self._login()
         except Exception as error:
             self._show_error(str(error))
@@ -189,7 +189,7 @@ class CartogenAccountDialog(QDialog):
                 client.logout()
         CredentialManager.clear_account_session()
         self.client = None
-        self.status_label.setText("Signed out. Hosted Cartogen AI API access is disconnected.")
+        self.status_label.setText(QCoreApplication.translate("CartogenAI", "Signed out. Hosted Cartogen AI API access is disconnected."))
         self.signout_button.setEnabled(False)
 
     def _open_portal(self):

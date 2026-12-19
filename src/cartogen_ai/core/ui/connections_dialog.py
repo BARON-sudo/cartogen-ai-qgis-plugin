@@ -16,7 +16,7 @@ import os
 import threading
 import time
 
-from qgis.PyQt.QtCore import pyqtSignal, Qt, QTimer, QEvent
+from qgis.PyQt.QtCore import pyqtSignal, Qt, QTimer, QEvent, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QMessageBox, QApplication, QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QStackedWidget,
     QWidget, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QFrame, QListWidget, QListWidgetItem, QFileDialog,
@@ -65,7 +65,7 @@ class CartogenAiConnectionsDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Cartogen AI \u2014 Connections")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI \u2014 Connections"))
         self.setMinimumSize(780, 460)
         self.settings = QgsSettings()
         # The CLI entries are always listed, under their own heading. Their pages can be read at any time, but "Use this connection" stays
@@ -138,20 +138,20 @@ class CartogenAiConnectionsDialog(QDialog):
         self.summary_label = QLabel()
         self.summary_label.setStyleSheet("font-size: 13px; font-weight: 600;")
         header_layout.addWidget(self.summary_label, 1)
-        self.account_button = QPushButton("Manage account")
+        self.account_button = QPushButton(QCoreApplication.translate("CartogenAI", "Manage account"))
         self.account_button.setObjectName("secondaryButton")
-        self.account_button.setToolTip("Sign in to or manage your hosted Cartogen AI account.")
+        self.account_button.setToolTip(QCoreApplication.translate("CartogenAI", "Sign in to or manage your hosted Cartogen AI account."))
         self.account_button.clicked.connect(self._open_account_dialog)
         header_layout.addWidget(self.account_button)
         self.account_button.setVisible(False)       # the hosted account has no deployed service behind it (release 1.20 rule: nothing half done is shown); the dialog stays in the code for when one exists
         outer_layout.addWidget(header)
 
-        data_note = QLabel("Chat text and any layer or attribute data a tool surfaces go to the connection in use.")
+        data_note = QLabel(QCoreApplication.translate("CartogenAI", "Chat text and any layer or attribute data a tool surfaces go to the connection in use."))
         data_note.setStyleSheet("color: gray; font-size: 11px;")
         data_note.setContentsMargins(16, 0, 16, 8)
         data_note.setToolTip(
-            "Ollama stays on this computer; a CLI login sends it to that CLI's vendor. A provider's Data Processing Addendum link is a "
-            "starting point, not a substitute for your organization's own GDPR review. See docs/USER_GUIDE.md and SECURITY.md.")
+            QCoreApplication.translate("CartogenAI", "Ollama stays on this computer; a CLI login sends it to that CLI's vendor. A provider's Data Processing Addendum link is a "
+            "starting point, not a substitute for your organization's own GDPR review. See docs/USER_GUIDE.md and SECURITY.md."))
         outer_layout.addWidget(data_note)
 
         # ---- body: the list of connections on the left, the selected connection's page on the right
@@ -168,12 +168,12 @@ class CartogenAiConnectionsDialog(QDialog):
         self.connection_list.setObjectName("connectionList")
         self.connection_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         left_col.addWidget(self.connection_list, 1)
-        self.experimental_cli_checkbox = QCheckBox("Allow CLI logins (experimental)")
+        self.experimental_cli_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Allow CLI logins (experimental)"))
         self.experimental_cli_checkbox.setChecked(cli_providers_enabled())
         self.experimental_cli_checkbox.setToolTip(
-            "I understand: use a CLI I am already signed in to as the model. Experimental and not yet verified against every CLI. "
+            QCoreApplication.translate("CartogenAI", "I understand: use a CLI I am already signed in to as the model. Experimental and not yet verified against every CLI. "
             "Cartogen AI runs the program on this computer with your own account; it never sees or stores your login. The conversation, "
-            "including any layer or attribute data a tool surfaces, goes to that vendor's service. Off by default.")
+            "including any layer or attribute data a tool surfaces, goes to that vendor's service. Off by default."))
         self.experimental_cli_checkbox.toggled.connect(self._on_cli_ack_toggled)
         left_col.addWidget(self.experimental_cli_checkbox)
         legend = QLabel(f"{_MARKS['verified']} ready or checked    {_MARKS['set']} set    {_MARKS['unset']} not set")
@@ -217,7 +217,7 @@ class CartogenAiConnectionsDialog(QDialog):
         body_holder.setLayout(body)
         outer_layout.addWidget(body_holder, 1)
 
-        self.fetch_status_label = QLabel("Model lists refresh automatically when you leave an API key field.")
+        self.fetch_status_label = QLabel(QCoreApplication.translate("CartogenAI", "Model lists refresh automatically when you leave an API key field."))
         self.fetch_status_label.setObjectName("secondaryLabel")
         self.fetch_status_label.setStyleSheet("color: gray; font-size: 11px;")
         self.fetch_status_label.setWordWrap(True)
@@ -285,7 +285,7 @@ QPushButton#settingsCancelButton {{
         title_row = QHBoxLayout()
         title = QLabel(entry["provider_label"])
         title.setStyleSheet("font-size: 15px; font-weight: 700;")
-        in_use = QLabel("\u2713 In use")
+        in_use = QLabel(QCoreApplication.translate("CartogenAI", "\u2713 In use"))
         in_use.setStyleSheet("font-size: 12px; font-weight: 700; color: #1c7a4d;")
         title_row.addWidget(title)
         title_row.addWidget(in_use)
@@ -297,9 +297,9 @@ QPushButton#settingsCancelButton {{
         where.setStyleSheet("color: gray; font-size: 11px;")
         col.addWidget(where)
         use_row = QHBoxLayout()
-        use_btn = QPushButton("Use this connection")
+        use_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Use this connection"))
         use_btn.setObjectName("primaryAction")
-        use_btn.setToolTip("Makes this the connection the assistant uses. Nothing changes until you press OK.")
+        use_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Makes this the connection the assistant uses. Nothing changes until you press OK."))
         if group == "cli":
             # On a CLI page this one button is the next step of the guided setup (install, sign in, connect, use); its text follows the
             # step (cli_bridge_status.setup_step), and _cli_primary does what it says.
@@ -312,15 +312,15 @@ QPushButton#settingsCancelButton {{
         col.addLayout(use_row)
         if group == "cli":
             detect_row = QHBoxLayout()
-            detect_label = QLabel("Looking...")
+            detect_label = QLabel(QCoreApplication.translate("CartogenAI", "Looking..."))
             detect_label.setWordWrap(True)
             detect_label.setStyleSheet("font-size: 12px; font-weight: 600;")
             self._detect_labels[pv] = detect_label
             detect_row.addWidget(detect_label, 1)
-            detect_btn = QPushButton("Detect again")
+            detect_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Detect again"))
             detect_btn.setObjectName("secondaryButton")
-            detect_btn.setToolTip("Looks for the Claude Code and Codex programs and whether you are signed in. Runs only their "
-                                  "version and sign-in status commands: no question is asked of any model.")
+            detect_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Looks for the Claude Code and Codex programs and whether you are signed in. Runs only their "
+                                  "version and sign-in status commands: no question is asked of any model."))
             detect_btn.clicked.connect(self._start_detect)
             self._detect_buttons[pv] = detect_btn
             detect_row.addWidget(detect_btn)
@@ -355,9 +355,9 @@ QPushButton#settingsCancelButton {{
             field_row = QHBoxLayout()
             field_row.setContentsMargins(0, 0, 0, 0)
             field_row.addWidget(key_edit, 1)
-            browse = QPushButton("Browse...")
+            browse = QPushButton(QCoreApplication.translate("CartogenAI", "Browse..."))
             browse.setObjectName("secondaryButton")
-            browse.setToolTip("Pick the program yourself if it was not found automatically.")
+            browse.setToolTip(QCoreApplication.translate("CartogenAI", "Pick the program yourself if it was not found automatically."))
             browse.clicked.connect(lambda _checked=False, p=pv: self._browse_program(p))
             field_row.addWidget(browse)
             field_holder = QWidget()
@@ -381,14 +381,14 @@ QPushButton#settingsCancelButton {{
             self._cli_status_labels[pv] = status_label
             page_form.addRow("", status_label)
             button_row = QHBoxLayout()
-            check_btn = QPushButton("Check connection")
+            check_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Check connection"))
             check_btn.setObjectName("secondaryButton")
-            check_btn.setToolTip("Finds the program, then asks the model one tiny question through your own login "
-                                 "(a few tokens of your plan).")
+            check_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Finds the program, then asks the model one tiny question through your own login "
+                                 "(a few tokens of your plan)."))
             check_btn.clicked.connect(lambda _checked=False, p=pv: self._check_cli(p))
-            signin_btn = QPushButton("Sign in...")
+            signin_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Sign in..."))
             signin_btn.setObjectName("secondaryButton")
-            signin_btn.setToolTip("Opens a terminal running the program's own sign-in. Your login stays with that program.")
+            signin_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Opens a terminal running the program's own sign-in. Your login stays with that program."))
             signin_btn.clicked.connect(lambda _checked=False, p=pv: self._signin_and_wait(p))
             button_row.addWidget(check_btn)
             button_row.addWidget(signin_btn)
@@ -404,10 +404,10 @@ QPushButton#settingsCancelButton {{
             key_edit.editingFinished.connect(self._start_detect)
 
         if not is_setting and pv in _provider_check.TESTABLE:
-            test_btn = QPushButton("Test")
+            test_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Test"))
             test_btn.setObjectName("secondaryButton")
-            test_btn.setToolTip("Uses what is typed above (it does not have to be saved yet): lists the provider's models, then "
-                                "asks the chosen model one tiny question (a few tokens of your own key).")
+            test_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Uses what is typed above (it does not have to be saved yet): lists the provider's models, then "
+                                "asks the chosen model one tiny question (a few tokens of your own key)."))
             test_btn.clicked.connect(lambda _checked=False, p=pv: self._test_api(p))
             self._api_test_buttons[pv] = test_btn
             test_row = QHBoxLayout()
@@ -475,11 +475,11 @@ QPushButton#settingsCancelButton {{
         col = QVBoxLayout(page)
         col.setContentsMargins(0, 0, 4, 0)
         col.setSpacing(6)
-        title = QLabel("NASA FIRMS (active fires)")
+        title = QLabel(QCoreApplication.translate("CartogenAI", "NASA FIRMS (active fires)"))
         title.setStyleSheet("font-size: 15px; font-weight: 700;")
         col.addWidget(title)
-        note = QLabel("A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire "
-                      "monitoring; every other tool works without it.")
+        note = QLabel(QCoreApplication.translate("CartogenAI", "A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire "
+                      "monitoring; every other tool works without it."))
         note.setWordWrap(True)
         note.setStyleSheet("color: gray; font-size: 11px;")
         col.addWidget(note)
@@ -488,12 +488,12 @@ QPushButton#settingsCancelButton {{
         self.firms_key_edit = QLineEdit()
         self.firms_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.firms_key_edit.setText(credentials.get_credential(FIRMS_KEY))
-        self.firms_key_edit.setPlaceholderText("Optional -- only needed for live active-fire monitoring")
-        self.firms_key_edit.setToolTip("Powers fetch_nasa_active_fires (NASA FIRMS active fire/thermal-anomaly detections).")
+        self.firms_key_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Optional -- only needed for live active-fire monitoring"))
+        self.firms_key_edit.setToolTip(QCoreApplication.translate("CartogenAI", "Powers fetch_nasa_active_fires (NASA FIRMS active fire/thermal-anomaly detections)."))
         self.firms_key_edit.textChanged.connect(lambda _text="": self._refresh_rows())
-        form.addRow("NASA FIRMS API Key:", self.firms_key_edit)
+        form.addRow(QCoreApplication.translate("CartogenAI", "NASA FIRMS API Key:"), self.firms_key_edit)
         col.addLayout(form)
-        help_label = QLabel('<a href="https://firms.modaps.eosdis.nasa.gov/api/area/">Get a free key \u2192</a>')
+        help_label = QLabel(QCoreApplication.translate("CartogenAI", '<a href="https://firms.modaps.eosdis.nasa.gov/api/area/">Get a free key \u2192</a>'))
         help_label.setOpenExternalLinks(True)
         help_label.setStyleSheet("color: gray; font-size: 11px;")
         col.addWidget(help_label)
@@ -593,7 +593,7 @@ QPushButton#settingsCancelButton {{
             for button in self._detect_buttons.values():
                 button.setEnabled(False)
             for label in self._detect_labels.values():
-                label.setText("Looking...")
+                label.setText(QCoreApplication.translate("CartogenAI", "Looking..."))
         self._detect_watchdog.start()
         configured = {p: self._key_edits[p].text().strip() for p in _cli_status.DEFAULT_PROGRAM if p in self._key_edits}
 
@@ -733,7 +733,7 @@ QPushButton#settingsCancelButton {{
         """Asks the user to agree to a CLI being used as the model (the conversation goes to that vendor). A method of its own so a test can
         answer it without a dialog."""
         box = QMessageBox(self)
-        box.setWindowTitle("Cartogen AI")
+        box.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI"))
         box.setIcon(QMessageBox.Icon.Question)
         box.setText(_cli_status.consent_text(provider))
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
@@ -755,7 +755,7 @@ QPushButton#settingsCancelButton {{
         if kind == "install":
             QApplication.clipboard().setText(step["command"])
             self._cli_status_labels[provider].setText(
-                "Install command copied. Paste it into a terminal, wait for it to finish, then press Detect again.")
+                QCoreApplication.translate("CartogenAI", "Install command copied. Paste it into a terminal, wait for it to finish, then press Detect again."))
             return
         if kind in ("looking", "in_use"):
             return
@@ -787,7 +787,7 @@ QPushButton#settingsCancelButton {{
         if time.monotonic() > self._poll_deadline:
             provider = self._poll_provider
             self._stop_poll()
-            self._cli_status_labels[provider].setText("Still not signed in after 5 minutes. Press Sign in... to try again.")
+            self._cli_status_labels[provider].setText(QCoreApplication.translate("CartogenAI", "Still not signed in after 5 minutes. Press Sign in... to try again."))
             return
         if not self._detecting:
             self._start_detect_quietly()
@@ -800,7 +800,7 @@ QPushButton#settingsCancelButton {{
         entry = self._detected.get(provider)
         if entry is not None and entry["found"] and entry["state"] in ("yes", "likely"):
             self._stop_poll()
-            self._cli_status_labels[provider].setText("Signed in. Testing the connection...")
+            self._cli_status_labels[provider].setText(QCoreApplication.translate("CartogenAI", "Signed in. Testing the connection..."))
             self._connect_after_check = provider
             self._check_cli(provider)
 
@@ -824,7 +824,7 @@ QPushButton#settingsCancelButton {{
         self._cli_checking.add(provider)
         for btn in self._cli_buttons[provider]:
             btn.setEnabled(False)
-        self._cli_status_labels[provider].setText("Checking... (this asks the model one short question and can take a minute)")
+        self._cli_status_labels[provider].setText(QCoreApplication.translate("CartogenAI", "Checking... (this asks the model one short question and can take a minute)"))
         self._refresh_cli_step(provider)
 
         def worker():
@@ -872,7 +872,7 @@ QPushButton#settingsCancelButton {{
         model = None if model == AUTO_SENTINEL else model
         self._api_testing.add(provider)
         self._api_test_buttons[provider].setEnabled(False)
-        self._api_status_labels[provider].setText("Testing... (lists the models, then asks one short question; can take a minute)")
+        self._api_status_labels[provider].setText(QCoreApplication.translate("CartogenAI", "Testing... (lists the models, then asks one short question; can take a minute)"))
 
         def worker():
             try:
@@ -1028,6 +1028,6 @@ QPushButton#settingsCancelButton {{
             diagnostic = CredentialManager.get_auth_system_diagnostic_message()
             if diagnostic:
                 message += "\n\n" + diagnostic
-            QMessageBox.information(self, "Key kept for this session only", message)
+            QMessageBox.information(self, QCoreApplication.translate("CartogenAI", "Key kept for this session only"), message)
 
         super().accept()

@@ -1,5 +1,5 @@
 
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt, pyqtSignal, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QApplication,
     QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QWidget, QCheckBox, QHBoxLayout, QPushButton, QSpinBox,
@@ -47,7 +47,7 @@ class CartogenAiSettingsDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Cartogen AI — Settings")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI — Settings"))
         self.setMinimumWidth(420)
         self.settings = QgsSettings()
         self._collapsibles = []
@@ -92,8 +92,8 @@ class CartogenAiSettingsDialog(QDialog):
         self.connection_summary_label.setWordWrap(True)
         self.connection_summary_label.setStyleSheet("font-size: 12px;")
         connection_row.addWidget(self.connection_summary_label, 1)
-        self.open_connections_button = QPushButton("Connections…")
-        self.open_connections_button.setToolTip("API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex.")
+        self.open_connections_button = QPushButton(QCoreApplication.translate("CartogenAI", "Connections…"))
+        self.open_connections_button.setToolTip(QCoreApplication.translate("CartogenAI", "API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex."))
         self.open_connections_button.clicked.connect(self._open_connections)
         connection_row.addWidget(self.open_connections_button)
         layout.addLayout(connection_row)
@@ -116,20 +116,20 @@ class CartogenAiSettingsDialog(QDialog):
         # saving the conversation into it by default risked carrying
         # sensitive content (humanitarian incident/security details, internal
         # notes) along with the map without the user ever choosing that.
-        self.auto_open_dock_checkbox = QCheckBox("Open the Cartogen AI panel when QGIS starts")
+        self.auto_open_dock_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Open the Cartogen AI panel when QGIS starts"))
         self.auto_open_dock_checkbox.setChecked(bool(self.settings.value(AUTO_OPEN_DOCK_KEY, True, type=bool)))
         behaviour_col.addWidget(self.auto_open_dock_checkbox)
 
-        self.persist_history_checkbox = QCheckBox("Save the conversation in the project file")
+        self.persist_history_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Save the conversation in the project file"))
         self.persist_history_checkbox.setChecked(
             bool(self.settings.value(PERSIST_SETTING_KEY, PERSIST_DEFAULT, type=bool)))
         self.persist_history_checkbox.setToolTip(
-            "On by default. The full conversation for this project is saved inside its .qgz file and kept "
+            QCoreApplication.translate("CartogenAI", "On by default. The full conversation for this project is saved inside its .qgz file and kept "
             "for the life of the project, so it is still there -- and exportable -- next time you open it "
             "(very long projects are bounded; the oldest messages are dropped first). The project file "
             "may be shared, emailed, or committed elsewhere, and the conversation travels with it: turn "
             "this off for projects that discuss sensitive material. Turning it off does not remove what is "
-            "already saved; use 'Clear Saved Chat' in the Memory window for that."
+            "already saved; use 'Clear Saved Chat' in the Memory window for that.")
         )
         privacy_keep_col.addWidget(self.persist_history_checkbox)
 
@@ -137,51 +137,51 @@ class CartogenAiSettingsDialog(QDialog):
         # memory notes had no equivalent opt-in at all -- always written to a sidecar
         # .sqlite file next to the project and a QgsProject custom property embedded
         # in the .qgz, both shareable artifacts, same risk as chat history above.
-        self.persist_project_memory_checkbox = QCheckBox("Save project notes/memory in the project file and sidecar database")
+        self.persist_project_memory_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Save project notes/memory in the project file and sidecar database"))
         self.persist_project_memory_checkbox.setChecked(
             bool(self.settings.value(PERSIST_PROJECT_MEMORY_KEY, False, type=bool))
         )
         self.persist_project_memory_checkbox.setToolTip(
-            "When on, project-scoped AI memory notes are saved inside this project's .qgz file and a "
+            QCoreApplication.translate("CartogenAI", "When on, project-scoped AI memory notes are saved inside this project's .qgz file and a "
             "sidecar .sqlite database next to it, so they're still there next time you open it. Both "
             "files may be shared, emailed, or committed elsewhere -- the notes travel with them. "
-            "Turning this off does not remove notes already saved from before this was disabled."
+            "Turning this off does not remove notes already saved from before this was disabled.")
         )
         privacy_keep_col.addWidget(self.persist_project_memory_checkbox)
 
-        self.evidence_checkbox = QCheckBox("Save an evidence folder for each request (testing and review)")
+        self.evidence_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Save an evidence folder for each request (testing and review)"))
         self.evidence_checkbox.setChecked(bool(self.settings.value(SETTINGS_EVIDENCE_ENABLED, False, type=bool)))
         self.evidence_checkbox.setToolTip(
-            "When on, every request writes a folder 'cartogen_evidence/<time>_<n>' next to the project (or in the QGIS profile "
+            QCoreApplication.translate("CartogenAI", "When on, every request writes a folder 'cartogen_evidence/<time>_<n>' next to the project (or in the QGIS profile "
             "folder for an unsaved project) holding the request, every tool call with its REAL arguments and results, timings, the "
             "layers created, the final reply, a map-canvas screenshot and copies of any files written, with SHA-256 hashes. "
             "Unlike the logs, this includes raw values such as coordinates and attribute data, so do not share the folder "
-            "without checking it. Nothing is uploaded. Off by default.")
+            "without checking it. Nothing is uploaded. Off by default."))
         diag_col.addWidget(self.evidence_checkbox)
 
-        self.api_trace_checkbox = QCheckBox("Record every model request and reply to a local folder (diagnostics)")
+        self.api_trace_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Record every model request and reply to a local folder (diagnostics)"))
         self.api_trace_checkbox.setChecked(bool(self.settings.value(SETTINGS_API_TRACE_ENABLED, False, type=bool)))
         self.api_trace_checkbox.setToolTip(
-            "When on, every call to the model provider is written as one line to 'cartogen_api_trace/api_calls_<date>.jsonl' next to "
+            QCoreApplication.translate("CartogenAI", "When on, every call to the model provider is written as one line to 'cartogen_api_trace/api_calls_<date>.jsonl' next to "
             "the project (or in the QGIS profile folder for an unsaved project): the system instruction (kept once per distinct text), "
             "the messages sent, the tool names offered, the reply and the token usage. It holds RAW text, including layer and field "
             "names, attribute values and tool results, so check the folder before you share it. Nothing is uploaded. "
-            "Off by default. Use tools/summarize_api_trace.py to read it.")
+            "Off by default. Use tools/summarize_api_trace.py to read it."))
         diag_col.addWidget(self.api_trace_checkbox)
 
         # Roadmap feature per docs/archive/PROMPT_REFINEMENT_LAYER_SPEC.md -- opt-in,
         # default OFF (§9: the spec's own honest cost tradeoff in §8 means
         # this shouldn't silently change every user's per-message cost
         # profile until real usage data justifies flipping the default).
-        self.prompt_refinement_checkbox = QCheckBox("Suggest clarified prompt rewrites before sending")
+        self.prompt_refinement_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Suggest clarified prompt rewrites before sending"))
         self.prompt_refinement_checkbox.setChecked(
             bool(self.settings.value(PROMPT_REFINEMENT_ENABLED_KEY, False, type=bool))
         )
         self.prompt_refinement_checkbox.setToolTip(
-            "When on, a longer or ambiguous message shows two AI-rewritten alternatives to pick "
+            QCoreApplication.translate("CartogenAI", "When on, a longer or ambiguous message shows two AI-rewritten alternatives to pick "
             "from, edit, or skip before it's sent. Off by default -- this adds one small extra "
             "API call per refined message (roughly 300-650 tokens, see "
-            "docs/archive/API_COST_OPTIMIZATION_REVIEW.md and docs/archive/PROMPT_REFINEMENT_LAYER_SPEC.md §8)."
+            "docs/archive/API_COST_OPTIMIZATION_REVIEW.md and docs/archive/PROMPT_REFINEMENT_LAYER_SPEC.md §8).")
         )
         behaviour_col.addWidget(self.prompt_refinement_checkbox)
 
@@ -190,15 +190,15 @@ class CartogenAiSettingsDialog(QDialog):
         # that the register's enrichment -- assumed defaults, attachment
         # handling, the task directive added to the system prompt -- is never
         # applied to a message without the user seeing it first.
-        self.prompt_preview_checkbox = QCheckBox("Show the prompt and reasoning before sending")
+        self.prompt_preview_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Show the prompt and reasoning before sending"))
         self.prompt_preview_checkbox.setChecked(
             bool(self.settings.value(PROMPT_PREVIEW_ENABLED_KEY, True, type=bool))
         )
         self.prompt_preview_checkbox.setToolTip(
-            "When on, a message that matches a task in the Humanitarian Mapping Task Register "
+            QCoreApplication.translate("CartogenAI", "When on, a message that matches a task in the Humanitarian Mapping Task Register "
             "shows the exact text that will be sent -- including any values assumed on your "
             "behalf and what each attached file will be read as -- with the reasoning behind "
-            "it, before anything reaches the API. No extra API call. On by default."
+            "it, before anything reaches the API. No extra API call. On by default.")
         )
         behaviour_col.addWidget(self.prompt_preview_checkbox)
 
@@ -207,17 +207,17 @@ class CartogenAiSettingsDialog(QDialog):
         # refinement checkbox above: this adds project layout/theme/metadata info to every
         # system prompt when on -- see project_inspector.py's module docstring.
         self.project_inspector_checkbox = QCheckBox(
-            "Include print layouts, map themes, and project metadata in context"
+            QCoreApplication.translate("CartogenAI", "Include print layouts, map themes, and project metadata in context")
         )
         self.project_inspector_checkbox.setChecked(
             bool(self.settings.value(PROJECT_INSPECTOR_ENABLED_KEY, False, type=bool))
         )
         self.project_inspector_checkbox.setToolTip(
-            "When on, the assistant sees this project's saved print layouts, map themes, and "
+            QCoreApplication.translate("CartogenAI", "When on, the assistant sees this project's saved print layouts, map themes, and "
             "title/abstract/author/keywords metadata on every turn, without needing a separate "
             "tool call to look them up. Off by default -- this is a narrow, experimental "
             "addition (IMPLEMENTATION_TRACKER.md §1.5) that adds a small amount of extra prompt "
-            "content on every turn, whether or not the current request needs it."
+            "content on every turn, whether or not the current request needs it.")
         )
         experimental_col.addWidget(self.project_inspector_checkbox)
 
@@ -226,18 +226,18 @@ class CartogenAiSettingsDialog(QDialog):
         # refinement checkbox above: this adds one extra required tool call (create_plan)
         # before any DELETE/PUBLISH-classified tool -- see plan_gate.py's module docstring.
         self.plan_validation_gate_checkbox = QCheckBox(
-            "Require a stated plan before destructive or export/report actions"
+            QCoreApplication.translate("CartogenAI", "Require a stated plan before destructive or export/report actions")
         )
         self.plan_validation_gate_checkbox.setChecked(
             bool(self.settings.value(PLAN_VALIDATION_GATE_ENABLED_KEY, False, type=bool))
         )
         self.plan_validation_gate_checkbox.setToolTip(
-            "When on, the assistant must state a plan (create_plan) before removing a layer, "
+            QCoreApplication.translate("CartogenAI", "When on, the assistant must state a plan (create_plan) before removing a layer, "
             "replacing the project, running a script, or exporting/printing/reporting anything -- "
             "once per turn, not before every individual call. Off by default -- this is a narrow, "
             "experimental safety gate (IMPLEMENTATION_TRACKER.md §1.6) that adds friction to "
             "exactly the operation types that already carry the most real-world consequence if "
-            "wrong, at the cost of one extra tool call before the first one of them each turn."
+            "wrong, at the cost of one extra tool call before the first one of them each turn.")
         )
         experimental_col.addWidget(self.plan_validation_gate_checkbox)
 
@@ -247,52 +247,52 @@ class CartogenAiSettingsDialog(QDialog):
         self.max_tool_iterations_spin.setRange(1, 100)
         self.max_tool_iterations_spin.setValue(self._int_setting(MAX_TOOL_ITERATIONS_KEY, 20, 1, 100))
         self.max_tool_iterations_spin.setToolTip(
-            "The most tool-call rounds one request may use before the assistant stops and says so. Default 20.")
-        limits_form.addRow("Max tool-call rounds per request:", self.max_tool_iterations_spin)
+            QCoreApplication.translate("CartogenAI", "The most tool-call rounds one request may use before the assistant stops and says so. Default 20."))
+        limits_form.addRow(QCoreApplication.translate("CartogenAI", "Max tool-call rounds per request:"), self.max_tool_iterations_spin)
         self.max_turn_tokens_spin = QSpinBox()
         self.max_turn_tokens_spin.setRange(0, 5_000_000)
         self.max_turn_tokens_spin.setSingleStep(10_000)
         self.max_turn_tokens_spin.setSpecialValueText("no limit")
         self.max_turn_tokens_spin.setValue(self._int_setting(MAX_TURN_TOKENS_KEY, DEFAULT_TURN_TOKEN_BUDGET, 0, 5_000_000))
         self.max_turn_tokens_spin.setToolTip(
-            "Stops a request once the model calls in it have used this many tokens (input + output; input the provider served from its cache counts at 10 percent). "
-            "0 = no limit. The default (450,000) is a provisional guardrail from observed use, not an optimum; the chat footer shows what each request used, so you can pick a number from real use.")
-        limits_form.addRow("Max tokens per request:", self.max_turn_tokens_spin)
+            QCoreApplication.translate("CartogenAI", "Stops a request once the model calls in it have used this many tokens (input + output; input the provider served from its cache counts at 10 percent). "
+            "0 = no limit. The default (450,000) is a provisional guardrail from observed use, not an optimum; the chat footer shows what each request used, so you can pick a number from real use."))
+        limits_form.addRow(QCoreApplication.translate("CartogenAI", "Max tokens per request:"), self.max_turn_tokens_spin)
         self.layout_masthead_edit = QLineEdit()
-        self.layout_masthead_edit.setPlaceholderText("#1f2d3a (default slate)")
+        self.layout_masthead_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "#1f2d3a (default slate)"))
         self.layout_masthead_edit.setMaxLength(7)
         self.layout_masthead_edit.setText(str(self.settings.value(LAYOUT_MASTHEAD_COLOR_KEY, "") or ""))
         self.layout_masthead_edit.setToolTip(
-            "Title-bar colour on exported print layouts, as #rrggbb. Empty or invalid = the default slate. "
-            "Light colours automatically get dark title text.")
-        layout_form.addRow("Print layout title colour:", self.layout_masthead_edit)
-        self.layout_disclaimer_checkbox = QCheckBox("Add a boundary / data-sensitivity line to the footer of print layouts")
+            QCoreApplication.translate("CartogenAI", "Title-bar colour on exported print layouts, as #rrggbb. Empty or invalid = the default slate. "
+            "Light colours automatically get dark title text."))
+        layout_form.addRow(QCoreApplication.translate("CartogenAI", "Print layout title colour:"), self.layout_masthead_edit)
+        self.layout_disclaimer_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Add a boundary / data-sensitivity line to the footer of print layouts"))
         self.layout_disclaimer_checkbox.setChecked(bool(self.settings.value(LAYOUT_DISCLAIMER_ENABLED_KEY, True, type=bool)))
-        layout_form.addRow("Layout disclaimer:", self.layout_disclaimer_checkbox)
+        layout_form.addRow(QCoreApplication.translate("CartogenAI", "Layout disclaimer:"), self.layout_disclaimer_checkbox)
         self.layout_disclaimer_edit = QLineEdit()
         self.layout_disclaimer_edit.setMaxLength(300)
-        self.layout_disclaimer_edit.setPlaceholderText("empty = the standard Cartogen AI disclaimer; enter your organisation's wording here")
+        self.layout_disclaimer_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "empty = the standard Cartogen AI disclaimer; enter your organisation's wording here"))
         self.layout_disclaimer_edit.setText(str(self.settings.value(LAYOUT_DISCLAIMER_TEXT_KEY, "") or ""))
         self.layout_disclaimer_edit.setToolTip(
-            "The exact boundary and data-sensitivity wording your organisation requires on a published map. "
-            "Empty uses the standard Cartogen AI disclaimer (about four lines). Keep your own to a few lines: the footer grows to fit, taking height from the bottom of the map, but the space on the page is limited.")
-        layout_form.addRow("Disclaimer wording:", self.layout_disclaimer_edit)
+            QCoreApplication.translate("CartogenAI", "The exact boundary and data-sensitivity wording your organisation requires on a published map. "
+            "Empty uses the standard Cartogen AI disclaimer (about four lines). Keep your own to a few lines: the footer grows to fit, taking height from the bottom of the map, but the space on the page is limited."))
+        layout_form.addRow(QCoreApplication.translate("CartogenAI", "Disclaimer wording:"), self.layout_disclaimer_edit)
         self.local_data_ask_spin = QSpinBox()
         self.local_data_ask_spin.setRange(0, 100_000)
-        self.local_data_ask_spin.setSuffix(" MB")
+        self.local_data_ask_spin.setSuffix(QCoreApplication.translate("CartogenAI", " MB"))
         self.local_data_ask_spin.setSpecialValueText("always ask")
         self.local_data_ask_spin.setValue(self._int_setting(LOCAL_DATA_ASK_ABOVE_MB_KEY, 50, 0, 100_000))
         self.local_data_ask_spin.setToolTip(
-            "Downloads larger than this (or of unknown size, or on a metered connection) ask you first. "
-            "Default 50 MB; 'always ask' asks for every download.")
-        limits_form.addRow("Ask before downloads larger than:", self.local_data_ask_spin)
-        self.overpass_mirrors_checkbox = QCheckBox("Try backup OpenStreetMap servers when the main one is busy")
+            QCoreApplication.translate("CartogenAI", "Downloads larger than this (or of unknown size, or on a metered connection) ask you first. "
+            "Default 50 MB; 'always ask' asks for every download."))
+        limits_form.addRow(QCoreApplication.translate("CartogenAI", "Ask before downloads larger than:"), self.local_data_ask_spin)
+        self.overpass_mirrors_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Try backup OpenStreetMap servers when the main one is busy"))
         self.overpass_mirrors_checkbox.setChecked(self.settings.value(OVERPASS_MIRRORS_KEY, True, type=bool))
         self.overpass_mirrors_checkbox.setToolTip(
-            "OpenStreetMap's main data server sometimes answers 'busy' or 'bad gateway'. When this is on, the plugin tries two public backup servers "
+            QCoreApplication.translate("CartogenAI", "OpenStreetMap's main data server sometimes answers 'busy' or 'bad gateway'. When this is on, the plugin tries two public backup servers "
             "(overpass.kumi.systems and overpass.private.coffee) after the main one fails, and the area you asked about is sent to whichever answers. "
-            "Turn it off to send OpenStreetMap queries to the main server only: a busy server then means an error instead of a retry elsewhere.")
-        limits_form.addRow("Backup servers:", self.overpass_mirrors_checkbox)
+            "Turn it off to send OpenStreetMap queries to the main server only: a busy server then means an error instead of a retry elsewhere."))
+        limits_form.addRow(QCoreApplication.translate("CartogenAI", "Backup servers:"), self.overpass_mirrors_checkbox)
         behaviour_col.addLayout(limits_form)
         layouts_col.addLayout(layout_form)
 
@@ -301,22 +301,22 @@ class CartogenAiSettingsDialog(QDialog):
         # so it does not stop someone determined to bypass it (see egress_gate.py's docstring).
         egress_form = QFormLayout()
         self.egress_gate_mode_combo = QComboBox()
-        self.egress_gate_mode_combo.addItem("Off", "off")
-        self.egress_gate_mode_combo.addItem("Warn only", "warn")
-        self.egress_gate_mode_combo.addItem("Block", "enforce")
+        self.egress_gate_mode_combo.addItem(QCoreApplication.translate("CartogenAI", "Off"), "off")
+        self.egress_gate_mode_combo.addItem(QCoreApplication.translate("CartogenAI", "Warn only"), "warn")
+        self.egress_gate_mode_combo.addItem(QCoreApplication.translate("CartogenAI", "Block"), "enforce")
         egress_index = self.egress_gate_mode_combo.findData(
             self.settings.value(EGRESS_GATE_MODE_KEY, "off")
         )
         self.egress_gate_mode_combo.setCurrentIndex(egress_index if egress_index >= 0 else 0)
         self.egress_gate_mode_combo.setToolTip(
-            "Protects layers you have tagged RESTRICTED or SENSITIVE (and layers derived from "
+            QCoreApplication.translate("CartogenAI", "Protects layers you have tagged RESTRICTED or SENSITIVE (and layers derived from "
             "them) from being sent to a cloud AI provider. 'Block' stops the tool call; 'Warn "
             "only' lets it run and tells you. It only applies while a cloud provider is selected "
             "-- a local Ollama server on this machine or your own network is never restricted. "
             "Off by default. This guards against mistakes, not against someone determined to "
-            "bypass it. See SECURITY.md, 'DPIA determination and deployment constraints'."
+            "bypass it. See SECURITY.md, 'DPIA determination and deployment constraints'.")
         )
-        egress_form.addRow("Cloud data protection:", self.egress_gate_mode_combo)
+        egress_form.addRow(QCoreApplication.translate("CartogenAI", "Cloud data protection:"), self.egress_gate_mode_combo)
         privacy_gate_col.addLayout(egress_form)
 
         # Decision 1 of docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md §7's six deployment
@@ -326,11 +326,11 @@ class CartogenAiSettingsDialog(QDialog):
         # guidance here rather than auto-switched, matching this project's existing
         # document-don't-silently-decide pattern for the Ollama-only posture (SECURITY.md).
         egress_recommendation = QLabel(
-            "Recommended: set this to “Block” once your deployment has completed the "
+            QCoreApplication.translate("CartogenAI", "Recommended: set this to “Block” once your deployment has completed the "
             "DPIA sign-off for protection, incident, or displacement data (see SECURITY.md, "
             "“DPIA determination and deployment constraints”). Off is the safe, "
             "no-surprises default for a general install -- this plugin cannot detect on its own "
-            "whether your deployment's DPIA is complete, so it is not switched automatically."
+            "whether your deployment's DPIA is complete, so it is not switched automatically.")
         )
         egress_recommendation.setWordWrap(True)
         egress_recommendation.setStyleSheet("color: gray; font-size: 11px;")
@@ -343,33 +343,33 @@ class CartogenAiSettingsDialog(QDialog):
         privacy_gate_col.addWidget(schema_disclosure)
 
         self.egress_gate_strict_checkbox = QCheckBox(
-            "Treat layers with no sensitivity tag as protected"
+            QCoreApplication.translate("CartogenAI", "Treat layers with no sensitivity tag as protected")
         )
         self.egress_gate_strict_checkbox.setChecked(
             bool(self.settings.value(EGRESS_GATE_STRICT_KEY, False, type=bool))
         )
         self.egress_gate_strict_checkbox.setToolTip(
-            "Strict mode: on a cloud provider, only layers explicitly tagged PUBLIC or INTERNAL "
+            QCoreApplication.translate("CartogenAI", "Strict mode: on a cloud provider, only layers explicitly tagged PUBLIC or INTERNAL "
             "may be used; an untagged layer counts as protected. Safer, but every layer must be "
             "classified before the cloud assistant can work with it. Off by default -- without "
-            "it, a layer you forgot to tag is NOT protected."
+            "it, a layer you forgot to tag is NOT protected.")
         )
         privacy_gate_col.addWidget(self.egress_gate_strict_checkbox)
 
-        layout.addWidget(self._section_header("01", "Privacy and data protection"))
+        layout.addWidget(self._section_header("01", QCoreApplication.translate("CartogenAI", "Privacy and data protection")))
         layout.addWidget(self._section_note(
-            "What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first."))
+            QCoreApplication.translate("CartogenAI", "What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first.")))
         layout.addLayout(privacy_gate_col)
         layout.addLayout(privacy_keep_col)
 
-        layout.addWidget(self._section_header("02", "How the assistant works"))
-        layout.addWidget(self._section_note("Prompts, limits and downloads. The experimental options are off by default."))
+        layout.addWidget(self._section_header("02", QCoreApplication.translate("CartogenAI", "How the assistant works")))
+        layout.addWidget(self._section_note(QCoreApplication.translate("CartogenAI", "Prompts, limits and downloads. The experimental options are off by default.")))
         layout.addLayout(behaviour_col)
         layout.addWidget(self._collapsible(
-            "Experimental options", experimental_col,
+            QCoreApplication.translate("CartogenAI", "Experimental options"), experimental_col,
             expanded=self.project_inspector_checkbox.isChecked() or self.plan_validation_gate_checkbox.isChecked()))
 
-        layout.addWidget(self._section_header("03", "Who the assistant writes for"))
+        layout.addWidget(self._section_header("03", QCoreApplication.translate("CartogenAI", "Who the assistant writes for")))
 
         # R1-3: two persona dropdowns and the readiness panel (one widget shared with the onboarding dialog). The old name of the primary dropdown is kept for code that still reads it.
         primary_persona, secondary_persona = get_persona_selection()
@@ -381,27 +381,27 @@ class CartogenAiSettingsDialog(QDialog):
         # onboarding profile (role/experience/communication style, agent/onboarding_profile.py),
         # shown once at first use and re-editable here. Opens its own dialog rather than being
         # inlined as more combo rows in this already-dense dialog.
-        self.edit_onboarding_profile_btn = QPushButton("Edit My Profile…")
+        self.edit_onboarding_profile_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Edit My Profile…"))
         self.edit_onboarding_profile_btn.setObjectName("secondaryButton")
         self.edit_onboarding_profile_btn.setToolTip(
-            "Your role, QGIS experience level, and preferred communication style -- helps "
+            QCoreApplication.translate("CartogenAI", "Your role, QGIS experience level, and preferred communication style -- helps "
             "Cartogen AI tailor its tone and detail level. Saved as a local .md file you can "
-            "also edit by hand."
+            "also edit by hand.")
         )
         self.edit_onboarding_profile_btn.clicked.connect(self._open_onboarding_profile)
         layout.addWidget(self.edit_onboarding_profile_btn)
 
-        layout.addWidget(self._section_header("04", "Print layouts"))
-        layout.addWidget(self._section_note("How exported maps look and what their footer says."))
+        layout.addWidget(self._section_header("04", QCoreApplication.translate("CartogenAI", "Print layouts")))
+        layout.addWidget(self._section_note(QCoreApplication.translate("CartogenAI", "How exported maps look and what their footer says.")))
         layout.addLayout(layouts_col)
 
-        layout.addWidget(self._section_header("05", "Diagnostics"))
+        layout.addWidget(self._section_header("05", QCoreApplication.translate("CartogenAI", "Diagnostics")))
         layout.addWidget(self._section_note(
-            "For testing and support. These write raw request data to local folders; nothing is uploaded."))
+            QCoreApplication.translate("CartogenAI", "For testing and support. These write raw request data to local folders; nothing is uploaded.")))
         layout.addWidget(self._collapsible(
-            "Diagnostic recording", diag_col,
+            QCoreApplication.translate("CartogenAI", "Diagnostic recording"), diag_col,
             expanded=self.evidence_checkbox.isChecked() or self.api_trace_checkbox.isChecked()))
-        layout.addWidget(self._collapsible("This computer", self._build_environment_section()))
+        layout.addWidget(self._collapsible(QCoreApplication.translate("CartogenAI", "This computer"), self._build_environment_section()))
 
         # Buttons -- deliberately added to outer_layout, NOT layout/scroll_area, so OK/Cancel
         # stay fixed and reachable at the bottom of the dialog regardless of how tall the
@@ -458,9 +458,9 @@ QPushButton#settingsCancelButton {{
             log_event("swallowed_exception", tag="Tools", tool="_build_environment_section", error_class=type(_exc).__name__, error=True)
             self.environment_report.setPlainText("This computer could not be described.")
         column.addWidget(self.environment_report)
-        self.environment_copy_button = QPushButton("Copy")
+        self.environment_copy_button = QPushButton(QCoreApplication.translate("CartogenAI", "Copy"))
         self.environment_copy_button.setObjectName("environmentCopyButton")
-        self.environment_copy_button.setToolTip("Copy this text to paste into a bug report. It holds versions only: no folder, user or computer name.")
+        self.environment_copy_button.setToolTip(QCoreApplication.translate("CartogenAI", "Copy this text to paste into a bug report. It holds versions only: no folder, user or computer name."))
         self.environment_copy_button.clicked.connect(lambda: QApplication.clipboard().setText(self.environment_report.toPlainText()))
         column.addWidget(self.environment_copy_button)
         return column

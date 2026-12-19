@@ -19,6 +19,7 @@ Every method kept its old name (minus the leading underscore) so chat_tab_widget
 thin delegators (_add_tool_step -> add_tool_step, etc.) read as an obvious 1:1 mapping.
 """
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QTextCursor
 
 from .chat_formatting import (
@@ -239,7 +240,7 @@ class ChatViewPresenter:
             return
         from qgis.PyQt.QtWidgets import QMessageBox
         reply = QMessageBox.question(
-            w, "Clear Plan", "Archive the current plan and reset the tracker?",
+            w, QCoreApplication.translate("CartogenAI", "Clear Plan"), QCoreApplication.translate("CartogenAI", "Archive the current plan and reset the tracker?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
