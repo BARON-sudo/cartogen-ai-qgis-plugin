@@ -1,109 +1,144 @@
-"""PLAN-033 item 2 (LEAD-4): every special-cased orchestrator branch reads or forwards every argument its tool's schema offers.
+"""PLAN-033 item 2 (LEAD-4), now by behaviour (PLAN-101): every two-phase handler forwards every argument its tool's schema offers.
 
 Why: three arguments were dropped in two days (the GDACS `country` filter, `population_access_gap`'s speed field, `add_layer_from_path`'s
-`sublayer`). The registry layer is consistent (measured 2026-10-28); the risk is the orchestrator's own `if name == ...` branches that call the
-tool function themselves. test_orchestrator_passes_all_arguments.py covers the `*_network_phase` calls; this reads the source of every
-TWO_PHASE_TOOLS branch (no QGIS) and fails when a schema property is neither read from `filtered_args` nor forwarded wholesale (`**filtered_args`).
-A property that is deliberately not forwarded goes in DELIBERATELY_NOT_FORWARDED with the reason.
+`sublayer`). The registry layer is consistent; the risk is the handlers in core/agent/two_phase_tools.py, which call the tool functions themselves.
 
-Limit, shown by mutation on 2026-10-31: removing the GDACS `country` read makes this fail; removing only the `a.get("sublayer")` in the
-add_layer_from_path lambda does NOT, because the same branch still reads `filtered_args.get("sublayer")` into the dict it hands over. That
-second hop is covered by test_add_layer_sublayer_through_orchestrator.py, which drives the real branch."""
-import ast
+How: each handler is run for real with a unique marker string in every schema property, with the tool modules it imports replaced by mocks and the
+main-thread bridge run inline. A property passes when its marker reaches a call into a tool module (directly or through the lambdas the handler hands to
+the bridge), so a read that is then thrown away still fails. This replaced a test that parsed the orchestrator's source for `filtered_args.get(...)`,
+which could not tell a forwarded argument from a read one and broke whenever the code moved.
+
+A property that is deliberately not forwarded goes in DELIBERATELY_NOT_FORWARDED with the reason."""
+import re
+import sys
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from cartogen_ai.core.agent import two_phase_tools
 from cartogen_ai.core.agent.agent_orchestrator import TWO_PHASE_TOOLS
 from cartogen_ai.core.agent.tools import TOOLS_SCHEMA
 
-ORCH = Path(__file__).resolve().parents[1] / "src" / "cartogen_ai" / "core" / "agent" / "agent_orchestrator.py"
-DISPATCH, CLEANUP = "_run_two_phase_tool", "_execute_two_phase_with_cleanup"
-ARGS = "filtered_args"
+HANDLER_SOURCE = Path(two_phase_tools.__file__).read_text(encoding="utf-8")
+PKG = "cartogen_ai.core.agent.tools"
+PROVIDERS = "cartogen_ai.infrastructure.providers"
 
-# {tool: {schema property: why the orchestrator branch does not forward it}}. Empty until a drop is shown to be deliberate.
+# {tool: {schema property: why the handler does not forward it}}. Empty until a drop is shown to be deliberate.
 DELIBERATELY_NOT_FORWARDED: dict = {}
 
+# A handler may turn a flag into a bool before the call, so its marker cannot arrive; the bool must.
+FLAGS = {"fetch_worldpop_population": {"allow_whole_country"}}
 
-def _functions():
-    return {n.name: n for n in ast.walk(ast.parse(ORCH.read_text(encoding="utf-8"))) if isinstance(n, ast.FunctionDef)}
-
-
-def _names_tested(test):
-    """Tool names an `if name == "x"` / `if name in ("x", "y")` test selects, else None."""
-    if isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "name" and len(test.comparators) == 1:
-        comp = test.comparators[0]
-        if isinstance(test.ops[0], ast.Eq) and isinstance(comp, ast.Constant):
-            return {comp.value}
-        if isinstance(test.ops[0], ast.In) and isinstance(comp, (ast.Tuple, ast.List, ast.Set)):
-            return {e.value for e in comp.elts if isinstance(e, ast.Constant)}
-    return None
+# A handler that only uses one property when another is absent needs a second run without that other property.
+WITHOUT_ALSO = {"fetch_worldpop_population": "bbox"}
 
 
-def _branch(func, tool):
-    """The statements run for `tool` inside `func`: its own `if name == tool` body, else the final `else` of the if/elif chain."""
-    last_chain_else = None
-    for node in ast.walk(func):
-        if not isinstance(node, ast.If):
-            continue
-        names = _names_tested(node.test)
-        if names is not None and tool in names:
-            return node.body
-        if names is not None and node.orelse and not (len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If)):
-            last_chain_else = node.orelse
-    return last_chain_else
+def _imported_modules():
+    """(dotted module name, parent package, attribute) for every tool module a handler imports lazily."""
+    found = {}
+    for m in re.finditer(r"from \.tools\.(\w+) import", HANDLER_SOURCE):
+        found[f"{PKG}.{m.group(1)}"] = (PKG, m.group(1))
+    for m in re.finditer(r"from \.tools import (\w+)(?: as \w+)?", HANDLER_SOURCE):
+        found[f"{PKG}.{m.group(1)}"] = (PKG, m.group(1))
+    for m in re.finditer(r"from \.\.\.infrastructure\.providers\.(\w+) import", HANDLER_SOURCE):
+        found[f"{PROVIDERS}.{m.group(1)}"] = (PROVIDERS, m.group(1))
+    return found
 
 
-def _preamble(func):
-    """The function's statements outside any if/elif chain: `large = bool(filtered_args.get("allow_large_download"))` is read there once
-    for the three boundary and footprint fetches and handed to each branch as `large`."""
-    return [stmt for stmt in func.body if not isinstance(stmt, (ast.If, ast.Expr))]
+def _flatten(value, out):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _flatten(k, out)
+            _flatten(v, out)
+    elif isinstance(value, (list, tuple, set)):
+        for v in value:
+            _flatten(v, out)
+    else:
+        out.append(value)
 
 
-def _reads(statements):
-    keys, whole = set(), False
-    for stmt in statements:
-        for x in ast.walk(stmt):
-            if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "get" and x.args \
-                    and isinstance(x.args[0], ast.Constant) and isinstance(x.func.value, ast.Name) and x.func.value.id == ARGS:
-                keys.add(x.args[0].value)
-            if isinstance(x, ast.Subscript) and isinstance(x.value, ast.Name) and x.value.id == ARGS and isinstance(x.slice, ast.Constant):
-                keys.add(x.slice.value)
-            if isinstance(x, ast.keyword) and x.arg is None and isinstance(x.value, ast.Name) and x.value.id == ARGS:
-                whole = True
-            if isinstance(x, ast.Dict):
-                whole = whole or any(k is None and isinstance(v, ast.Name) and v.id == ARGS for k, v in zip(x.keys, x.values, strict=True))
-    return keys, whole
+def _run_handler(tool, args):
+    """Run the handler for `tool` with `args`; return every plain value any tool module was called with."""
+    modules = {}
+    patches = []
+    for dotted, (parent, attr) in _imported_modules().items():
+        fake = mock.MagicMock(name=dotted)
+        modules[dotted] = fake
+        patches.append(mock.patch.dict(sys.modules, {dotted: fake}))
+        patches.append(mock.patch.object(sys.modules.setdefault(parent, types.ModuleType(parent)), attr, fake, create=True))
+    # Calls the handler makes before its network step read these results; give them the shape the real functions return.
+    first_basin = mock.MagicMock(return_value={"lat": 1.0, "lon": 2.0})
+    agent = mock.MagicMock()
+    agent._run_current_turn_on_main_thread.side_effect = lambda fn, arg: fn(arg)
+    for p in patches:
+        p.start()
+    try:
+        sys.modules[f"{PKG}.vector_tools"]._prefetch_url_to_temp.return_value = ("/tmp/marker-download", False)
+        with mock.patch.object(two_phase_tools, "second_surface_first_basin", first_basin), \
+                mock.patch.object(two_phase_tools, "_remove_quietly"):
+            two_phase_tools.run(agent, tool, args)
+    finally:
+        for p in reversed(patches):
+            p.stop()
+    values = []
+    for fake in [*modules.values(), first_basin]:
+        for call in fake.mock_calls:
+            for arg in call.args:
+                _flatten(arg, values)
+            for arg in call.kwargs.values():
+                _flatten(arg, values)
+    return values
 
 
-class TestEverySpecialBranchForwardsItsSchema(unittest.TestCase):
-    def test_each_two_phase_branch_reads_every_schema_property(self):
-        funcs = _functions()
-        props = {t["function"]["name"]: set(t["function"]["parameters"].get("properties", {})) for t in TOOLS_SCHEMA}
+def _schema_props():
+    return {t["function"]["name"]: set(t["function"]["parameters"].get("properties", {})) for t in TOOLS_SCHEMA}
+
+
+class TestEveryTwoPhaseHandlerForwardsItsSchema(unittest.TestCase):
+    def test_the_handler_table_is_exactly_the_two_phase_tools(self):
+        self.assertEqual(set(two_phase_tools.HANDLERS), set(TWO_PHASE_TOOLS))
+
+    def test_each_handler_passes_every_schema_property_to_a_tool_function(self):
+        props = _schema_props()
         problems = []
         for tool in sorted(TWO_PHASE_TOOLS):
-            shared = tool in {"fetch_geoboundaries", "fetch_hdx_admin_boundaries", "fetch_building_footprints"}
-            body = _branch(funcs[CLEANUP], tool) if shared else _branch(funcs[DISPATCH], tool)
-            self.assertIsNotNone(body, f"{tool}: no branch found in the orchestrator (did the dispatch move?)")
-            keys, whole = _reads(list(body) + (_preamble(funcs[CLEANUP]) if shared else []))
-            if whole:
-                continue
-            missing = props[tool] - keys - set(DELIBERATELY_NOT_FORWARDED.get(tool, {}))
+            marker = {p: f"<<{tool}.{p}>>" for p in sorted(props[tool])}
+            runs = [dict(marker)]
+            if tool in WITHOUT_ALSO:
+                runs.append({k: v for k, v in marker.items() if k != WITHOUT_ALSO[tool]})
+            seen = []
+            for args in runs:
+                seen += _run_handler(tool, args)
+            missing = {p for p, m in marker.items()
+                       if m not in seen and not (p in FLAGS.get(tool, ()) and any(v is True for v in seen))}
+            missing -= set(DELIBERATELY_NOT_FORWARDED.get(tool, {}))
             if missing:
-                problems.append(f"{tool}: schema offers {sorted(missing)} but its orchestrator branch never reads them")
+                problems.append(f"{tool}: schema offers {sorted(missing)} but its handler never passes them on")
         self.assertEqual(problems, [], "\n".join(problems))
 
+    def test_the_check_catches_a_dropped_argument(self):
+        """Mutation check: a handler that forgets `country` is reported (the 1.18.4 GDACS bug)."""
+        original = two_phase_tools.HANDLERS["fetch_gdacs_disaster_alerts"]
+
+        def forgets_country(agent, name, filtered_args):
+            return original(agent, name, {k: v for k, v in filtered_args.items() if k != "country"})
+
+        with mock.patch.dict(two_phase_tools.HANDLERS, {"fetch_gdacs_disaster_alerts": forgets_country}):
+            props = _schema_props()["fetch_gdacs_disaster_alerts"]
+            seen = _run_handler("fetch_gdacs_disaster_alerts", {p: f"<<{p}>>" for p in props})
+        self.assertNotIn("<<country>>", seen)
+        self.assertIn("<<bbox>>", seen)
+
+    def test_an_unknown_tool_is_an_error_result(self):
+        self.assertIn("error", two_phase_tools.run(mock.MagicMock(), "no_such_tool", {}))
+
     def test_the_allow_list_only_names_real_properties_and_gives_a_reason(self):
-        props = {t["function"]["name"]: set(t["function"]["parameters"].get("properties", {})) for t in TOOLS_SCHEMA}
+        props = _schema_props()
         for tool, omitted in DELIBERATELY_NOT_FORWARDED.items():
             for prop, why in omitted.items():
                 self.assertIn(prop, props[tool], f"{tool}.{prop} is not a schema property")
                 self.assertGreater(len(why), 20, f"{tool}.{prop} needs a reason")
-
-    def test_the_known_branches_are_all_found(self):
-        funcs = _functions()
-        for tool in ("add_layer_from_path", "fetch_gdacs_disaster_alerts", "fetch_building_footprints", "ingest_osm_features"):
-            fn = funcs[CLEANUP] if tool == "fetch_building_footprints" else funcs[DISPATCH]
-            self.assertTrue(_branch(fn, tool), tool)
 
 
 if __name__ == "__main__":
