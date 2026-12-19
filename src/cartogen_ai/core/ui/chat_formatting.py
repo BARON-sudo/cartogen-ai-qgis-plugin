@@ -1065,22 +1065,8 @@ def format_send_error(err) -> str:
     return f"**Error:** {text}"
 
 
-def build_dock_stylesheet(palette_dict):
-    """Pure Python, no QGIS needed -- builds a QSS stylesheet for the whole
-    dock widget (buttons, tabs, inputs, progress bar, group boxes, list
-    widget) from the same live-palette dict _extract_theme_palette() reads,
-    so the "modern" look still adapts to light/dark QGIS themes instead of
-    hardcoding colors that would look wrong in one of them. Only styles
-    widget TYPES generically; a few specific widgets (the confirm button, the
-    stop button, quick-suggestion chips) keep their own targeted inline
-    styles on top of this for meaning-carrying color (success green, danger
-    red) that a generic rule shouldn't own.
-
-    Object names referenced here (secondaryButton, dangerButton) must be set
-    on the relevant widgets in dock_widget.py via setObjectName() for the
-    corresponding rule to apply -- QSS object-name selectors are inert
-    otherwise, not an error, so a missing setObjectName() just silently
-    falls through to the generic QPushButton rule instead of breaking."""
+def _dock_colour_tokens(palette_dict):
+    """The named colours the dock stylesheet is built from, derived from the live QGIS palette (with light-theme defaults)."""
     if not palette_dict:
         palette_dict = {}
     window = palette_dict.get("window", "#f0f0f0")
@@ -1103,7 +1089,26 @@ def build_dock_stylesheet(palette_dict):
     danger_pressed = _blend_hex(danger, "#000000", 0.22)
     danger_bg = _blend_hex(window, danger, 0.12)
 
-    return f"""
+    return {
+        "highlight": highlight,
+        "highlighted_text": highlighted_text,
+        "highlight_hover": highlight_hover,
+        "highlight_pressed": highlight_pressed,
+        "border": border,
+        "subtle": subtle,
+        "text": text,
+        "alt_base": alt_base,
+        "danger": danger,
+        "danger_bg": danger_bg,
+        "danger_hover": danger_hover,
+        "danger_pressed": danger_pressed,
+        "base": base,
+        "window": window,
+    }
+
+
+# QSS templates for build_dock_stylesheet: `{name}` is a colour token from _dock_colour_tokens, `{{` and `}}` are literal braces.
+_DOCK_BUTTON_RULES = """
 QPushButton {{
     background-color: {highlight};
     color: {highlighted_text};
@@ -1212,7 +1217,9 @@ QPushButton#linkButton {{
 QPushButton#linkButton:hover {{
     color: {highlight_hover};
 }}
-QTabWidget::pane {{
+"""
+
+_DOCK_CONTAINER_RULES = """QTabWidget::pane {{
     border: 1px solid {border};
     border-radius: 8px;
     top: -1px;
@@ -1290,4 +1297,24 @@ QListWidget::item:selected {{
 QScrollArea {{
     border: none;
 }}
-""".strip()
+"""
+
+
+def build_dock_stylesheet(palette_dict):
+    """Pure Python, no QGIS needed -- builds a QSS stylesheet for the whole
+    dock widget (buttons, tabs, inputs, progress bar, group boxes, list
+    widget) from the same live-palette dict _extract_theme_palette() reads,
+    so the "modern" look still adapts to light/dark QGIS themes instead of
+    hardcoding colors that would look wrong in one of them. Only styles
+    widget TYPES generically; a few specific widgets (the confirm button, the
+    stop button, quick-suggestion chips) keep their own targeted inline
+    styles on top of this for meaning-carrying color (success green, danger
+    red) that a generic rule shouldn't own.
+
+    Object names referenced here (secondaryButton, dangerButton) must be set
+    on the relevant widgets in dock_widget.py via setObjectName() for the
+    corresponding rule to apply -- QSS object-name selectors are inert
+    otherwise, not an error, so a missing setObjectName() just silently
+    falls through to the generic QPushButton rule instead of breaking."""
+    t = _dock_colour_tokens(palette_dict)
+    return (_DOCK_BUTTON_RULES.format(**t) + _DOCK_CONTAINER_RULES.format(**t)).strip()

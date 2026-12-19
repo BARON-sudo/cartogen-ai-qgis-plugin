@@ -12,6 +12,7 @@ extractions already existed, to match docs/IMPLEMENTATION_TRACKER.md's own plan 
 
 import json
 import time
+import types
 import uuid
 
 try:
@@ -48,7 +49,7 @@ from .tools._snapshot_registry import get_snapshot_fn
 from .tools.task_tools import bind_agent_context
 from .tools.transaction_tools import bind_transaction_log
 from .. import tool_operations
-from . import api_trace, arg_repair, evidence, look_followup, step_runner, tool_result as tool_results
+from . import api_trace, arg_repair, two_phase_tools, evidence, look_followup, step_runner, tool_result as tool_results
 from ..models.transactions import TurnTransactionLog
 from ..models.plan_gate import PlanValidationGate
 from ..models import egress_gate
@@ -79,13 +80,6 @@ import contextlib
 # the BlockingQueuedConnection dispatch that every other tool needs for
 # main-thread PyQGIS safety. Routing these through it too would just freeze
 # the QGIS GUI for the duration of each request/render.
-def _second_surface_first_basin(basin_layer):
-    """Main thread: the outlet record of a basin layer, for the second-surface check's download. ({'lat','lon'}, or {'error'})."""
-    from qgis.core import QgsProject
-    from .tools.watershed_second_surface import _first_basin
-    first, err = _first_basin(QgsProject.instance(), basin_layer)
-    return {"error": err} if err else first
-
 
 NETWORK_ONLY_TOOLS = frozenset({
     "search_web", "geocode_and_enrich", "geocode_batch", "search_hdx_datasets", "find_hdx_official_datasets", "find_hdx_security_datasets", "find_copernicus_ems_activations", "fetch_internet_outage_events", "fetch_atlas14_rainfall", "get_usgs_peak_flows", "fetch_soilgrids_texture",
@@ -1321,54 +1315,6 @@ class CartogenAi:
         # (unlike the equivalent call in _real_execute_tool's success branch).
         self.task_manager.auto_advance_if_unambiguous(f"{name} succeeded", tool_name=name)
 
-    def _execute_two_phase_with_cleanup(self, name, filtered_args):
-        """The humanitarian boundary/footprint fetches: background download, main-thread layer
-        creation, then the temp file is removed whether or not layer creation worked."""
-        from .tools import humanitarian_tools as ht
-        # RM-C: always False here. A model call that meets a large file gets an Apply card back (humanitarian_tools.large_download_gate); only the
-        # person's Apply reaches the registered function with confirmed=True. The schema no longer offers the flag, so the model cannot send it.
-        large = False
-        if name == "fetch_geoboundaries":
-            fetch_result = ht.fetch_geoboundaries_network_phase(
-                filtered_args.get("iso3", ""), filtered_args.get("admin_level", "ADM1"), large)
-            add_phase = ht.add_geoboundaries_layer_main_thread_phase
-        elif name == "fetch_hdx_admin_boundaries":
-            fetch_result = ht.fetch_hdx_admin_boundaries_network_phase(
-                filtered_args.get("iso3", ""), filtered_args.get("admin_level", "ADM1"), large)
-            add_phase = ht.add_hdx_admin_boundaries_layer_main_thread_phase
-        else:
-            fetch_result = ht.fetch_building_footprints_network_phase(
-                filtered_args.get("country_name", ""), filtered_args.get("bbox", []),
-                filtered_args.get("max_features", 5000), large)
-            add_phase = ht.add_building_footprints_layer_main_thread_phase
-        try:
-            res = self._run_current_turn_on_main_thread(add_phase, fetch_result)
-        finally:
-            local_path = fetch_result.get("local_path")
-            if local_path:
-                import os
-                with contextlib.suppress(OSError):
-                    os.remove(local_path)
-        self._log_tool_success(name, filtered_args, res)
-        return res
-
-    def _execute_load_hdx_resource(self, dataset="", resource=None, layer_name=None):
-        """load_hdx_resource: the HDX lookup and download on this (background) thread, the layer on the main thread, the temp file removed either way. `confirmed` is
-        always False here: a large file gets an Apply card and only the person's Apply reaches the registered function with confirmed=True (same rule as the boundary fetches)."""
-        from .tools import hdx_resource_tool as hr
-        filtered_args = {"dataset": dataset, "resource": resource, "layer_name": layer_name}
-        fetch_result = hr.load_hdx_resource_network_phase(dataset, resource, False)
-        try:
-            res = self._run_current_turn_on_main_thread(lambda r: hr.add_hdx_resource_layer_main_thread_phase(r, layer_name), fetch_result)
-        finally:
-            local_path = fetch_result.get("local_path") if isinstance(fetch_result, dict) else None
-            if local_path:
-                import os
-                with contextlib.suppress(OSError):
-                    os.remove(local_path)
-        self._log_tool_success("load_hdx_resource", filtered_args, res)
-        return res
-
     def _execute_two_phase_tool(self, name, arguments):
         """TWO_PHASE_TOOLS dispatch with the egress gate in front (PLAN-051, hand-test row W11: this path used to skip the gate, so a fetch over a
         RESTRICTED layer went out with no card). The check is marshalled to the main thread because it reads the project; a check that fails
@@ -1406,7 +1352,7 @@ class CartogenAi:
             result["egress_warning"] = egress["warning"]
         return result
 
-    def _run_two_phase_tool(self, name, arguments):  # noqa: C901 (one dispatch over the tool names; each branch is that tool's own phases)
+    def _run_two_phase_tool(self, name, arguments):
         """Handles TWO_PHASE_TOOLS (see module-level comment): runs the network
         fetch on the calling thread (background, when invoked from run()), then
         bounces only the fast, local-disk-only QGIS layer-creation step to the
@@ -1424,343 +1370,7 @@ class CartogenAi:
         schema_props = self._get_schema_props(name)
         filtered_args = arg_repair.repair_path_arguments({k: v for k, v in args.items() if k in schema_props})
 
-        if name == "add_layer_from_path":
-            from .tools.vector_tools import _prefetch_url_to_temp, add_layer_from_path
-            file_path = filtered_args.get("file_path", "")
-            try:
-                local_path, is_temp = _prefetch_url_to_temp(file_path)
-            except Exception as e:
-                return {"error": f"Download failed: {e}"}
-            try:
-                res = self._run_current_turn_on_main_thread(
-                    # sublayer was left out of this call until 2026-10-28 (DEF-20): the schema offered it and the tool honoured it, but
-                    # this branch never forwarded it, so a named layer of a GeoPackage always opened as the first one.
-                    lambda a: add_layer_from_path(a["file_path"], a.get("layer_name"), a.get("source_label"), a.get("sublayer")),
-                    {"file_path": local_path, "layer_name": filtered_args.get("layer_name"),
-                     "source_label": file_path if is_temp else None, "sublayer": filtered_args.get("sublayer")},
-                )
-            finally:
-                if is_temp:
-                    import os
-                    with contextlib.suppress(OSError):
-                        os.remove(local_path)
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "extract_features_from_imagery":
-            # The model checkpoint is fetched here, on the background thread; only the inference and layer creation run on the
-            # main thread (rc15/rc17 hand tests: the in-tool download froze QGIS for ~43 s).
-            from .tools.imagery_extraction import ensure_checkpoint, extract_features_from_imagery
-            checkpoint = ensure_checkpoint()
-            if "error" in checkpoint:
-                return checkpoint
-            res = self._run_current_turn_on_main_thread(
-                lambda a: extract_features_from_imagery(**a), {**filtered_args, "model_path": checkpoint.get("path")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name in ("fetch_geoboundaries", "fetch_hdx_admin_boundaries", "fetch_building_footprints"):
-            return self._execute_two_phase_with_cleanup(name, filtered_args)
-        if name == "load_hdx_resource":
-            return self._execute_load_hdx_resource(**filtered_args)
-
-
-        if name == "fetch_worldpop_population":
-            from .tools.humanitarian_tools import (
-                fetch_worldpop_population_network_phase, add_worldpop_population_layer_main_thread_phase,
-                resolve_extent_bbox,
-            )
-            wp_bbox = filtered_args.get("bbox")
-            if filtered_args.get("extent_layer") and wp_bbox is None:
-                # Needs QgsProject, so it runs on the main thread before the (background) download.
-                try:
-                    wp_bbox = self._run_current_turn_on_main_thread(resolve_extent_bbox, filtered_args["extent_layer"])
-                except ValueError as e:
-                    return {"error": str(e)}
-            # Where a whole-country file is cached (F19 fallback); asks QgsProject, so it runs on the main thread.
-            try:
-                from .tools.humanitarian_tools import worldpop_cache_dir
-                wp_cache_dir = self._run_current_turn_on_main_thread(worldpop_cache_dir, None)
-            except Exception as _exc:
-                log_event("swallowed_exception", tag="Tools", tool="_run_two_phase_tool", error_class=type(_exc).__name__, error=True)
-                wp_cache_dir = None
-            fetch_result = fetch_worldpop_population_network_phase(
-                filtered_args.get("iso3", ""), filtered_args.get("year"), wp_bbox,
-                bool(filtered_args.get("allow_whole_country")), wp_cache_dir,
-            )
-            # No cleanup here, deliberately -- unlike fetch_geoboundaries above,
-            # the downloaded file must stay on disk for as long as the raster
-            # layer exists (see add_worldpop_population_layer_main_thread_phase).
-            res = self._run_current_turn_on_main_thread(add_worldpop_population_layer_main_thread_phase, fetch_result)
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "load_stac_assets":
-            # PLAN-023 R3-2: the catalogue search and the window downloads run here on the worker thread; only the area lookup and the layer creation are
-            # marshalled to the main thread (the same split as fetch_worldpop_population). `confirmed` is never in filtered_args (it is not in the tool's schema, so
-            # a model cannot send it): a call from the model always ends in the preview card, and the person's Apply runs the registered function via execute_confirmed.
-            from .tools import stac_load_tool as stac
-            prepared = self._run_current_turn_on_main_thread(lambda a: stac.prepare_request(a["layer_name"], a["bbox"]),
-                                                             {"layer_name": filtered_args.get("layer_name"), "bbox": filtered_args.get("bbox")})
-            if "error" in prepared:
-                return prepared
-            fetch_result = stac.load_stac_assets_network_phase(
-                filtered_args.get("start_date"), filtered_args.get("end_date"), filtered_args.get("assets"), prepared["bbox"], prepared["folder"],
-                filtered_args.get("max_cloud", 20), filtered_args.get("limit", 1), filtered_args.get("item_ids"), False)
-            res = self._run_current_turn_on_main_thread(stac.add_stac_layers_main_thread_phase, fetch_result)
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_nasa_active_fires":
-            from .tools.hazard_monitoring_tools import (
-                fetch_nasa_active_fires_network_phase, add_nasa_active_fires_layer_main_thread_phase,
-            )
-            fetch_result = fetch_nasa_active_fires_network_phase(
-                filtered_args.get("bbox"), filtered_args.get("days", 1), filtered_args.get("min_confidence", "nominal"),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_nasa_active_fires_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "NASA Active Fires")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_nasa_eonet_events":
-            from .tools.hazard_monitoring_tools import (
-                fetch_nasa_eonet_events_network_phase, add_nasa_eonet_events_layer_main_thread_phase,
-            )
-            fetch_result = fetch_nasa_eonet_events_network_phase(
-                filtered_args.get("bbox"), filtered_args.get("category"),
-                filtered_args.get("days", 20), filtered_args.get("status", "open"),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_nasa_eonet_events_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "NASA EONET Events")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "generate_situation_dashboard":
-            # The three source fetches run here on the worker thread; only the layer steps and the HTML write go to the main thread
-            # (the dashboard used to run whole on the GUI thread: three sequential HTTP fetches).
-            from .tools.hazard_monitoring_tools import (
-                generate_situation_dashboard_network_phase, build_situation_dashboard_main_thread_phase,
-            )
-            fetched = generate_situation_dashboard_network_phase(
-                filtered_args.get("bbox"), filtered_args.get("include_fires", True),
-                filtered_args.get("include_eonet", True), filtered_args.get("include_disasters", True),
-                filtered_args.get("include_earthquakes", True),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: build_situation_dashboard_main_thread_phase(a["fetched"], a["output_path"], a["title"]),
-                {"fetched": fetched, "output_path": filtered_args.get("output_path"), "title": filtered_args.get("title")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "find_incident_reports":
-            from .tools.incident_search_tools import (
-                find_incident_reports_network_phase, add_incident_reports_layer_main_thread_phase,
-            )
-            fetch_result = find_incident_reports_network_phase(
-                filtered_args.get("country"), filtered_args.get("bbox"), filtered_args.get("days", 30),
-                filtered_args.get("sources"), filtered_args.get("max_reports", 200),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_incident_reports_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "Incident reports")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_usgs_earthquakes":
-            from .tools.event_data_tools import (
-                fetch_usgs_earthquakes_network_phase, add_usgs_earthquakes_layer_main_thread_phase,
-            )
-            fetch_result = fetch_usgs_earthquakes_network_phase(
-                filtered_args.get("bbox"), filtered_args.get("days", 7),
-                filtered_args.get("min_magnitude", 4.5), filtered_args.get("max_events", 1000),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_usgs_earthquakes_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "USGS Earthquakes")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "load_copernicus_ems_activation":
-            from .tools.copernicus_ems_tools import add_ems_layers_main_thread_phase, load_copernicus_ems_activation_network_phase
-            fetch_result = load_copernicus_ems_activation_network_phase(filtered_args.get("code"), filtered_args.get("product_type"), filtered_args.get("include_vectors", True))
-            res = self._run_current_turn_on_main_thread(lambda a: add_ems_layers_main_thread_phase(a["fetch_result"], a["layer_prefix"]),
-                                                        {"fetch_result": fetch_result, "layer_prefix": filtered_args.get("layer_prefix")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_usgs_gauges":
-            from .tools.us_hydrology_data_tools import add_gauges_layer_main_thread_phase, fetch_usgs_gauges_network_phase
-            fetch_result = fetch_usgs_gauges_network_phase(filtered_args.get("lat"), filtered_args.get("lon"), filtered_args.get("radius_km", 20))
-            res = self._run_current_turn_on_main_thread(lambda a: add_gauges_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                                                        {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_usgs_basin_outline":
-            from .tools.us_hydrology_data_tools import add_basin_outline_layer_main_thread_phase, fetch_usgs_basin_outline_network_phase
-            fetch_result = fetch_usgs_basin_outline_network_phase(filtered_args.get("site_no"))
-            res = self._run_current_turn_on_main_thread(lambda a: add_basin_outline_layer_main_thread_phase(a["fetch_result"], a["layer_name"], a["compare_with"]),
-                                                        {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name"), "compare_with": filtered_args.get("compare_with")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_national_stream_network":
-            from .tools.national_stream_tools import add_stream_layer_main_thread_phase, fetch_national_stream_network_network_phase, national_cache_dir
-            cache_dir = self._run_current_turn_on_main_thread(lambda a: national_cache_dir(), {})
-            fetch_result = fetch_national_stream_network_network_phase(filtered_args.get("lat"), filtered_args.get("lon"), filtered_args.get("radius_km", 20), cache_dir)
-            res = self._run_current_turn_on_main_thread(lambda a: add_stream_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                                                        {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "check_watershed_second_surface":
-            from .tools.watershed_second_surface import check_main_thread_phase, check_network_phase
-            first = self._run_current_turn_on_main_thread(lambda a: _second_surface_first_basin(a["basin_layer"]), {"basin_layer": filtered_args.get("basin_layer")})
-            if isinstance(first, dict) and first.get("error"):
-                self._log_tool_success(name, filtered_args, first)
-                return first
-            fetch_result = check_network_phase(first["lat"], first["lon"], filtered_args.get("radius_km", 30))      # the tile download runs on this (worker) thread
-            res = self._run_current_turn_on_main_thread(lambda a: check_main_thread_phase(a["fetch_result"], a["basin_layer"]),
-                                                        {"fetch_result": fetch_result, "basin_layer": filtered_args.get("basin_layer")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_dem":
-            from .tools.dem_tools import dem_download, dem_finish, dem_prepare
-            prep = self._run_current_turn_on_main_thread(
-                lambda a: dem_prepare(a["layer_name"], a["west"], a["south"], a["east"], a["north"], a["lat"], a["lon"], a["radius_km"], a["output_path"]),
-                {"layer_name": filtered_args.get("layer_name"), "west": filtered_args.get("west"), "south": filtered_args.get("south"), "east": filtered_args.get("east"),
-                 "north": filtered_args.get("north"), "lat": filtered_args.get("lat"), "lon": filtered_args.get("lon"), "radius_km": filtered_args.get("radius_km"),
-                 "output_path": filtered_args.get("output_path")})
-            dl = dem_download(prep)          # the tile download runs on this (worker) thread, not the GUI thread
-            res = self._run_current_turn_on_main_thread(lambda a: dem_finish(a["prep"], a["dl"], a["output_name"]),
-                                                        {"prep": prep, "dl": dl, "output_name": filtered_args.get("output_name")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_worldcover":
-            from .tools.land_soil_data_tools import worldcover_download, worldcover_finish, worldcover_prepare
-            prep = self._run_current_turn_on_main_thread(lambda a: worldcover_prepare(a["lat"], a["lon"], a["radius_km"], a["mask_layer"], a["output_path"]),
-                                                         {"lat": filtered_args.get("lat"), "lon": filtered_args.get("lon"), "radius_km": filtered_args.get("radius_km"),
-                                                          "mask_layer": filtered_args.get("mask_layer"), "output_path": filtered_args.get("output_path")})
-            dl = worldcover_download(prep)          # the tile download runs on this (worker) thread, not the GUI thread
-            res = self._run_current_turn_on_main_thread(lambda a: worldcover_finish(a["prep"], a["dl"], a["mask_layer"], a["output_name"]),
-                                                        {"prep": prep, "dl": dl, "mask_layer": filtered_args.get("mask_layer"), "output_name": filtered_args.get("output_name")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_nhd_flowlines":
-            from .tools.us_hydrology_data_tools import add_flowlines_layer_main_thread_phase, fetch_nhd_flowlines_network_phase
-            fetch_result = fetch_nhd_flowlines_network_phase(filtered_args.get("lat"), filtered_args.get("lon"), filtered_args.get("radius_km", 10),
-                                                             filtered_args.get("include_canals", False), filtered_args.get("include_artificial_paths", True))
-            res = self._run_current_turn_on_main_thread(lambda a: add_flowlines_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                                                        {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name")})
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_hapi_data":
-            from .tools.hapi_tools import add_hapi_layer_main_thread_phase, fetch_hapi_data_network_phase
-            fetch_result = fetch_hapi_data_network_phase(
-                filtered_args.get("theme"), filtered_args.get("country"), filtered_args.get("admin_level", 1), filtered_args.get("start_date"),
-                filtered_args.get("end_date"), filtered_args.get("commodity"),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_hapi_layer_main_thread_phase(a["fetch_result"], a["layer_name"], a["boundary_layer"], a["boundary_code_field"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name"), "boundary_layer": filtered_args.get("boundary_layer"),
-                 "boundary_code_field": filtered_args.get("boundary_code_field")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_ucdp_conflict_events":
-            from .tools.event_data_tools import (
-                fetch_ucdp_conflict_events_network_phase, add_ucdp_conflict_events_layer_main_thread_phase,
-            )
-            fetch_result = fetch_ucdp_conflict_events_network_phase(
-                filtered_args.get("country"), filtered_args.get("bbox"), filtered_args.get("start_date"),
-                filtered_args.get("end_date"), filtered_args.get("min_deaths", 0), filtered_args.get("max_events", 1000),
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_ucdp_conflict_events_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "UCDP Conflict Events")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "fetch_gdacs_disaster_alerts":
-            from .tools.hazard_monitoring_tools import (
-                fetch_gdacs_disaster_alerts_network_phase, add_gdacs_disaster_alerts_layer_main_thread_phase,
-            )
-            fetch_result = fetch_gdacs_disaster_alerts_network_phase(
-                filtered_args.get("bbox"), filtered_args.get("min_alert_level", "Orange"),
-                # country was dropped here, so a "Yemen" request fetched the whole world (1.18.4 smoke N7c and A7: 86 alerts, none in Yemen);
-                # the function itself has filtered by country since 2026-09-15, but this two-phase path never passed it on.
-                filtered_args.get("country"),
-                filtered_args.get("days"),      # smoke run D1: "last week" was ignored because this two-phase path never passed a date range on either
-            )
-            res = self._run_current_turn_on_main_thread(
-                lambda a: add_gdacs_disaster_alerts_layer_main_thread_phase(a["fetch_result"], a["layer_name"]),
-                {"fetch_result": fetch_result, "layer_name": filtered_args.get("layer_name", "GDACS Disaster Alerts")},
-            )
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        if name == "gemini_grounded_search":
-            # Reversed order vs the other two-phase tools: the QGIS-touching part
-            # (reading provider/model/credential from QgsSettings/QgsAuthManager)
-            # is fast and goes first on the main thread; the slow network call
-            # to Gemini goes second, on the calling (background) thread.
-            from .tools.system_tools import resolve_gemini_search_config
-            from ...infrastructure.providers.gemini import grounded_search
-            config = self._run_current_turn_on_main_thread(lambda _: resolve_gemini_search_config(), None)
-            if "error" in config:
-                return config
-            return grounded_search(config["api_key"], filtered_args.get("query", ""), model=config["model"])
-
-        if name == "openai_grounded_search":
-            # Same two-phase split as gemini_grounded_search above.
-            from .tools.system_tools import resolve_openai_search_config
-            from ...infrastructure.providers.openai import grounded_search
-            config = self._run_current_turn_on_main_thread(lambda _: resolve_openai_search_config(), None)
-            if "error" in config:
-                return config
-            return grounded_search(config["api_key"], filtered_args.get("query", ""))
-
-        if name == "ingest_osm_features":
-            from .tools.humanitarian_tools import (
-                add_osm_layer_main_thread_phase, ingest_osm_features_network_phase, osm_fallback_context,
-            )
-            osm_context = self._run_current_turn_on_main_thread(lambda a: osm_fallback_context(), {})          # QGIS values read here, on the main thread; the worker below must not touch them
-            fetch_result = ingest_osm_features_network_phase(
-                key=filtered_args.get("key", ""),
-                value=filtered_args.get("value", ""),
-                bbox=filtered_args.get("bbox"),
-                center_lat=filtered_args.get("center_lat"),
-                center_lon=filtered_args.get("center_lon"),
-                radius_km=filtered_args.get("radius_km"),
-                layer_name=filtered_args.get("layer_name"),
-                context=osm_context,
-            )
-            try:
-                res = self._run_current_turn_on_main_thread(add_osm_layer_main_thread_phase, fetch_result)
-            finally:
-                local_path = fetch_result.get("local_path")
-                if local_path and not fetch_result.get("keep_local_file"):
-                    import os
-                    with contextlib.suppress(OSError):
-                        os.remove(local_path)
-            self._log_tool_success(name, filtered_args, res)
-            return res
-
-        return {"error": f"Unknown two-phase tool: {name}"}
+        return two_phase_tools.run(self, name, filtered_args)
 
     @staticmethod
     def _is_digest_message(msg):
@@ -2328,6 +1938,73 @@ class CartogenAi:
         return loop_guard.budget_exceeded(self._get_usage_tracker().turn_budget_tokens(), max_turn_tokens,
                                           call_metrics.next_call_budget_estimate(self._get_call_log().turn_records(turn_id)))
 
+    def _run_tool_call(self, call, ctx, active_tools, turn_pending, data_source_is_down):
+        """One tool call of a model reply: log it, run it, record the outcome and append the tool message.
+        `ctx` holds what is fixed or appended to in place for the turn (messages, turn_tool_log, guard, image_messages, callbacks, ids);
+        the three values that are reassigned come in and go out, so the loop in _run_impl keeps owning them."""
+        fn = call.get("function", {}) if isinstance(call, dict) else {}
+        name = fn.get("name", "")
+        arguments = fn.get("arguments", "{}")
+        # Permanent, lightweight trace of every tool call the agent makes -- added
+        # specifically to diagnose a reported (but never reproduced with a raw trace)
+        # bug where the model's final text claimed a "backend issue" and offered a
+        # manual script even though the actual tool call had succeeded. If that
+        # recurs, this sequence in the QGIS Python Console will show whether an
+        # earlier call in the same turn errored and the model silently recovered
+        # from it without updating its final summary to match.
+        #
+        # Structured-logging policy, 2026-09-20 audit (strict option chosen): this
+        # used to log the tool's actual arguments/result content (secret-redacted,
+        # but still free-form -- names, coordinates, file paths, feature attributes
+        # could all appear here). log_event below logs ONLY tool name, status,
+        # duration, correlation_id, provider, and (on failure) an error class --
+        # never argument/result content. See core/logger.py's log_event docstring.
+        # Use log_diagnostic() (off by default) if raw content is ever needed while
+        # actively debugging a specific issue locally.
+        log_event("tool_call", tag="Agent", tool=name, status="running",
+                   correlation_id=ctx.correlation_id, provider=ctx.provider_name)
+        if ctx.tool_step_callback is not None:
+            with contextlib.suppress(Exception):
+                ctx.tool_step_callback(name, "running", None)
+        _tool_start = time.monotonic()
+        active_tools = self._expand_called_tool(active_tools, name)
+        if name == "run_steps":
+            tool_result = self._run_steps(arguments, active_tools, ctx.turn_tool_log, turn_pending, ctx.guard, ctx.tool_step_callback,
+                                          ctx.should_stop, ctx.correlation_id, ctx.provider_name, ctx.image_messages)
+        else:
+            tool_result = self._exec_recorded(name, arguments)
+        _duration_ms = int((time.monotonic() - _tool_start) * 1000)
+        # Put "this call did not run" into the data the model reasons over, not only
+        # in a rule it may not weigh (rc7 smoke test F03: it invented the missing rows).
+        tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result))
+        is_error = tool_results.is_error(tool_result)
+        ctx.turn_tool_log.append((name, is_error, tool_results.error_of(tool_result)))
+        ctx.guard.record_call(name, arguments, is_error, tool_results.error_of(tool_result) or "",
+                          tool_operations.get_tool_operation_type(name))
+        data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
+        if name == "find_tools" and not is_error and isinstance(tool_result, dict):
+            active_tools = self._offer_found_tools(active_tools, tool_result, ctx.base_tool_names)
+        self._recent_tools = (tuple(dict.fromkeys(n for n, _e, _m in ctx.turn_tool_log))[-8:], self._turn_counter)
+        _status = tool_results.status_of(tool_result)
+        if _status in response_guard.NOT_RUN_STATUSES:
+            turn_pending.append(name)
+        elif not is_error and name in turn_pending:
+            turn_pending = [n for n in turn_pending if n != name]
+        self._log_tool_outcome(name, tool_result, is_error, _duration_ms, ctx.correlation_id, ctx.provider_name)
+        if ctx.tool_step_callback is not None:
+            with contextlib.suppress(Exception):
+                ctx.tool_step_callback(name, "failed" if is_error else "done", tool_results.error_of(tool_result))
+        tool_result = self._detach_canvas_image(tool_result, ctx.image_messages)
+        serialized = self._serialize_tool_result(tool_result)
+        self._remember_grounding(serialized)
+        ctx.messages.append({
+            "role": "tool",
+            "tool_call_id": call.get("id", "") if isinstance(call, dict) else "",
+            "name": name,
+            "content": serialized,
+        })
+        return active_tools, turn_pending, data_source_is_down
+
     def _run_impl(self, user_query, map_context=None, should_stop=None, tool_step_callback=None):
         """should_stop, if given, is a zero-arg callable returning True once the
         user has asked to abort (task_runner.py passes the running QgsTask's
@@ -2407,6 +2084,9 @@ class CartogenAi:
         data_source_is_down = False
         guard = self._new_loop_guard()
         guard_stop = None
+        ctx = types.SimpleNamespace(
+            messages=messages, turn_tool_log=turn_tool_log, guard=guard, base_tool_names=base_tool_names, correlation_id=correlation_id,
+            provider_name=provider_name, tool_step_callback=tool_step_callback, should_stop=should_stop, image_messages=[])
         for iteration_index in range(max_rounds):
             # Checked BEFORE the request: tokens already spent this turn plus the observed size of the last call (the next call
             # cannot be smaller, the history only grows) must fit the budget -- not merely "already over".
@@ -2488,7 +2168,7 @@ class CartogenAi:
                 self._append_history(user_message, {"role": "assistant", "content": final_text})
                 return final_text
 
-            image_messages = []         # map pictures this round's tools produced, sent after the tool messages (PLAN-032)
+            image_messages = ctx.image_messages = []         # map pictures this round's tools produced, sent after the tool messages (PLAN-032)
             for call in tool_calls:
                 # QGIS-003, 2026-09-13 audit: should_stop was only checked once per LLM
                 # round, at the top of the OUTER loop -- a multi-tool-call batch in one
@@ -2501,67 +2181,8 @@ class CartogenAi:
                     final_text = "[Agent stopped] Stopped by user."
                     self._append_history(user_message, {"role": "assistant", "content": final_text})
                     return final_text
-                fn = call.get("function", {}) if isinstance(call, dict) else {}
-                name = fn.get("name", "")
-                arguments = fn.get("arguments", "{}")
-                # Permanent, lightweight trace of every tool call the agent makes -- added
-                # specifically to diagnose a reported (but never reproduced with a raw trace)
-                # bug where the model's final text claimed a "backend issue" and offered a
-                # manual script even though the actual tool call had succeeded. If that
-                # recurs, this sequence in the QGIS Python Console will show whether an
-                # earlier call in the same turn errored and the model silently recovered
-                # from it without updating its final summary to match.
-                #
-                # Structured-logging policy, 2026-09-20 audit (strict option chosen): this
-                # used to log the tool's actual arguments/result content (secret-redacted,
-                # but still free-form -- names, coordinates, file paths, feature attributes
-                # could all appear here). log_event below logs ONLY tool name, status,
-                # duration, correlation_id, provider, and (on failure) an error class --
-                # never argument/result content. See core/logger.py's log_event docstring.
-                # Use log_diagnostic() (off by default) if raw content is ever needed while
-                # actively debugging a specific issue locally.
-                log_event("tool_call", tag="Agent", tool=name, status="running",
-                           correlation_id=correlation_id, provider=provider_name)
-                if tool_step_callback is not None:
-                    with contextlib.suppress(Exception):
-                        tool_step_callback(name, "running", None)
-                _tool_start = time.monotonic()
-                active_tools = self._expand_called_tool(active_tools, name)
-                if name == "run_steps":
-                    tool_result = self._run_steps(arguments, active_tools, turn_tool_log, turn_pending, guard, tool_step_callback,
-                                                  should_stop, correlation_id, provider_name, image_messages)
-                else:
-                    tool_result = self._exec_recorded(name, arguments)
-                _duration_ms = int((time.monotonic() - _tool_start) * 1000)
-                # Put "this call did not run" into the data the model reasons over, not only
-                # in a rule it may not weigh (rc7 smoke test F03: it invented the missing rows).
-                tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result))
-                is_error = tool_results.is_error(tool_result)
-                turn_tool_log.append((name, is_error, tool_results.error_of(tool_result)))
-                guard.record_call(name, arguments, is_error, tool_results.error_of(tool_result) or "",
-                                  tool_operations.get_tool_operation_type(name))
-                data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
-                if name == "find_tools" and not is_error and isinstance(tool_result, dict):
-                    active_tools = self._offer_found_tools(active_tools, tool_result, base_tool_names)
-                self._recent_tools = (tuple(dict.fromkeys(n for n, _e, _m in turn_tool_log))[-8:], self._turn_counter)
-                _status = tool_results.status_of(tool_result)
-                if _status in response_guard.NOT_RUN_STATUSES:
-                    turn_pending.append(name)
-                elif not is_error and name in turn_pending:
-                    turn_pending = [n for n in turn_pending if n != name]
-                self._log_tool_outcome(name, tool_result, is_error, _duration_ms, correlation_id, provider_name)
-                if tool_step_callback is not None:
-                    with contextlib.suppress(Exception):
-                        tool_step_callback(name, "failed" if is_error else "done", tool_results.error_of(tool_result))
-                tool_result = self._detach_canvas_image(tool_result, image_messages)
-                serialized = self._serialize_tool_result(tool_result)
-                self._remember_grounding(serialized)
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.get("id", "") if isinstance(call, dict) else "",
-                    "name": name,
-                    "content": serialized,
-                })
+                active_tools, turn_pending, data_source_is_down = self._run_tool_call(
+                    call, ctx, active_tools, turn_pending, data_source_is_down)
 
             self._add_image_messages(messages, image_messages)
             guard_stop = guard.end_round() or guard.stop

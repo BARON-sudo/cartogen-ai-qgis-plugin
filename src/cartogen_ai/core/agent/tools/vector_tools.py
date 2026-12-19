@@ -7,6 +7,7 @@ import difflib
 import math
 import os
 import random
+import re
 from ... import _background_processing as _bg
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -330,6 +331,9 @@ def buffer_analysis(layer_name, distance, only_selected=False, output_name=None)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
 
+    if not isinstance(distance, (int, float)) or isinstance(distance, bool) or not math.isfinite(distance):
+        return {"error": "distance must be a finite number."}
+
     if only_selected and layer.selectedFeatureCount() == 0:
         # Same fail-loudly-not-silently-wrong choice as export_tools.py's _write_vector:
         # a caller explicitly asking to buffer "just these features" getting the WHOLE
@@ -476,8 +480,10 @@ def rename_layer(old_name, new_name):
     layer = _find_layer_by_name(old_name)
     if layer is None:
         return {"error": f"Layer '{old_name}' not found"}
-    layer.setName(new_name)
-    return {"success": True, "message": f"Renamed '{old_name}' to '{new_name}'"}
+    if not isinstance(new_name, str) or not new_name.strip():
+        return {"error": "new_name must not be empty."}
+    layer.setName(new_name.strip())
+    return {"success": True, "message": f"Renamed '{old_name}' to '{new_name.strip()}'"}
 
 
 def _extent_to_canvas_crs(canvas, extent, source_crs):
@@ -593,6 +599,7 @@ def _is_safe_url(file_path):
 
 
 _MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # 200MB -- generous for GeoJSON/small rasters, not unbounded
+_MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024  # 2GB on disk after unzipping a downloaded archive
 
 
 class _SafeOpener:
@@ -836,8 +843,13 @@ def _keep_downloaded_archive(local_path, source):
         member = source[len("/vsizip/" + str(local_path).replace("\\", "/")):].lstrip("/")
         if not member:
             return source
-        folder = tempfile.mkdtemp(prefix="cartogen_dl_")
         with zipfile.ZipFile(local_path) as z:
+            # The download is capped, but a small archive can unpack to many gigabytes. zipfile stops each member at its declared size, so this sum
+            # bounds what extractall can write; over the cap the layer is opened read-only through /vsizip/ instead.
+            if sum(i.file_size for i in z.infolist()) > _MAX_UNPACKED_BYTES:
+                log_event("download_archive_too_large_to_unpack", tag="Tools", error=True)
+                return source
+            folder = tempfile.mkdtemp(prefix="cartogen_dl_")
             z.extractall(folder)       # zipfile drops absolute and ".." parts of a member name, so nothing lands outside `folder`
         unpacked = os.path.join(folder, *member.split("/"))
         return unpacked if os.path.isfile(unpacked) else source
@@ -1143,7 +1155,9 @@ def _load_excel_as_geometry_layer(file_path, name, sheet_name, x_field, y_field,
                     geom = g
         else:
             try:
-                geom = QgsGeometry.fromPointXY(QgsPointXY(float(row[x_field]), float(row[y_field])))
+                x, y = float(row[x_field]), float(row[y_field])
+                # An empty spreadsheet cell reads as NaN, which float() accepts: that built a point with NaN coordinates instead of skipping the row.
+                geom = QgsGeometry.fromPointXY(QgsPointXY(x, y)) if math.isfinite(x) and math.isfinite(y) else None
             except (TypeError, ValueError):
                 geom = None
 
@@ -1801,7 +1815,7 @@ def convert_to_singlepart(layer_name):
 def simplify_geometry(layer_name, tolerance):
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
-    if tolerance <= 0:
+    if not math.isfinite(tolerance) or tolerance <= 0:
         return {"error": "tolerance must be positive."}
     layer = _find_layer_by_name(layer_name)
     if layer is None:
@@ -1874,7 +1888,9 @@ def field_statistics(layer_name, field):
     if field not in [f.name() for f in layer.fields()]:
         return {"error": f"Field '{field}' not found in '{layer_name}'"}
 
-    values = [float(feat[field]) for feat in _ck.features(layer, "Vector: reading features") if isinstance(feat[field], (int, float))]
+    # NaN would poison the sum, mean and the sort behind the median, and a bool is an int in Python but not a number in a field.
+    values = [float(feat[field]) for feat in _ck.features(layer, "Vector: reading features")
+              if isinstance(feat[field], (int, float)) and not isinstance(feat[field], bool) and math.isfinite(feat[field])]
     stats = _compute_field_statistics(values)
     if stats is None:
         return {"error": f"No numeric values found in field '{field}'."}
@@ -2574,13 +2590,16 @@ def diagnose_topology(layer_name, min_area=None):
         # reference: the unit test used a MagicMock, which accepts any method name, so it never noticed)
         if not geom.isGeosValid():
             invalid_count += 1
-        if geom.type() == 2 and geom.area() == 0:  # Polygon geometry with zero area
+        # The comparison was `geom.type() == 2`. QGIS 4 returns the Qgis.GeometryType enum, which is not equal to the plain int 2, so the
+        # zero-area, small-polygon and overlap counts could never fire there (found by the 2026-12-19 line-by-line read; no test covered them).
+        is_polygon_geom = geom.type() == QgsWkbTypes.GeometryType.PolygonGeometry
+        if is_polygon_geom and geom.area() == 0:  # Polygon geometry with zero area
             zero_area_count += 1
-        elif geom.type() == 2 and min_area is not None and 0 < geom.area() < min_area:
+        elif is_polygon_geom and min_area is not None and 0 < geom.area() < min_area:
             small_polygon_count += 1
 
         wkt_to_fids.setdefault(geom.asWkt(), []).append(feature.id())
-        if geom.type() == 2:
+        if is_polygon_geom:
             polygon_geoms_by_fid[feature.id()] = geom
 
     # Duplicate geometries: exact WKT match across two or more features. Counts
@@ -2743,11 +2762,11 @@ def _obfuscation_inputs(method, radius, cell_size, admin_layer_name):
     """(admin polygon layer or None, None) when the options the method needs are present and usable, else (None, the problem). Split out of
     obfuscate_sensitive_points (LR-21, no behaviour change)."""
     if method == "jitter":
-        if not radius or radius <= 0:
+        if not radius or not math.isfinite(radius) or radius <= 0:
             return None, "radius (a positive number) is required for method='jitter'."
         return None, None
     if method == "grid_snap":
-        if not cell_size or cell_size <= 0:
+        if not cell_size or not math.isfinite(cell_size) or cell_size <= 0:
             return None, "cell_size (a positive number) is required for method='grid_snap'."
         return None, None
     if not admin_layer_name:
@@ -2797,6 +2816,23 @@ _OBFUSCATION_METHOD_WORDS = {
     "grid_snap": "grid method: each point moved to the centroid of its grid cell",
     "admin_unit_snap": "admin-unit method: each point moved to the centroid of the admin area it falls in",
 }
+
+
+# Column names that usually hold the exact place a point was moved away from. The tool copies every attribute across, so a column like these
+# gives the original location back to anyone who opens the "obfuscated" layer or its table export.
+_LOCATION_COLUMN_WORDS = ("lat", "lon", "lng", "long", "coord", "gps", "address", "street", "village", "location", "wkt", "geom", "easting", "northing", "mgrs", "plus_code")
+
+
+def _location_like_fields(field_names):
+    """The attribute names that probably carry the exact location (see _LOCATION_COLUMN_WORDS); matched on whole name parts, case-insensitively."""
+    found = []
+    for name in field_names:
+        parts = re.split(r"[^a-z0-9]+", str(name).lower())
+        joined = "".join(parts)
+        if any(part and (part in _LOCATION_COLUMN_WORDS or (len(part) > 3 and part.startswith(("lati", "longi", "coord", "addres")))) for part in parts) \
+                or joined in ("x", "y", "xcoord", "ycoord", "pluscode") or any(word in joined for word in ("latitude", "longitude", "coordinate", "geom")):
+            found.append(str(name))
+    return found
 
 
 @register_tool(
@@ -2900,9 +2936,18 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
         "feature_count": len(new_features),
     }
     result["method_description"] = _OBFUSCATION_METHOD_WORDS[method]
+    location_columns = _location_like_fields(f.name() for f in layer.fields())
+    if location_columns:
+        # The points moved, but every attribute was copied: these columns can still hold the exact place. Said here so it is not shared by mistake.
+        result["warning"] = (f"The output keeps every attribute of '{layer_name}', including {', '.join(location_columns)}, which may hold the original location. "
+                             "Remove or generalise those columns (delete_field) before this layer is shared or exported.")
     if method == "jitter":
         result["radius"] = radius
-        result["seed"] = seed
+        if seed is not None:
+            # The seed is deliberately NOT echoed: the method and radius are disclosed with the map, and a disclosed seed lets anyone
+            # regenerate the offsets and subtract them, which undoes the protection (found by the 2026-12-19 line-by-line read).
+            result["seed_note"] = ("A fixed seed was used, so the offsets can be reproduced by anyone who knows it and then removed. "
+                                   "Keep the seed private and do not publish it with the map.")
     elif method == "grid_snap":
         result["cell_size"] = cell_size
     else:

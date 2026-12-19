@@ -33,6 +33,27 @@ class TestApiReferenceFixesLive(unittest.TestCase):
         self.assertEqual(res["total_features"], 2)
         self.assertEqual(res["invalid_geometries"], 1, res)
 
+    def test_diagnose_topology_counts_zero_area_small_and_overlapping_polygons(self):
+        # The counts compared geom.type() with the int 2; QGIS 4 returns an enum that is not equal to 2, so they were always 0 there
+        # (found by reading the tool, 2026-12-19; no test had covered them).
+        from cartogen_ai.core.agent.tools.vector_tools import diagnose_topology
+        layer = QgsVectorLayer("Polygon?crs=EPSG:3857&field=name:string", "tiles", "memory")
+        rows = (("big_a", "POLYGON((0 0,100 0,100 100,0 100,0 0))"),
+                ("big_b_overlaps_a", "POLYGON((50 50,150 50,150 150,50 150,50 50))"),
+                ("small", "POLYGON((300 300,301 300,301 301,300 301,300 300))"),
+                ("flat", "POLYGON((400 400,500 400,600 400,400 400))"))
+        for name, wkt in rows:
+            f = QgsFeature(layer.fields())
+            f.setGeometry(QgsGeometry.fromWkt(wkt))
+            f.setAttributes([name])
+            layer.dataProvider().addFeatures([f])
+        QgsProject.instance().addMapLayer(layer)
+        res = diagnose_topology("tiles", min_area=10)
+        self.assertTrue(res.get("success"), res)
+        self.assertEqual(res["overlapping_feature_pairs"], 1, res)
+        self.assertEqual(res["small_polygons"], 1, res)
+        self.assertEqual(res["zero_area_slivers"], 1, res)
+
     def test_point_displacement_representation_applies(self):
         from cartogen_ai.core.representation.applier import apply_representation
         from cartogen_ai.core.representation.models import RepresentationCandidate

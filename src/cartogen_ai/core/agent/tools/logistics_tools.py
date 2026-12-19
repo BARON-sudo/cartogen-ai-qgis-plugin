@@ -30,6 +30,7 @@ intersect steps have not been run against a real QGIS session either.
 import types
 import contextlib
 import datetime
+import math
 import time
 from .registry import register_tool
 from ._network_closure import routable_network
@@ -644,6 +645,15 @@ def _network_geometry_error(network, layer_name):
     return None
 
 
+def _point_layer_error(layer, layer_name):
+    """An error string when `layer` is not a point layer, else None. score_route_incident_risk measures from a route to each incident's POINT: on
+    a line or polygon layer asPoint() is the origin, so every distance was silently wrong (found by the 2026-12-19 code audit, read by eye)."""
+    if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.GeometryType.PointGeometry:
+        return (f"'{layer_name}' is not a point layer, so its features cannot be scored by distance to the route. "
+                "Use a point layer of incidents (for a polygon layer, make its centroids first).")
+    return None
+
+
 def _direction_values_present(values):
     """The real, non-empty direction values in a field's unique values. A roads layer with a few segments that carry no
     direction at all holds NULL (PyQGIS' NULL stringifies as 'NULL') or '' alongside F/T/B, and counting those as values made
@@ -1011,6 +1021,9 @@ def optimal_hub_siting(candidate_layer, demand_layer, max_distance=None):
         return {"error": f"Layer '{candidate_layer}' not found"}
     if demand is None:
         return {"error": f"Layer '{demand_layer}' not found"}
+    not_points = _point_layer_error(candidates, candidate_layer) or _point_layer_error(demand, demand_layer)
+    if not_points:
+        return {"error": not_points}
 
     try:
         demand_geoms = [f.geometry() for f in _ck.features(demand, "Logistics: reading features") if not f.geometry().isEmpty()]
@@ -1076,6 +1089,18 @@ def optimal_hub_siting(candidate_layer, demand_layer, max_distance=None):
         raise
     except Exception as e:
         return {"error": f"optimal_hub_siting failed: {e}"}
+
+
+def _demand_weight(value):
+    """A demand point's weight: the number in its weight field, or 0.0 (the point then does not count) when the value is NULL, not a number,
+    NaN, infinite or negative. Pure. Found by the 2026-12-19 line-by-line read: float('nan') parsed fine, so one NaN weight made every
+    candidate's total NaN and the greedy choice silently picked the first candidates in layer order, and a negative weight rewarded
+    placing a facility FAR from that point."""
+    try:
+        weight = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return weight if math.isfinite(weight) and weight >= 0 else 0.0
 
 
 def _greedy_p_median(candidate_distances, demand_weights, num_facilities):
@@ -1161,6 +1186,9 @@ def location_allocation(candidate_layer, demand_layer, num_facilities, weight_fi
         return {"error": f"Layer '{demand_layer}' not found"}
     if weight_field and weight_field not in [f.name() for f in demand.fields()]:
         return {"error": f"Field '{weight_field}' not found in '{demand_layer}'"}
+    not_points = _point_layer_error(candidates, candidate_layer) or _point_layer_error(demand, demand_layer)
+    if not_points:
+        return {"error": not_points}
 
     try:
         demand_feats = [f for f in _ck.features(demand, "Logistics: reading features") if not f.geometry().isEmpty()]
@@ -1169,12 +1197,7 @@ def location_allocation(candidate_layer, demand_layer, num_facilities, weight_fi
         demand_geoms = _geoms_in_crs([f.geometry() for f in demand_feats], demand.crs(), candidates.crs())
 
         if weight_field:
-            demand_weights = []
-            for f in demand_feats:
-                try:
-                    demand_weights.append(float(f[weight_field]))
-                except (TypeError, ValueError):
-                    demand_weights.append(0.0)
+            demand_weights = [_demand_weight(f[weight_field]) for f in demand_feats]
         else:
             demand_weights = [1.0] * len(demand_feats)
 
@@ -1407,7 +1430,7 @@ def _route_option_error(strategy, road_network_layer, default_speed):
         return "strategy must be 'shortest' or 'fastest'."
     if strategy == "fastest" and road_network_layer is None:
         return "strategy='fastest' needs road_network_layer: a travel time cannot be computed from straight-line distance."
-    if not isinstance(default_speed, (int, float)) or isinstance(default_speed, bool) or default_speed <= 0:
+    if not isinstance(default_speed, (int, float)) or isinstance(default_speed, bool) or not math.isfinite(default_speed) or default_speed <= 0:
         return "default_speed must be a positive number of km/h."
     return None
 
@@ -1442,6 +1465,15 @@ def _add_road_route(result, stops_layer, network, geoms, tour, source_crs, extra
         return
     result["route_layer"] = route_layer_name
     result["road_snapped"] = True
+    legs_expected = len(tour) - 1
+    legs_built = _route_leg_count(route_layer_name)
+    if legs_built is not None and legs_built < legs_expected:
+        # _build_road_snapped_route skips a leg it cannot route and still returns the layer; the reply used to say road_snapped with no word
+        # that part of the route was missing (found by the 2026-12-19 line-by-line read).
+        result["road_snapped"] = False
+        result["warning"] = (
+            f"Only {legs_built} of {legs_expected} legs between consecutive stops could be routed along the roads, so the route layer has "
+            "gaps. Do not present it as a complete route; check that every stop is close to the road network.")
     routed = _route_cost_sum(route_layer_name)
     result.update(route_strategy_summary(fastest, routed, default_speed, speed_field, assumed_note))
     if not fastest and total_distance is None and routed is not None:
@@ -1714,6 +1746,17 @@ def route_strategy_summary(fastest, routed_cost, default_speed, speed_field, ass
     return out
 
 
+def _route_leg_count(route_layer_name):
+    """Number of road legs in the route layer just added (one line per leg), or None when it cannot be read. Never raises."""
+    try:
+        layers = QgsProject.instance().mapLayersByName(route_layer_name)
+        count = layers[0].featureCount() if layers else None
+        return count if isinstance(count, int) else None
+    except Exception as e:
+        log_event("swallowed_exception", tag="Tools", tool="logistics_route_legs", error_class=type(e).__name__, error=True)
+        return None
+
+
 def _route_length_m(route_layer_name):
     """Ellipsoidal length in metres of the route layer just added (the 'cost' field is hours for a fastest route), or None.
     Never raises."""
@@ -1823,6 +1866,20 @@ def _geom_usable(geom):
     return geom is not None and not geom.isEmpty()
 
 
+_METRES_PER_DEGREE = 111_320.0
+
+
+def _degenerate_buffer_size(travel_cost, geographic):
+    """How far to buffer a degenerate (line or point) hull, in the road layer's CRS units. Pure.
+
+    travel_cost is metres (or hours for a time budget), never CRS units, but the buffer was max(cost * 0.001, 0.01) in CRS units: on
+    a lat/long road layer, the usual OSM extract, a 1,000 m service area got a 1 DEGREE (about 111 km) buffer around its single road
+    (found by the 2026-12-19 line-by-line read). A thin outline of about a thousandth of the cost, at least one metre, is what was
+    meant; for a geographic CRS that is converted to degrees."""
+    metres = max(float(travel_cost) * 0.001, 1.0)
+    return metres / _METRES_PER_DEGREE if geographic else metres
+
+
 def _degenerate_hull_fallback(lines_layer, travel_cost):
     """BUG-2026-09-05-2 root cause (isolated 2026-09-10, reasoned from QGIS's own
     documented Processing/GEOS behaviour -- no live QGIS available in this session
@@ -1865,7 +1922,7 @@ def _degenerate_hull_fallback(lines_layer, travel_cost):
             # is a small fraction of travel_cost so it stays visually negligible
             # relative to the service area's own scale, in the same CRS units as
             # the network layer.
-            hull = hull.buffer(max(travel_cost * 0.001, 0.01), 8)
+            hull = hull.buffer(_degenerate_buffer_size(travel_cost, lines_layer.crs().isGeographic()), 8)
             if not _geom_usable(hull) or hull.type() != QgsWkbTypes.GeometryType.PolygonGeometry:
                 return None
         layer = QgsVectorLayer(f"Polygon?crs={lines_layer.crs().authid()}", "service_area_hull", "memory")
@@ -2009,10 +2066,10 @@ def _service_area_costs(travel_cost, strategy):
         if not travel_cost:
             return None, is_multi_band, strategy, {"error": "travel_cost list must contain at least one value."}
         travel_costs = sorted(float(v) for v in travel_cost)
-        if travel_costs[0] <= 0:
+        if not all(math.isfinite(c) for c in travel_costs) or travel_costs[0] <= 0:
             return None, is_multi_band, strategy, {"error": "travel_cost must be positive."}
     else:
-        if travel_cost <= 0:
+        if not math.isfinite(travel_cost) or travel_cost <= 0:
             return None, is_multi_band, strategy, {"error": "travel_cost must be positive."}
         travel_costs = [travel_cost]
     strategy = (strategy or "shortest").lower()
@@ -3489,6 +3546,9 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
         return {"error": "days_back requires date_field to also be set."}
     if buffer_distance <= 0:
         return {"error": "buffer_distance must be positive."}
+    not_points = _point_layer_error(incidents, incident_layer)
+    if not_points:
+        return {"error": not_points}
 
     route_geom = _union_geometries(f.geometry() for f in _ck.features(route, "Reading the route"))
     if route_geom is None:
@@ -3549,9 +3609,16 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
     matched = []
     total_weight = 0.0
     in_buffer = _intersects_tester(buffer_geom)
-    for feat in _ck.features(incidents, "Scoring incidents against the route"):
-        geom = feat.geometry()
-        if geom is None or geom.isEmpty() or not in_buffer(geom):
+    # The route, its buffer and the distance measurement are all in the route's CRS; an incident layer in another CRS (incidents in EPSG:4326 against a
+    # route in a UTM zone is the usual case) was tested and measured with its own coordinates as if they were the route's. Same fix as GitHub #142 made for
+    # hub siting. Features with no geometry are left out before the move, because a null geometry cannot be transformed.
+    incident_feats = [f for f in _ck.features(incidents, "Reading the incidents") if f.geometry() is not None and not f.geometry().isEmpty()]
+    try:
+        incident_geoms = _geoms_in_crs([f.geometry() for f in incident_feats], incidents.crs(), route.crs())
+    except ValueError as e:
+        return {"error": f"Could not bring '{incident_layer}' into the CRS of '{route_layer}': {e}"}
+    for feat, geom in zip(incident_feats, incident_geoms, strict=True):
+        if not in_buffer(geom):
             continue
         if cutoff_date is not None:
             d = _parse_date(feat[date_field])
@@ -3560,7 +3627,8 @@ def score_route_incident_risk(route_layer, incident_layer, buffer_distance, date
         weight = 1.0
         if weight_field:
             val = feat[weight_field]
-            weight = float(val) if isinstance(val, (int, float)) else 1.0
+            # A NULL or NaN weight counts as one incident, not as NaN: a NaN here made the whole total NaN.
+            weight = float(val) if isinstance(val, (int, float)) and math.isfinite(val) else 1.0
         total_weight += weight
         nearest_on_route = route_geom.nearestPoint(geom)
         matched.append({
@@ -3650,6 +3718,8 @@ def estimate_road_speeds(road_network_layer, default_speed_kmh=30, overwrite=Fal
         }
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
+    if not isinstance(default_speed_kmh, (int, float)) or isinstance(default_speed_kmh, bool) or not math.isfinite(default_speed_kmh) or default_speed_kmh <= 0:
+        return {"error": "default_speed_kmh must be a positive number of km/h."}
     network = _find_layer_by_name(road_network_layer)
     if network is None:
         return {"error": f"Layer '{road_network_layer}' not found"}
@@ -3673,7 +3743,13 @@ def estimate_road_speeds(road_network_layer, default_speed_kmh=30, overwrite=Fal
 
         provider = network.dataProvider()
         if "assumed_speed_kmh" not in field_names:
-            provider.addAttributes([QgsField("assumed_speed_kmh", QMetaType.Type.Double)])
+            new_field = QgsField("assumed_speed_kmh", QMetaType.Type.Double)
+            # A layer the user is editing takes the field through its edit buffer, which they save or discard; the provider is only
+            # written to directly when nobody is editing (GitHub #143, the same rule _edit_session documents).
+            if network.isEditable():
+                network.addAttribute(new_field)
+            else:
+                provider.addAttributes([new_field])
             network.updateFields()
         field_idx = network.fields().indexOf("assumed_speed_kmh")
         if field_idx < 0:
@@ -3739,6 +3815,6 @@ def estimate_road_speeds(road_network_layer, default_speed_kmh=30, overwrite=Fal
             result["note"] += f" {len(unknown_classes)} road class value(s) not in the table used default_speed_kmh={default_speed_kmh}."
         return result
     except Exception as e:
-        if network.isEditable():
-            network.rollBack()
+        # No rollBack here: edit_command already rolls back what this call started, and a layer the USER was editing must keep their
+        # pending edits (this handler used to roll back any editable layer, discarding them).
         return {"error": f"estimate_road_speeds failed: {e}"}

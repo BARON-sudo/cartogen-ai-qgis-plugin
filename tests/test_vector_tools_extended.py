@@ -922,7 +922,7 @@ class TestDiagnoseTopologyExtended(unittest.TestCase):
 
     @staticmethod
     def _make_feature(fid, wkt="POLYGON((0 0,1 0,1 1,0 1,0 0))", area=1.0,
-                       is_valid=True, is_empty=False, geom_type=2, bbox="bbox"):
+                       is_valid=True, is_empty=False, geom_type="polygon-sentinel", bbox="bbox"):
         geom = MagicMock()
         geom.isEmpty.return_value = is_empty
         geom.isGeosValid.return_value = is_valid

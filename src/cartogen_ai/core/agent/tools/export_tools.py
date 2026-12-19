@@ -2,6 +2,7 @@
 Export & Reporting Tools for Cartogen AI.
 """
 
+import math
 import types
 import os
 import json
@@ -761,6 +762,8 @@ def print_map(output_path=None):
         output_path = os.path.join(desktop, "qgis_map_export.png")
 
     out_ext = os.path.splitext(output_path)[1].lower()
+    if out_ext not in (".pdf", ".png", ".jpg", ".jpeg"):
+        return {"error": f"print_map writes .pdf, .png or .jpg files; '{output_path}' has the extension '{out_ext}'."}
 
     try:
         if out_ext == ".pdf":
@@ -907,6 +910,11 @@ def generate_report(title, content, source_layers=None):
             desktop = os.path.expanduser("~")
         safe_title = "".join(c if c.isalnum() or c in "._- " else "_" for c in str(title)).strip() or "report"
         out_path = os.path.join(desktop, f"{safe_title}.docx")
+        # Two reports with one title used to replace each other; a taken name gets a counter instead (same rule as the dashboards).
+        counter = 2
+        while os.path.exists(out_path):
+            out_path = os.path.join(desktop, f"{safe_title}_{counter}.docx")
+            counter += 1
         doc.save(out_path)
         return {"success": True, "path": out_path}
     except ImportError:
@@ -994,7 +1002,9 @@ def _iter_geojson_coord_pairs(coords):
     if not coords:
         return
     if isinstance(coords[0], (int, float)):
-        yield coords[0], coords[1]
+        # A position with fewer than two numbers is malformed GeoJSON; skipping it beats an IndexError that aborted the whole dashboard.
+        if len(coords) >= 2 and isinstance(coords[1], (int, float)):
+            yield coords[0], coords[1]
         return
     for c in coords:
         yield from _iter_geojson_coord_pairs(c)
@@ -1238,12 +1248,18 @@ MARKERCLUSTER_VERSION = "1.5.3"
 _MARKERCLUSTER_CDN = f"https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/{MARKERCLUSTER_VERSION}/"
 
 
+def _is_plain_number(value):
+    """True for a real, finite int/float. bool is an int subclass and NaN/inf are floats, so the bare isinstance(value, (int, float)) test the colour scales
+    used let a True/False flag or a NaN reach branca's min/max and colour scale (a NaN bound made every colour NaN). Found by the 2026-12-19 line-by-line read."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _choropleth_style(colormap, field):
     """folium style_function colouring a polygon by a numeric property; non-numeric values are grey."""
     def style_function(feat):
         val = feat["properties"].get(field)
         return {
-            "fillColor": colormap(val) if isinstance(val, (int, float)) else "#999999",
+            "fillColor": colormap(val) if _is_plain_number(val) else "#999999",
             "color": "black",
             "weight": 1,
             "fillOpacity": 0.6,
@@ -1375,7 +1391,7 @@ def _build_dashboard_html(layers, title=None, basemap=None, backdrop=None):
         if color_field and features:
             values = [
                 f["properties"][color_field] for f in features
-                if isinstance(f.get("properties", {}).get(color_field), (int, float))
+                if _is_plain_number(f.get("properties", {}).get(color_field))
             ]
             if values:
                 colormap = branca_cm.LinearColormap(
@@ -1487,7 +1503,7 @@ def _resolve_temporal_colors(name, features, category_field, color_field, warnin
     if color_field:
         numeric_vals = [
             f["properties"][color_field] for f in features
-            if isinstance(f.get("properties", {}).get(color_field), (int, float))
+            if _is_plain_number(f.get("properties", {}).get(color_field))
         ]
         if numeric_vals:
             import branca.colormap as branca_cm
@@ -1497,7 +1513,7 @@ def _resolve_temporal_colors(name, features, category_field, color_field, warnin
             colors = []
             for f in features:
                 val = f.get("properties", {}).get(color_field)
-                colors.append(cmap(val) if isinstance(val, (int, float)) else "#999999")
+                colors.append(cmap(val) if _is_plain_number(val) else "#999999")
             return colors
         warnings.append(
             f"'{name}': color_field '{color_field}' has no numeric values -- rendered with a "
@@ -1626,7 +1642,8 @@ def _json_for_inline_script(value):
     .dumps' own default ensure_ascii=True already \\uXXXX-escapes the
     U+2028/U+2029 JS line-terminator characters that are the other classic
     gotcha here, so nothing extra is needed for those.)"""
-    return json.dumps(value).replace("</", "<\\/")
+    # "<!--" is escaped too: inside a script an HTML comment opener followed by "<script" puts the parser in a state where the real </script> no longer ends the block.
+    return json.dumps(value).replace("</", "<\\/").replace("<!--", "<\\!--")
 
 
 def _add_static_overlay(folium, m, layer, popup):
@@ -1642,7 +1659,7 @@ def _add_static_overlay(folium, m, layer, popup):
     if color_field and features:
         values = [
             f["properties"][color_field] for f in features
-            if isinstance(f.get("properties", {}).get(color_field), (int, float))
+            if _is_plain_number(f.get("properties", {}).get(color_field))
         ]
         if values:
             import branca.colormap as branca_cm
@@ -1727,159 +1744,8 @@ def _add_temporal_overlay(folium, m, layer, popup, warnings, acc):
     acc.temporal_js_vars.append(gj.get_name())
 
 
-def _build_temporal_dashboard_html(layers, title=None, step_days=30, basemap=None, backdrop=None):
-    """Pure HTML-generation core for generate_temporal_dashboard -- same
-    QGIS-independent split as _build_dashboard_html (takes already-extracted
-    GeoJSON, so this is directly unit-testable with synthetic data, no live
-    QGIS session needed). Builds a Folium/Leaflet map where every layer that
-    sets start_field gets a period baked onto each of its features
-    (start_field/end_field -> a [start, end] window; category_field, e.g. a
-    controlling faction, colors it), plus:
-
-    - A play/pause + single-point-in-time slider that shows/hides each
-      temporal feature according to whether the slider's current date falls
-      inside that feature's own window -- deliberately per-FEATURE, not
-      per-layer, because two polygons in the same layer (e.g. two factions'
-      areas) can each have their own distinct period. That per-feature
-      independence is exactly the shape folium.plugins.TimestampedGeoJson
-      does NOT support (its `duration` is one global value for the whole
-      GeoJSON, not per-feature), which is why this hand-rolled control
-      exists instead of that plugin.
-    - A separate from/to date-RANGE control (two plain <input type=range>
-      sliders, not a fancier dual-handle widget -- simpler and more robust
-      to get right without an extra JS dependency) that narrows what the
-      play slider ever shows: a feature only ever displays when the current
-      playhead is both inside its own window AND inside the selected range,
-      and the play button loops within the selected range rather than the
-      whole dataset once one is chosen.
-    - An optional location-filter checkbox panel (only rendered when at
-      least one layer sets location_field), unchecking a value hides every
-      feature carrying it, in every layer, independent of date.
-    - An optional stacked bar trend chart (Chart.js, via CDN -- only
-      rendered when at least one layer sets category_field) showing counts
-      per category per calendar month, live-recomputed as the location
-      filter or date range change. This is the one part of this function
-      that needs internet access to actually render (see the registered
-      tool's connectivity_note) -- everything else here is Leaflet/folium,
-      already covered by that same note.
-
-    Point-geometry features render as colored circle markers (Leaflet
-    CircleMarker via folium's `marker=` option), not folium/Leaflet's
-    default plain-icon Marker -- confirmed empirically (folium's own
-    generated pointToLayer function Object.assign()s this function's
-    style_function output onto the marker's options) that this correctly
-    colors point layers by category exactly like polygon layers do, and
-    that a CircleMarker supports the same .setStyle() this function's
-    slider JS already uses to toggle a polygon's visibility, so one
-    toggling code path covers both geometry shapes.
-
-    A layer without start_field is rendered as an ordinary always-visible
-    overlay alongside the animated ones (e.g. a fixed country outline
-    behind moving control-areas) -- reuses the same popup/color-field logic
-    _build_dashboard_html uses for its layers, via _resolve_popup_kwargs.
-
-    layers: list of {"name", "geojson", "popup_fields", "popup_labels",
-    "start_field": str|None, "end_field": str|None, "category_field": str|None,
-    "color_field": str|None, "location_field": str|None,
-    "marker_radius": number|None}. At least one layer must set start_field
-    -- this tool exists specifically to add a time dimension; a dashboard
-    with none belongs in generate_html_dashboard instead.
-
-    step_days: the slider's step size in days, and the play button's
-    per-tick advance. Does not change which features are considered "in
-    range" at a given frame -- only how coarse the sliding/auto-play motion
-    is.
-
-    Returns {"html": str, "warnings": [...]} or {"error": str}."""
-    try:
-        import folium
-    except ImportError:
-        return {
-            "error": (
-                "folium is required for generate_temporal_dashboard. Install via qpip, or in the "
-                "OSGeo4W Shell: python -m pip install folium"
-            )
-        }
-
-    if not layers:
-        return {"error": "layers must not be empty."}
-    if not any(layer.get("start_field") for layer in layers):
-        return {
-            "error": (
-                "generate_temporal_dashboard needs at least one layer with start_field set -- for "
-                "a multi-layer dashboard with no time dimension, use generate_html_dashboard instead."
-            )
-        }
-
-    warnings = []
-    all_lats, all_lons = [], []
-    for layer in layers:
-        for feat in layer.get("geojson", {}).get("features", []):
-            for lon, lat in _iter_geojson_coords(feat.get("geometry")):
-                all_lats.append(lat)
-                all_lons.append(lon)
-
-    # See _build_dashboard_html's identical fix, same file: folium's default
-    # tiles="OpenStreetMap" hits tile.openstreetmap.org directly with no
-    # User-Agent/caching, which OSM's own tile usage policy blocks for
-    # exactly this bulk/embedded-app pattern -- reported live as the
-    # dashboard's basemap showing a blocked tile message. basemap= (see
-    # _DASHBOARD_BASEMAPS) opts into satellite/HOT imagery instead of the
-    # CartoDB Positron default, same mechanism as _build_dashboard_html.
-    basemap_kwargs, basemap_warning = _resolve_basemap_kwargs(basemap)
-    # rc11 smoke test F12: with basemap='none' the page showed the backdrop but no markers and no layer control. folium
-    # puts max_zoom on the tile layer only, so a tile-free map has no maxZoom, and Leaflet.markercluster then throws
-    # 'Map has no maxZoom specified' (cause read from the saved page; not re-run in a browser here), aborting the rest
-    # of the page script. Setting it on the map itself fixes that and is harmless when tiles are present.
-    m = folium.Map(**basemap_kwargs, maxZoom=18, minZoom=0)
-    for lon, lat in _backdrop_coords(backdrop):
-        all_lats.append(lat)
-        all_lons.append(lon)
-    _add_backdrop(folium, m, backdrop)
-    if all_lats and all_lons:
-        m.fit_bounds([[min(all_lats), min(all_lons)], [max(all_lats), max(all_lons)]])
-    else:
-        m.location, m.zoom_start = [0, 0], 2
-    if basemap_warning:
-        warnings.append(basemap_warning)
-
-    acc = types.SimpleNamespace(
-        temporal_js_vars=[],
-        cluster_js_vars=[],     # parallel to temporal_js_vars: a MarkerCluster's JS name, or "null"
-        all_start_ms=[], all_end_ms=[], all_locations=set(), chart_inputs=[])
-
-    for layer in layers:
-        popup = _resolve_popup_kwargs(
-            folium, layer["name"], layer.get("geojson", {}).get("features", []), layer.get("popup_fields"),
-            layer.get("popup_labels"), warnings,
-        )
-        if not layer.get("start_field"):
-            _add_static_overlay(folium, m, layer, popup)
-        else:
-            _add_temporal_overlay(folium, m, layer, popup, warnings, acc)
-    temporal_js_vars, cluster_js_vars = acc.temporal_js_vars, acc.cluster_js_vars
-    all_start_ms, all_end_ms, all_locations, chart_inputs = acc.all_start_ms, acc.all_end_ms, acc.all_locations, acc.chart_inputs
-
-    folium.LayerControl().add_to(m)
-
-    if title:
-        m.get_root().html.add_child(folium.Element(_title_overlay_html(title)))
-
-    if not temporal_js_vars:
-        # Every start_field-bearing layer's features were entirely
-        # unparseable -- caught here (rather than earlier) so the specific
-        # per-layer warnings above are still returned, explaining why.
-        return {
-            "error": "No usable temporal layers -- see warnings for why every feature's dates failed to parse.",
-            "warnings": warnings,
-        }
-
-    all_ms = all_start_ms + all_end_ms
-    if not all_ms:
-        return {
-            "error": "No parseable start_field/end_field dates found across the temporal layer(s).",
-            "warnings": warnings,
-        }
+def _temporal_slider_range(all_ms, step_days):
+    """(min_ms, max_ms, step_ms) for the page's sliders, from every parsed start and end date."""
     min_ms, max_ms = min(all_ms), max(all_ms)
     if min_ms == max_ms:
         max_ms = min_ms + 1  # avoid a zero-width/unusable <input type=range>
@@ -1892,16 +1758,11 @@ def _build_temporal_dashboard_html(layers, title=None, step_days=30, basemap=Non
     span_ms = max_ms - min_ms
     if span_ms > 1 and span_ms % step_ms:
         max_ms = min_ms + (span_ms // step_ms + 1) * step_ms
-    layers_js_array = "[" + ",".join(temporal_js_vars) + "]"
-    clusters_js_array = "[" + ",".join(cluster_js_vars) + "]"
+    return min_ms, max_ms, step_ms
 
-    location_list = sorted(all_locations)
-    chart_data = _build_trend_chart_data(chart_inputs)
-    # Same sorted-order _categorical_color_map call _resolve_temporal_colors
-    # makes above -- for the common single-temporal-layer case this lines
-    # the chart's legend colors up exactly with the map's feature colors.
-    chart_category_colors = _categorical_color_map(chart_data["categories"]) if chart_data else {}
 
+def _location_panel_html(location_list):
+    """The 'Filter by location' checkbox panel, or '' when no layer sets location_field."""
     location_panel_html = ""
     if location_list:
         import html as html_module
@@ -1920,6 +1781,11 @@ max-height:220px;overflow-y:auto;min-width:160px;">
 </div>
 """
 
+    return location_panel_html
+
+
+def _trend_chart_panel_and_js(chart_data, chart_category_colors):
+    """(panel markup, script) for the stacked monthly trend chart; a no-op redraw function when there is no category field."""
     chart_panel_html = ""
     chart_js = ""
     if chart_data:
@@ -1989,8 +1855,12 @@ padding:8px 12px;border-radius:6px;box-shadow:0 1px 6px rgba(0,0,0,0.4);width:34
         chart_js = """
   function __cartogenRedrawChart() {}
 """
+    return chart_panel_html, chart_js
 
-    slider_html = f"""
+
+def _temporal_control_html(min_ms, max_ms, step_ms, layers_js_array, clusters_js_array, location_panel_html, chart_panel_html, chart_js):
+    """The play/pause slider, the date-range pair, the optional panels and the page script that drives them."""
+    return f"""
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"></script>
 <div id="cartogen-temporal-control" style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
 z-index:9999;background:white;padding:10px 16px;border-radius:6px;box-shadow:0 1px 6px rgba(0,0,0,0.4);
@@ -2148,6 +2018,177 @@ font-family:sans-serif;min-width:360px;">
 }})();
 </script>
 """
+
+
+def _build_temporal_dashboard_html(layers, title=None, step_days=30, basemap=None, backdrop=None):
+    """Pure HTML-generation core for generate_temporal_dashboard -- same
+    QGIS-independent split as _build_dashboard_html (takes already-extracted
+    GeoJSON, so this is directly unit-testable with synthetic data, no live
+    QGIS session needed). Builds a Folium/Leaflet map where every layer that
+    sets start_field gets a period baked onto each of its features
+    (start_field/end_field -> a [start, end] window; category_field, e.g. a
+    controlling faction, colors it), plus:
+
+    - A play/pause + single-point-in-time slider that shows/hides each
+      temporal feature according to whether the slider's current date falls
+      inside that feature's own window -- deliberately per-FEATURE, not
+      per-layer, because two polygons in the same layer (e.g. two factions'
+      areas) can each have their own distinct period. That per-feature
+      independence is exactly the shape folium.plugins.TimestampedGeoJson
+      does NOT support (its `duration` is one global value for the whole
+      GeoJSON, not per-feature), which is why this hand-rolled control
+      exists instead of that plugin.
+    - A separate from/to date-RANGE control (two plain <input type=range>
+      sliders, not a fancier dual-handle widget -- simpler and more robust
+      to get right without an extra JS dependency) that narrows what the
+      play slider ever shows: a feature only ever displays when the current
+      playhead is both inside its own window AND inside the selected range,
+      and the play button loops within the selected range rather than the
+      whole dataset once one is chosen.
+    - An optional location-filter checkbox panel (only rendered when at
+      least one layer sets location_field), unchecking a value hides every
+      feature carrying it, in every layer, independent of date.
+    - An optional stacked bar trend chart (Chart.js, via CDN -- only
+      rendered when at least one layer sets category_field) showing counts
+      per category per calendar month, live-recomputed as the location
+      filter or date range change. This is the one part of this function
+      that needs internet access to actually render (see the registered
+      tool's connectivity_note) -- everything else here is Leaflet/folium,
+      already covered by that same note.
+
+    Point-geometry features render as colored circle markers (Leaflet
+    CircleMarker via folium's `marker=` option), not folium/Leaflet's
+    default plain-icon Marker -- confirmed empirically (folium's own
+    generated pointToLayer function Object.assign()s this function's
+    style_function output onto the marker's options) that this correctly
+    colors point layers by category exactly like polygon layers do, and
+    that a CircleMarker supports the same .setStyle() this function's
+    slider JS already uses to toggle a polygon's visibility, so one
+    toggling code path covers both geometry shapes.
+
+    A layer without start_field is rendered as an ordinary always-visible
+    overlay alongside the animated ones (e.g. a fixed country outline
+    behind moving control-areas) -- reuses the same popup/color-field logic
+    _build_dashboard_html uses for its layers, via _resolve_popup_kwargs.
+
+    layers: list of {"name", "geojson", "popup_fields", "popup_labels",
+    "start_field": str|None, "end_field": str|None, "category_field": str|None,
+    "color_field": str|None, "location_field": str|None,
+    "marker_radius": number|None}. At least one layer must set start_field
+    -- this tool exists specifically to add a time dimension; a dashboard
+    with none belongs in generate_html_dashboard instead.
+
+    step_days: the slider's step size in days, and the play button's
+    per-tick advance. Does not change which features are considered "in
+    range" at a given frame -- only how coarse the sliding/auto-play motion
+    is.
+
+    Returns {"html": str, "warnings": [...]} or {"error": str}."""
+    try:
+        import folium
+    except ImportError:
+        return {
+            "error": (
+                "folium is required for generate_temporal_dashboard. Install via qpip, or in the "
+                "OSGeo4W Shell: python -m pip install folium"
+            )
+        }
+
+    if not layers:
+        return {"error": "layers must not be empty."}
+    if not any(layer.get("start_field") for layer in layers):
+        return {
+            "error": (
+                "generate_temporal_dashboard needs at least one layer with start_field set -- for "
+                "a multi-layer dashboard with no time dimension, use generate_html_dashboard instead."
+            )
+        }
+
+    warnings = []
+    all_lats, all_lons = [], []
+    for layer in layers:
+        for feat in layer.get("geojson", {}).get("features", []):
+            for lon, lat in _iter_geojson_coords(feat.get("geometry")):
+                all_lats.append(lat)
+                all_lons.append(lon)
+
+    # See _build_dashboard_html's identical fix, same file: folium's default
+    # tiles="OpenStreetMap" hits tile.openstreetmap.org directly with no
+    # User-Agent/caching, which OSM's own tile usage policy blocks for
+    # exactly this bulk/embedded-app pattern -- reported live as the
+    # dashboard's basemap showing a blocked tile message. basemap= (see
+    # _DASHBOARD_BASEMAPS) opts into satellite/HOT imagery instead of the
+    # CartoDB Positron default, same mechanism as _build_dashboard_html.
+    basemap_kwargs, basemap_warning = _resolve_basemap_kwargs(basemap)
+    # rc11 smoke test F12: with basemap='none' the page showed the backdrop but no markers and no layer control. folium
+    # puts max_zoom on the tile layer only, so a tile-free map has no maxZoom, and Leaflet.markercluster then throws
+    # 'Map has no maxZoom specified' (cause read from the saved page; not re-run in a browser here), aborting the rest
+    # of the page script. Setting it on the map itself fixes that and is harmless when tiles are present.
+    m = folium.Map(**basemap_kwargs, maxZoom=18, minZoom=0)
+    for lon, lat in _backdrop_coords(backdrop):
+        all_lats.append(lat)
+        all_lons.append(lon)
+    _add_backdrop(folium, m, backdrop)
+    if all_lats and all_lons:
+        m.fit_bounds([[min(all_lats), min(all_lons)], [max(all_lats), max(all_lons)]])
+    else:
+        m.location, m.zoom_start = [0, 0], 2
+    if basemap_warning:
+        warnings.append(basemap_warning)
+
+    acc = types.SimpleNamespace(
+        temporal_js_vars=[],
+        cluster_js_vars=[],     # parallel to temporal_js_vars: a MarkerCluster's JS name, or "null"
+        all_start_ms=[], all_end_ms=[], all_locations=set(), chart_inputs=[])
+
+    for layer in layers:
+        popup = _resolve_popup_kwargs(
+            folium, layer["name"], layer.get("geojson", {}).get("features", []), layer.get("popup_fields"),
+            layer.get("popup_labels"), warnings,
+        )
+        if not layer.get("start_field"):
+            _add_static_overlay(folium, m, layer, popup)
+        else:
+            _add_temporal_overlay(folium, m, layer, popup, warnings, acc)
+    temporal_js_vars, cluster_js_vars = acc.temporal_js_vars, acc.cluster_js_vars
+    all_start_ms, all_end_ms, all_locations, chart_inputs = acc.all_start_ms, acc.all_end_ms, acc.all_locations, acc.chart_inputs
+
+    folium.LayerControl().add_to(m)
+
+    if title:
+        m.get_root().html.add_child(folium.Element(_title_overlay_html(title)))
+
+    if not temporal_js_vars:
+        # Every start_field-bearing layer's features were entirely
+        # unparseable -- caught here (rather than earlier) so the specific
+        # per-layer warnings above are still returned, explaining why.
+        return {
+            "error": "No usable temporal layers -- see warnings for why every feature's dates failed to parse.",
+            "warnings": warnings,
+        }
+
+    all_ms = all_start_ms + all_end_ms
+    if not all_ms:
+        return {
+            "error": "No parseable start_field/end_field dates found across the temporal layer(s).",
+            "warnings": warnings,
+        }
+    min_ms, max_ms, step_ms = _temporal_slider_range(all_ms, step_days)
+    layers_js_array = "[" + ",".join(temporal_js_vars) + "]"
+    clusters_js_array = "[" + ",".join(cluster_js_vars) + "]"
+
+    location_list = sorted(all_locations)
+    chart_data = _build_trend_chart_data(chart_inputs)
+    # Same sorted-order _categorical_color_map call _resolve_temporal_colors
+    # makes above -- for the common single-temporal-layer case this lines
+    # the chart's legend colors up exactly with the map's feature colors.
+    chart_category_colors = _categorical_color_map(chart_data["categories"]) if chart_data else {}
+
+    location_panel_html = _location_panel_html(location_list)
+    chart_panel_html, chart_js = _trend_chart_panel_and_js(chart_data, chart_category_colors)
+
+    slider_html = _temporal_control_html(
+        min_ms, max_ms, step_ms, layers_js_array, clusters_js_array, location_panel_html, chart_panel_html, chart_js)
     m.get_root().html.add_child(folium.Element(slider_html))
 
     freshness_html = _freshness_legend_html(layers)
@@ -2229,7 +2270,10 @@ def _build_capped_simplified_layer(layer, max_features, total, tolerance):
         new_feat.setAttributes(feat.attributes())
         geom = feat.geometry()
         if tolerance > 0 and geom is not None and not geom.isEmpty():
-            geom = geom.simplify(tolerance)
+            simplified = geom.simplify(tolerance)
+            # A very small feature can simplify to nothing; it keeps its full outline rather than silently losing its geometry on the dashboard.
+            if simplified is not None and not simplified.isNull() and not simplified.isEmpty():
+                geom = simplified
         new_feat.setGeometry(geom)
         out_feats.append(new_feat)
         kept += 1
@@ -2245,6 +2289,15 @@ def _build_capped_simplified_layer(layer, max_features, total, tolerance):
             parts.append("geometry simplified for file size")
         warning = f"'{layer.name()}': {', '.join(parts)} -- large layers are capped/simplified to keep the dashboard file a reasonable size."
     return mem_layer, warning
+
+
+def _spatial_vector_problem(layer, layer_name, tool):
+    """A sentence when `layer` is not a spatial vector layer (a raster has no isSpatial() and used to surface as 'failed: ... has no attribute'), else None."""
+    if not hasattr(layer, "fields") or not hasattr(layer, "isSpatial"):
+        return f"Layer '{layer_name}' is not a vector layer -- {tool} needs spatial vector layers, not rasters."
+    if not layer.isSpatial():
+        return f"Layer '{layer_name}' has no geometry -- {tool} needs spatial vector layers."
+    return None
 
 
 def _write_layer_geojson_wgs84(layer, output_path):
@@ -2291,6 +2344,8 @@ def _load_backdrop(layer_name, tmp_files, size_warnings):
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return None, {"error": f"Backdrop layer '{layer_name}' not found"}
+    if not hasattr(layer, "wkbType"):
+        return None, {"error": f"Backdrop layer '{layer_name}' is a raster; pick a polygon layer such as an administrative boundary."}
     if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.GeometryType.PolygonGeometry:
         return None, {"error": f"Backdrop layer '{layer_name}' is not a polygon layer; pick an administrative boundary or area layer."}
     export_layer, size_warning = _prepare_dashboard_layer(layer)
@@ -2368,8 +2423,9 @@ def generate_html_dashboard(layers, title=None, output_path=None, basemap=None, 
             layer = _find_layer_by_name(layer_name)
             if layer is None:
                 return {"error": f"Layer '{layer_name}' not found"}
-            if not layer.isSpatial():
-                return {"error": f"Layer '{layer_name}' has no geometry -- generate_html_dashboard needs spatial vector layers."}
+            problem = _spatial_vector_problem(layer, layer_name, "generate_html_dashboard")
+            if problem:
+                return {"error": problem}
 
             export_layer, size_warning = _prepare_dashboard_layer(layer)
             if size_warning:
@@ -2558,6 +2614,9 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
         return {"error": "QGIS not available"}
     if not layers:
         return {"error": "layers must not be empty."}
+    step_problem = _step_days_problem(step_days)
+    if step_problem:
+        return {"error": step_problem}
 
     prepared = []
     tmp_files = []
@@ -2568,8 +2627,9 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
             layer = _find_layer_by_name(layer_name)
             if layer is None:
                 return {"error": f"Layer '{layer_name}' not found"}
-            if not layer.isSpatial():
-                return {"error": f"Layer '{layer_name}' has no geometry -- generate_temporal_dashboard needs spatial vector layers."}
+            problem = _spatial_vector_problem(layer, layer_name, "generate_temporal_dashboard")
+            if problem:
+                return {"error": problem}
 
             export_layer, size_warning = _prepare_dashboard_layer(layer)
             if size_warning:
@@ -2630,6 +2690,16 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
         for p in tmp_files:
             with contextlib.suppress(OSError):
                 os.remove(p)
+
+
+_MAX_ANIMATION_FRAMES = 500
+
+
+def _step_days_problem(step_days):
+    """A sentence when `step_days` is not a whole number of days of at least 1 (None, text, NaN and 0 used to raise or silently become 1), else None. Pure."""
+    if isinstance(step_days, bool) or not isinstance(step_days, (int, float)) or not math.isfinite(step_days) or step_days < 1:
+        return "step_days must be a number of days, 1 or more."
+    return None
 
 
 def _compute_animation_frame_epochs(min_ms, max_ms, step_days):
@@ -2748,7 +2818,13 @@ def export_temporal_animation_frames(layer_name, start_field=None, end_field=Non
 
     min_ms = _date_to_epoch_ms(min(dates))
     max_ms = _date_to_epoch_ms(max(dates))
+    step_problem = _step_days_problem(step_days)
+    if step_problem:
+        return {"error": step_problem}
     frame_epochs = _compute_animation_frame_epochs(min_ms, max_ms, step_days)
+    if len(frame_epochs) > _MAX_ANIMATION_FRAMES:
+        return {"error": (f"step_days={int(step_days)} would render {len(frame_epochs):,} frames (the limit is {_MAX_ANIMATION_FRAMES}). "
+                          "Use a larger step_days.")}
 
     out_dir = output_dir or tempfile.mkdtemp(prefix="cartogen_temporal_frames_")
     try:

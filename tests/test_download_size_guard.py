@@ -68,9 +68,9 @@ class TestGeoBoundariesAsksBeforeDownloading(unittest.TestCase):
              patch.object(ht, "_content_length", return_value=200 * MB), \
              patch.object(ht, "_ask_threshold_bytes", return_value=50 * MB), \
              patch.object(ht, "_build_safe_opener") as opener:
-            res = ht.fetch_geoboundaries_network_phase("ZZZ", "ADM9")
+            res = ht.fetch_geoboundaries_network_phase("ZZZ", "ADM2")
         self.assertEqual(res["status"], "PREVIEW_REQUIRED")
-        self.assertEqual(res["arguments"], {"iso3": "ZZZ", "admin_level": "ADM9", "confirmed": True})
+        self.assertEqual(res["arguments"], {"iso3": "ZZZ", "admin_level": "ADM2", "confirmed": True})
         opener.assert_not_called()          # nothing was downloaded
 
 
