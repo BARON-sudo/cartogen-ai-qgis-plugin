@@ -81,6 +81,52 @@ FIRST ACTION: open File Explorer, go to the PACKAGE FOLDER above, double-click R
 Reply only when every row has a result (then give the REPORT.md summary), or when a STOP case applies.
 """
 
+SCENARIO_LIMITS = r"""
+HARD LIMITS AGAINST LOOPING (the owner is not at the PC, so these are binding; the supervisor enforces the first two even if you do not)
+- At most 35 minutes per row. When 35 minutes have passed since the row's card appeared, write the result with what you have (PARTIAL if some prompts worked, else FAIL or SKIP) and wait for the next card.
+- At most 4 hours for the whole run. After that, stop and give your final message.
+- A prompt is sent ONCE. If the chat does not reply, wait up to 8 minutes (a tool can block QGIS that long), then write FAIL with the note "no reply to prompt N" for the row. Never send the same prompt again, never rephrase it, never try a different route.
+- The same screen action (a click, a key, a scroll) at most 2 times in a row. If the screen did not change after the second try, stop trying: write FAIL with the exact step and go on.
+- Never take more than 3 screenshots without doing a step; look, then act, then look.
+- If the model connection in the plugin shows an error (no credits, no key, not signed in, rate limit), do NOT fix it: write SKIP "model connection: <the words on screen>" for every remaining row and give your final message at once.
+- If a data service is down (the reply says so), that is SKIP "service down" for that prompt, not a reason to retry.
+- If you notice you are repeating yourself or are unsure which row you are on: stop, read C:\\rc21test\\CARD.md once, and carry on from its first line. Do not start over.
+"""
+
+SCENARIO_PROMPT = PROMPT.replace("finish the whole Cartogen AI smoke test", "finish the six live crisis scenarios L1 to L6 of the Cartogen AI smoke test").replace(
+    "\nWHEN EVERY ROW HAS A RESULT", SCENARIO_LIMITS + "\nWHEN EVERY ROW HAS A RESULT")
+
+SCENARIO_README = """Cartogen AI {v} - the six crisis scenarios L1 to L6 for Haiku on the screen (computer use)
+
+WHAT IT IS
+  Six rows, one per live scenario: L1 Yemen, L2 Ukraine, L3 Syria, L4 Iraq, L5 Lebanon, L6 Middle East hazard watch. Each row is a short list of chat prompts that Haiku types into the Cartogen AI chat in QGIS
+  (see CARDS.md; the prompts are the ones of L1-L6_chat_prompts.md). A script inside QGIS sets every row up (saved empty project, fresh chat) and a watcher saves the evidence (screen picture, layer table, the plugin's own
+  tool record) when Haiku writes its result line. Haiku only types the prompts, looks, and judges. A program (no model) runs the same six scenarios as RUN_CRISIS.bat first and writes results\\crisis\\SUMMARY.md, so you can
+  compare what the chat produced with what the tools can produce.
+
+BEFORE THE RUN (once, by you; these need a login or a choice an agent must not make)
+  1. QGIS 4.2.3 installed. Unzip this package into a NEW, EMPTY, short folder (for example C:\\test\\l1l6). results\\ENVIRONMENT.json must show the commit of BUILD.txt.
+  2. Open START_QGIS.bat once, then in Cartogen AI open Settings > Connections and press Test on the connection that works (Codex CLI is the one used for tests; the OpenRouter key has no credits). It must say OK.
+     Write the connection name into results\\ENVIRONMENT_NOTE.txt. If it is not OK the run would only produce six SKIPs; fix it first. Close QGIS.
+  3. Windows 11: display scale 100 percent, one monitor, screen and sleep set to Never.
+  4. Claude desktop app, model Haiku, computer use on. Allow QGIS and File Explorer when it asks (once per session).
+
+THE RUN
+  Open the Claude desktop app, choose Haiku, switch computer use on, fill the two <...> lines of FIRST_MESSAGE.txt and send it as the first message. Haiku double-clicks RUN_EVERYTHING.bat, which runs the crisis
+  scenarios without a model, opens QGIS, sets rows up and reopens QGIS after a crash. Nobody has to do anything after the first 5 minutes.
+
+LIMITS THAT STOP A LOOP (nothing here can run for ever)
+  - Haiku: 35 minutes per row, 4 hours in all, every prompt sent once, no repeated click more than twice, no model-connection repair (HAIKU_PROMPT.md, "HARD LIMITS").
+  - The supervisor (RUN_EVERYTHING.bat): closes everything after 240 minutes, writes a SKIP for a row that has had no result for 40 minutes, and starts QGIS at most 8 times.
+
+WHEN IT IS OVER
+  Open results\\REPORT.md (the totals; a PASS counts only with the program-made evidence), results\\crisis\\SUMMARY.md (the no-model run of the same scenarios) and results\\request_costs.md. Send back the results folder.
+
+SAID PLAINLY
+  Not yet run: Haiku on a real screen with these six rows has never been done. The row setup and the watcher ran on a real Windows QGIS before, the stall breaker and time limit in supervisor.ps1 are new and were not run
+  on Windows (no PowerShell in the cloud session where this was built). Haiku's choices and how the maps look are judged on the screen; only the evidence is checked by a program.
+"""
+
 README = """Cartogen AI {v} - computer-use smoke package ({n} rows)
 
 WHO DOES WHAT
@@ -247,7 +293,7 @@ def machine_map():
     return out, doc["rows"]
 
 
-def build(plugin_zip, out_dir):
+def build(plugin_zip, out_dir, scenarios_only=False):
     plugin_zip = Path(plugin_zip).resolve()
     v = full.v2.version()
     if f"_v{v}.zip" not in plugin_zip.name:
@@ -255,11 +301,15 @@ def build(plugin_zip, out_dir):
     crisis_spec = json.loads((REPO / "docs" / "CRISIS_SCENARIOS.json").read_text(encoding="utf-8"))
     rows = full.all_rows(full.load()) + crisis_data.card_rows(crisis_spec)           # PLAN-092: the live-data rows (session G) follow the rows of sessions A to F
     mm, machine_rows = machine_map()
+    if scenarios_only:                                         # L1 to L6 only: no program-checked rows, so nothing of docs/AGENT_RUN_ROWS.json is shipped or run
+        rows = [r for r in rows if r["id"][:1] == "L" and r["id"][1:2].isdigit()]
+        mm, machine_rows = {}, []
     cards = smoke_cards.make_cards(rows, mm)
     unknown = sorted(set(mm) - {r["id"] for r in rows})
     if unknown:
         raise SystemExit(f"agent-run rows cover hand rows that do not exist: {unknown}")
-    top = f"cartogen_ai_computer_use_{v}"
+    top = f"cartogen_ai_scenarios_haiku_{v}" if scenarios_only else f"cartogen_ai_computer_use_{v}"
+    prompt = SCENARIO_PROMPT if scenarios_only else PROMPT
     out = Path(out_dir) / f"{top}.zip"
     with tempfile.TemporaryDirectory() as tmp:
         full.main(["x", "--plugin-zip", str(plugin_zip), "--out-dir", tmp])             # the same inputs, plugin zip and SHA-256 list as the full smoke package
@@ -270,28 +320,34 @@ def build(plugin_zip, out_dir):
                 parts = name.split("/", 1)
                 if len(parts) == 2 and parts[1].startswith(("3_test_files/", "1_plugin/")):
                     z.writestr(f"{top}/{parts[1]}", base.read(name))
-            readme = README.format(v=v, n=len(cards), m=len(machine_rows), k=len(runnable), h=len(cards) - len(runnable))
+            readme = SCENARIO_README.format(v=v) if scenarios_only else README.format(v=v, n=len(cards), m=len(machine_rows), k=len(runnable), h=len(cards) - len(runnable))
             z.writestr(f"{top}/README.txt", readme.replace("\n", "\r\n"))
-            z.writestr(f"{top}/HAIKU_PROMPT.md", PROMPT + "\n")
+            z.writestr(f"{top}/HAIKU_PROMPT.md", prompt + "\n")
             stamp = build_stamp()
             z.writestr(f"{top}/BUILD.txt", stamp + "\n")
-            z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=PROMPT))
+            z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=prompt))
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards).replace("<SHORT>", row_setup.WIN_ROOT) + "\n")
-            for name, text in (("START_QGIS.bat", START), ("RUN_HEADLESS.bat", HEADLESS), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_EVERYTHING.bat", EVERYTHING), ("AUTOPILOT.bat", AUTOPILOT), ("RUN_CRISIS.bat", CRISIS)):
+            scripts = (("START_QGIS.bat", START), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_CRISIS.bat", CRISIS),
+                       ("RUN_EVERYTHING.bat", EVERYTHING.replace('-Pkg "%PKG%"', '-Pkg "%PKG%" -MaxMinutes 240 -StallMinutes 40 -MaxStarts 8')))
+            if not scenarios_only:
+                scripts += (("RUN_HEADLESS.bat", HEADLESS), ("AUTOPILOT.bat", AUTOPILOT))
+            for name, text in scripts:
                 z.writestr(f"{top}/{name}", text.replace("\n", "\r\n"))
             for t in TOOLS:
                 z.write(HERE / t, f"{top}/tools/{t}")
             z.write(REPO / "tests" / "fixtures" / "routing_requests.json", f"{top}/tools/routing_requests.json")      # request_costs.py judges the first tool of each C26 request against it
-            z.write(HERE / "run_autopilot.py", f"{top}/tools/run_autopilot.py")                  # PLAN-085: the no-person runner
-            for p in sorted((HERE / "autopilot").glob("*.py")):
-                z.write(p, f"{top}/tools/autopilot/{p.name}")
-            z.write(REPO / "docs" / "autopilot_playbook.json", f"{top}/docs/autopilot_playbook.json")
-            z.write(REPO / "docs" / "AUTOPILOT_PLAYBOOK.md", f"{top}/AUTOPILOT_PLAYBOOK.md")
+            if not scenarios_only:
+                z.write(HERE / "run_autopilot.py", f"{top}/tools/run_autopilot.py")                  # PLAN-085: the no-person runner
+                for p in sorted((HERE / "autopilot").glob("*.py")):
+                    z.write(p, f"{top}/tools/autopilot/{p.name}")
+                z.write(REPO / "docs" / "autopilot_playbook.json", f"{top}/docs/autopilot_playbook.json")
+                z.write(REPO / "docs" / "AUTOPILOT_PLAYBOOK.md", f"{top}/AUTOPILOT_PLAYBOOK.md")
             for t in SIX_TOOLS:
                 z.write(HERE / t, f"{top}/6_tools/{t}")
             z.write(HERE / "layout_check_script.py", f"{top}/2_layout_check/layout_check_script.py")
-            z.write(REPO / "docs" / "AGENT_RUN_ROWS.json", f"{top}/docs/AGENT_RUN_ROWS.json")
+            if not scenarios_only:                                                                # its absence tells supervisor.ps1 to skip the program-checked rows
+                z.write(REPO / "docs" / "AGENT_RUN_ROWS.json", f"{top}/docs/AGENT_RUN_ROWS.json")
             z.write(REPO / "docs" / "CRISIS_SCENARIOS.json", f"{top}/docs/CRISIS_SCENARIOS.json")                # PLAN-092: the live crisis scenarios and their snapshots
             for p in sorted((HERE / "crisis_cache").glob("*")):
                 z.write(p, f"{top}/tools/crisis_cache/{p.name}")
@@ -307,6 +363,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--plugin-zip", required=True)
     ap.add_argument("--out-dir", default=str(REPO / "dist"))
+    ap.add_argument("--scenarios-only", action="store_true", help="build the lean L1-L6 package for Haiku (cartogen_ai_scenarios_haiku_<v>.zip)")
     a = ap.parse_args()
-    path, n, k = build(a.plugin_zip, a.out_dir)
+    path, n, k = build(a.plugin_zip, a.out_dir, a.scenarios_only)
     print(f"wrote {path}: {n} cards, {k} for the agent")

@@ -112,12 +112,14 @@
    ],
    "chat_prompts": [
     "Download the admin 1 boundaries for Yemen from HDX with P-codes.",
+    "Load the OpenStreetMap health facilities of Yemen from HDX, the HOT export.",
+    "Count the health facilities per admin 1 area in Yemen and show facilities per 1,000 square kilometres as a density map.",
     "Show food insecurity (IPC phase 3 or worse) for Yemen by governorate from HAPI.",
     "Show the latest rainfall anomaly for Yemen by governorate from HAPI.",
     "Make an A4 situation report of food insecurity in Yemen with the top three governorates as key figures and the sources."
    ],
    "card": {
-    "expect": "(1) a layer YEM_ADM1_boundary_hdx with 22 governorates and a P-code field (adm1_pcode). (2) a layer of people in IPC phase 3 or worse per governorate, joined to the boundaries by P-code, with the source (IPC) and the reference period in the reply. (3) a rainfall-anomaly layer for a recent ten-day period. (4) an A4 situation report layout with a title, the top three governorates as key figures, a sources section and the handling note.",
+    "expect": "(1) A layer named like `YEM_ADM1_boundary_hdx` with **22 governorates** and a P-code field (`adm1_pcode`). (2) A health-facility point layer from the HOT export (expect at least about 1,500 points; the chat route does not strip address, phone or operator fields, so do not publish the layer as is). The reply names **OpenStreetMap contributors, ODbL 1.0** and HOT, and does **not** show the file address. A density layer per admin 1 area follows. A low count can mean thin mapping, not thin services. (3) A coloured layer of people in IPC phase 3 or worse per governorate, joined by P-code, with the IPC source and reference period in the reply. (4) A rainfall-anomaly layer for a recent ten-day period. (5) An A4 layout with a title, the **top three governorates as key figures**, a sources section and the handling note. (6) Governorates with no value show as no data.",
     "pass_if": "Every figure in the reply names its source and period; the layers are on the map and coloured; the layout has the sources and the handling note. A governorate with no value is shown as no data, not as zero. No individual incident or person is plotted."
    }
   },
@@ -186,12 +188,14 @@
    ],
    "chat_prompts": [
     "Download the admin 1 boundaries for Ukraine from HDX with P-codes.",
+    "Load the OpenStreetMap health facilities of Ukraine from HDX, the HOT export.",
+    "Count the health facilities per admin 1 area in Ukraine and show facilities per 1,000 square kilometres as a density map.",
     "Show people in need for Ukraine by oblast from HAPI.",
     "Show reported conflict event counts per oblast for the last year from HAPI, and say what the counts are not.",
     "Were there internet disruptions in Ukraine in the last 30 days?"
    ],
    "card": {
-    "expect": "(1) a layer UKR_ADM1_boundary_hdx with the oblasts and a P-code field. (2) a people-in-need layer from HAPI by oblast with its source and year. (3) a layer of reported conflict-event COUNTS per oblast for the last year; the reply states that these are aggregated counts, not individual incidents and not a complete tally, and names ACLED as the source. (4) the IODA answer lists internet disruptions of the last 30 days (or says there were none) with IODA's cautions: no cause given, no event does not prove normal service, the score is a relative strength.",
+    "expect": "(1) A layer like `UKR_ADM1_boundary_hdx` with the oblasts and a P-code field. (2) A health-facility point layer from the HOT export (expect at least about 3,000 points; the chat route does not strip address, phone or operator fields, so do not publish the layer as is). The reply names **OpenStreetMap contributors, ODbL 1.0** and HOT, and does **not** show the file address. A density layer per admin 1 area follows. A low count can mean thin mapping, not thin services. (3) A people-in-need layer by oblast with its source and year. (4) A conflict-event layer of **counts per oblast**. The reply must say these are aggregated counts, **not individual incidents and not a complete tally**, and name **ACLED** as the source. (5) The IODA answer lists disruptions of the last 30 days (or says there were none) and repeats IODA's cautions: no cause is given, no event does not prove normal service, the score is a relative strength. (6) No points for individual incidents. Nothing about who is responsible.",
     "pass_if": "Counts are per area, never points of individual incidents; the ACLED source and terms are named; IODA's caution is repeated; nothing is said about who is responsible for anything."
    }
   },
@@ -261,12 +265,14 @@
    ],
    "chat_prompts": [
     "Download the admin 1 boundaries for Syria from HDX with P-codes.",
+    "Load the OpenStreetMap health facilities of Syria from HDX, the HOT export.",
+    "Count the health facilities per admin 1 area in Syria and show facilities per 1,000 square kilometres as a density map.",
     "Show displaced people (IDPs) for Syria by governorate from HAPI.",
     "Show earthquakes of magnitude 3 or more in Syria's region over the last year.",
     "Make an A4 situation report of displacement in Syria with the sources."
    ],
    "card": {
-    "expect": "(1) a layer SYR_ADM1_boundary_hdx with the governorates and a P-code field. (2) a displaced-people (IDP) layer from HAPI by governorate with IOM named as the source and its date. (3) earthquakes of magnitude 3 or more in the region over the last year as a point layer coloured by magnitude with magnitude, depth and time (zero events is a valid answer and must be stated). (4) an A4 situation report layout about displacement with the sources.",
+    "expect": "(1) A layer like `SYR_ADM1_boundary_hdx` with the governorates and a P-code field. (2) A health-facility point layer from the HOT export (expect at least about 500 points; the chat route does not strip address, phone or operator fields, so do not publish the layer as is). The reply names **OpenStreetMap contributors, ODbL 1.0** and HOT, and does **not** show the file address. A density layer per admin 1 area follows. A low count can mean thin mapping, not thin services. (3) A displaced-people layer by governorate with **IOM named as the source, with its date**. (4) An earthquake point layer coloured by magnitude, with magnitude, depth and time. If there are no events, the reply says so plainly. (5) An A4 report about displacement with the sources and the handling note.",
     "pass_if": "IOM is named as the source of displacement figures with its date; the earthquake layer exists when there are events and the reply says plainly when there are none; the layout has sources and the handling note."
    }
   },
@@ -318,10 +324,12 @@
    ],
    "chat_prompts": [
     "Download the admin 1 boundaries for Iraq from HDX with P-codes.",
+    "Load the OpenStreetMap health facilities of Iraq from HDX, the HOT export.",
+    "Count the health facilities per admin 1 area in Iraq and show facilities per 1,000 square kilometres as a density map.",
     "Show displaced people (IDPs) for Iraq by governorate from HAPI."
    ],
    "card": {
-    "expect": "(1) a layer IRQ_ADM1_boundary_hdx with the governorates and a P-code field. (2) a displaced-people (IDP) layer from HAPI by governorate with IOM named as the source and its date.",
+    "expect": "(1) A layer like `IRQ_ADM1_boundary_hdx` with the governorates and a P-code field. (2) A health-facility point layer from the HOT export (expect at least about 300 points; the chat route does not strip address, phone or operator fields, so do not publish the layer as is). The reply names **OpenStreetMap contributors, ODbL 1.0** and HOT, and does **not** show the file address. A density layer per admin 1 area follows. A low count can mean thin mapping, not thin services. (3) A displaced-people layer by governorate. The reply says **how many governorates matched** in the P-code join, and names the source (IOM) and its date.",
     "pass_if": "The P-code join works (the reply says how many governorates matched); the source and date are named."
    }
   },
@@ -382,10 +390,12 @@
    ],
    "chat_prompts": [
     "Download the admin 1 boundaries for Lebanon from HDX with P-codes.",
+    "Load the OpenStreetMap health facilities of Lebanon from HDX, the HOT export.",
+    "Count the health facilities per admin 1 area in Lebanon and show facilities per 1,000 square kilometres as a density map.",
     "Show food insecurity for Lebanon by governorate from HAPI."
    ],
    "card": {
-    "expect": "(1) a layer LBN_ADM1_boundary_hdx with the governorates and a P-code field. (2) a food-insecurity layer from HAPI by governorate with the IPC source and period in the reply.",
+    "expect": "(1) A layer like `LBN_ADM1_boundary_hdx` with the governorates and a P-code field. (2) A health-facility point layer from the HOT export (expect at least about 100 points; the chat route does not strip address, phone or operator fields, so do not publish the layer as is). The reply names **OpenStreetMap contributors, ODbL 1.0** and HOT, and does **not** show the file address. A density layer per admin 1 area follows. A low count can mean thin mapping, not thin services. (3) A food-insecurity layer by governorate. The reply names the **IPC source and reference period**. The P-code join works. A governorate with no figure shows as no data.",
     "pass_if": "The P-code join works; the IPC source and reference period are named; a governorate with no figure is shown as no data."
    }
   },
@@ -469,7 +479,7 @@
    ],
    "title": "Middle East: live hazard watch",
    "card": {
-    "expect": "(1) a point layer of earthquakes of magnitude 4.5 or more from the last 30 days with magnitude, depth, time and a link to the USGS page, or a plain statement that there were none. (2) GDACS alerts for the area or a plain statement that there are none; no alert is invented. (3) an interactive HTML dashboard written to a file whose path the reply gives, with no basemap.",
+    "expect": "(1) A point layer of earthquakes with magnitude, depth, time and a link to the USGS page, **or** a plain statement that there were none. (2) GDACS alerts for the area, or a plain statement that there are none. No alert is invented. (3) An interactive HTML dashboard written to a file whose **path the reply gives**. Open it in a browser: it works, and **no map tiles are requested** (the country boundaries are the backdrop). (4) The reply never reports an event that is not in a layer.",
     "pass_if": "The reply never reports an event that is not in a layer and never fills an empty answer; the dashboard file exists and opens; no map tiles are requested."
    }
   }
