@@ -2,6 +2,7 @@
 Export & Reporting Tools for Cartogen AI.
 """
 
+import math
 import types
 import os
 import json
@@ -761,6 +762,8 @@ def print_map(output_path=None):
         output_path = os.path.join(desktop, "qgis_map_export.png")
 
     out_ext = os.path.splitext(output_path)[1].lower()
+    if out_ext not in (".pdf", ".png", ".jpg", ".jpeg"):
+        return {"error": f"print_map writes .pdf, .png or .jpg files; '{output_path}' has the extension '{out_ext}'."}
 
     try:
         if out_ext == ".pdf":
@@ -907,6 +910,11 @@ def generate_report(title, content, source_layers=None):
             desktop = os.path.expanduser("~")
         safe_title = "".join(c if c.isalnum() or c in "._- " else "_" for c in str(title)).strip() or "report"
         out_path = os.path.join(desktop, f"{safe_title}.docx")
+        # Two reports with one title used to replace each other; a taken name gets a counter instead (same rule as the dashboards).
+        counter = 2
+        while os.path.exists(out_path):
+            out_path = os.path.join(desktop, f"{safe_title}_{counter}.docx")
+            counter += 1
         doc.save(out_path)
         return {"success": True, "path": out_path}
     except ImportError:
@@ -994,7 +1002,9 @@ def _iter_geojson_coord_pairs(coords):
     if not coords:
         return
     if isinstance(coords[0], (int, float)):
-        yield coords[0], coords[1]
+        # A position with fewer than two numbers is malformed GeoJSON; skipping it beats an IndexError that aborted the whole dashboard.
+        if len(coords) >= 2 and isinstance(coords[1], (int, float)):
+            yield coords[0], coords[1]
         return
     for c in coords:
         yield from _iter_geojson_coord_pairs(c)
@@ -1238,12 +1248,18 @@ MARKERCLUSTER_VERSION = "1.5.3"
 _MARKERCLUSTER_CDN = f"https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/{MARKERCLUSTER_VERSION}/"
 
 
+def _is_plain_number(value):
+    """True for a real, finite int/float. bool is an int subclass and NaN/inf are floats, so the bare isinstance(value, (int, float)) test the colour scales
+    used let a True/False flag or a NaN reach branca's min/max and colour scale (a NaN bound made every colour NaN). Found by the 2026-12-19 line-by-line read."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _choropleth_style(colormap, field):
     """folium style_function colouring a polygon by a numeric property; non-numeric values are grey."""
     def style_function(feat):
         val = feat["properties"].get(field)
         return {
-            "fillColor": colormap(val) if isinstance(val, (int, float)) else "#999999",
+            "fillColor": colormap(val) if _is_plain_number(val) else "#999999",
             "color": "black",
             "weight": 1,
             "fillOpacity": 0.6,
@@ -1375,7 +1391,7 @@ def _build_dashboard_html(layers, title=None, basemap=None, backdrop=None):
         if color_field and features:
             values = [
                 f["properties"][color_field] for f in features
-                if isinstance(f.get("properties", {}).get(color_field), (int, float))
+                if _is_plain_number(f.get("properties", {}).get(color_field))
             ]
             if values:
                 colormap = branca_cm.LinearColormap(
@@ -1487,7 +1503,7 @@ def _resolve_temporal_colors(name, features, category_field, color_field, warnin
     if color_field:
         numeric_vals = [
             f["properties"][color_field] for f in features
-            if isinstance(f.get("properties", {}).get(color_field), (int, float))
+            if _is_plain_number(f.get("properties", {}).get(color_field))
         ]
         if numeric_vals:
             import branca.colormap as branca_cm
@@ -1497,7 +1513,7 @@ def _resolve_temporal_colors(name, features, category_field, color_field, warnin
             colors = []
             for f in features:
                 val = f.get("properties", {}).get(color_field)
-                colors.append(cmap(val) if isinstance(val, (int, float)) else "#999999")
+                colors.append(cmap(val) if _is_plain_number(val) else "#999999")
             return colors
         warnings.append(
             f"'{name}': color_field '{color_field}' has no numeric values -- rendered with a "
@@ -1626,7 +1642,8 @@ def _json_for_inline_script(value):
     .dumps' own default ensure_ascii=True already \\uXXXX-escapes the
     U+2028/U+2029 JS line-terminator characters that are the other classic
     gotcha here, so nothing extra is needed for those.)"""
-    return json.dumps(value).replace("</", "<\\/")
+    # "<!--" is escaped too: inside a script an HTML comment opener followed by "<script" puts the parser in a state where the real </script> no longer ends the block.
+    return json.dumps(value).replace("</", "<\\/").replace("<!--", "<\\!--")
 
 
 def _add_static_overlay(folium, m, layer, popup):
@@ -1642,7 +1659,7 @@ def _add_static_overlay(folium, m, layer, popup):
     if color_field and features:
         values = [
             f["properties"][color_field] for f in features
-            if isinstance(f.get("properties", {}).get(color_field), (int, float))
+            if _is_plain_number(f.get("properties", {}).get(color_field))
         ]
         if values:
             import branca.colormap as branca_cm
@@ -2253,7 +2270,10 @@ def _build_capped_simplified_layer(layer, max_features, total, tolerance):
         new_feat.setAttributes(feat.attributes())
         geom = feat.geometry()
         if tolerance > 0 and geom is not None and not geom.isEmpty():
-            geom = geom.simplify(tolerance)
+            simplified = geom.simplify(tolerance)
+            # A very small feature can simplify to nothing; it keeps its full outline rather than silently losing its geometry on the dashboard.
+            if simplified is not None and not simplified.isNull() and not simplified.isEmpty():
+                geom = simplified
         new_feat.setGeometry(geom)
         out_feats.append(new_feat)
         kept += 1
@@ -2269,6 +2289,15 @@ def _build_capped_simplified_layer(layer, max_features, total, tolerance):
             parts.append("geometry simplified for file size")
         warning = f"'{layer.name()}': {', '.join(parts)} -- large layers are capped/simplified to keep the dashboard file a reasonable size."
     return mem_layer, warning
+
+
+def _spatial_vector_problem(layer, layer_name, tool):
+    """A sentence when `layer` is not a spatial vector layer (a raster has no isSpatial() and used to surface as 'failed: ... has no attribute'), else None."""
+    if not hasattr(layer, "fields") or not hasattr(layer, "isSpatial"):
+        return f"Layer '{layer_name}' is not a vector layer -- {tool} needs spatial vector layers, not rasters."
+    if not layer.isSpatial():
+        return f"Layer '{layer_name}' has no geometry -- {tool} needs spatial vector layers."
+    return None
 
 
 def _write_layer_geojson_wgs84(layer, output_path):
@@ -2315,6 +2344,8 @@ def _load_backdrop(layer_name, tmp_files, size_warnings):
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return None, {"error": f"Backdrop layer '{layer_name}' not found"}
+    if not hasattr(layer, "wkbType"):
+        return None, {"error": f"Backdrop layer '{layer_name}' is a raster; pick a polygon layer such as an administrative boundary."}
     if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.GeometryType.PolygonGeometry:
         return None, {"error": f"Backdrop layer '{layer_name}' is not a polygon layer; pick an administrative boundary or area layer."}
     export_layer, size_warning = _prepare_dashboard_layer(layer)
@@ -2392,8 +2423,9 @@ def generate_html_dashboard(layers, title=None, output_path=None, basemap=None, 
             layer = _find_layer_by_name(layer_name)
             if layer is None:
                 return {"error": f"Layer '{layer_name}' not found"}
-            if not layer.isSpatial():
-                return {"error": f"Layer '{layer_name}' has no geometry -- generate_html_dashboard needs spatial vector layers."}
+            problem = _spatial_vector_problem(layer, layer_name, "generate_html_dashboard")
+            if problem:
+                return {"error": problem}
 
             export_layer, size_warning = _prepare_dashboard_layer(layer)
             if size_warning:
@@ -2582,6 +2614,9 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
         return {"error": "QGIS not available"}
     if not layers:
         return {"error": "layers must not be empty."}
+    step_problem = _step_days_problem(step_days)
+    if step_problem:
+        return {"error": step_problem}
 
     prepared = []
     tmp_files = []
@@ -2592,8 +2627,9 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
             layer = _find_layer_by_name(layer_name)
             if layer is None:
                 return {"error": f"Layer '{layer_name}' not found"}
-            if not layer.isSpatial():
-                return {"error": f"Layer '{layer_name}' has no geometry -- generate_temporal_dashboard needs spatial vector layers."}
+            problem = _spatial_vector_problem(layer, layer_name, "generate_temporal_dashboard")
+            if problem:
+                return {"error": problem}
 
             export_layer, size_warning = _prepare_dashboard_layer(layer)
             if size_warning:
@@ -2654,6 +2690,16 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
         for p in tmp_files:
             with contextlib.suppress(OSError):
                 os.remove(p)
+
+
+_MAX_ANIMATION_FRAMES = 500
+
+
+def _step_days_problem(step_days):
+    """A sentence when `step_days` is not a whole number of days of at least 1 (None, text, NaN and 0 used to raise or silently become 1), else None. Pure."""
+    if isinstance(step_days, bool) or not isinstance(step_days, (int, float)) or not math.isfinite(step_days) or step_days < 1:
+        return "step_days must be a number of days, 1 or more."
+    return None
 
 
 def _compute_animation_frame_epochs(min_ms, max_ms, step_days):
@@ -2772,7 +2818,13 @@ def export_temporal_animation_frames(layer_name, start_field=None, end_field=Non
 
     min_ms = _date_to_epoch_ms(min(dates))
     max_ms = _date_to_epoch_ms(max(dates))
+    step_problem = _step_days_problem(step_days)
+    if step_problem:
+        return {"error": step_problem}
     frame_epochs = _compute_animation_frame_epochs(min_ms, max_ms, step_days)
+    if len(frame_epochs) > _MAX_ANIMATION_FRAMES:
+        return {"error": (f"step_days={int(step_days)} would render {len(frame_epochs):,} frames (the limit is {_MAX_ANIMATION_FRAMES}). "
+                          "Use a larger step_days.")}
 
     out_dir = output_dir or tempfile.mkdtemp(prefix="cartogen_temporal_frames_")
     try:
