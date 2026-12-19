@@ -2178,7 +2178,7 @@ class TestScoreRouteIncidentRiskPropagatesCrsWarning(unittest.TestCase):
     actually degrees, the more safety-relevant half of the bug since this tool exists
     specifically to score incident proximity to a route for humanitarian/security decisions."""
 
-    def _run(self, buffer_warning, **kwargs):
+    def _run(self, buffer_warning, weight_value=None, **kwargs):
         route = MagicMock()
         route.crs.return_value.isGeographic.return_value = False  # projected: buffer_analysis path (geographic is covered live)
         route_geom = MagicMock()
@@ -2189,12 +2189,15 @@ class TestScoreRouteIncidentRiskPropagatesCrsWarning(unittest.TestCase):
         route.getFeatures.return_value = [route_feat]
 
         incidents = MagicMock()
-        incidents.fields.return_value = []
+        weight_field = MagicMock()
+        weight_field.name.return_value = "w"
+        incidents.fields.return_value = [weight_field]
         incident_geom = MagicMock()
         incident_geom.isEmpty.return_value = False
         incident_feat = MagicMock()
         incident_feat.geometry.return_value = incident_geom
         incident_feat.id.return_value = 1
+        incident_feat.__getitem__.side_effect = lambda key: weight_value
         incidents.getFeatures.return_value = [incident_feat]
 
         buffer_layer = MagicMock()
@@ -2271,6 +2274,16 @@ class TestScoreRouteIncidentRiskCrsAndPoints(TestScoreRouteIncidentRiskPropagate
         self.assertTrue(res["success"], res)
         self.assertIs(seen["from"], self.incidents.crs.return_value)
         self.assertIs(seen["to"], self.route.crs.return_value)
+
+    def test_a_nan_or_null_weight_counts_as_one_incident_not_as_nan(self):
+        for bad in (float("nan"), float("inf"), None, "n/a"):
+            res = self._run(buffer_warning=None, weight_value=bad, weight_field="w")
+            self.assertTrue(res["success"], res)
+            self.assertEqual(res["total_weighted_risk"], 1.0, bad)
+
+    def test_a_real_weight_is_used(self):
+        res = self._run(buffer_warning=None, weight_value=2.5, weight_field="w")
+        self.assertEqual(res["total_weighted_risk"], 2.5)
 
     def test_a_crs_that_cannot_be_moved_is_an_error_not_a_wrong_number(self):
         with patch("cartogen_ai.core.agent.tools.logistics_tools._geoms_in_crs", side_effect=ValueError("no transform")):
