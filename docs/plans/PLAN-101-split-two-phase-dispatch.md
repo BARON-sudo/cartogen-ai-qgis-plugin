@@ -1,6 +1,6 @@
 # PLAN-101: split the two-phase tool dispatch into one handler per tool
 
-Status: in progress
+Status: done
 
 ## Goal
 `CartogenAi._run_two_phase_tool` was 354 lines with a `# noqa: C901`: 26 tool names behind `if name == ...` branches, so no branch could be read, patched or tested without the others. The guard test for dropped arguments parsed its source text, which could not tell a forwarded argument from one that was read and thrown away. Found by the 2026-12-18 code audit.
@@ -22,3 +22,4 @@ Revert the pull request.
 ## Status log
 - 2026-12-19: handlers moved, guard test rewritten; CI result recorded on the pull request.
 - 2026-12-19: the other oversized functions split, function-size guard added; offline suite 8,398 pass.
+- 2026-12-19: audit fixes from reading the long tool files recorded in the audit report (route-incident CRS and point check, NaN weight, obfuscation location columns); CI recorded on the pull request.

@@ -1,6 +1,6 @@
 # PLAN-102: hold the canvas still while a tool changes the project
 
-Status: in progress
+Status: done
 
 ## Goal
 BUG-2026-12-18-1: CI live runs on QGIS 4.2.2 and 4.4.0 aborted or crashed inside a canvas render worker thread (a heap error, or `QgsProject::createExpressionContextScope`) while tools added layers on the GUI thread. That function builds the `@layers` / `@layer_ids` variables from the project's layer list, which the GUI thread is changing at the time, and QGIS does not lock it. Adding a layer is the plugin's normal work, so the owner (2026-12-19) does not accept "needs a real-session reproduction" as a handover.
@@ -19,4 +19,5 @@ tests/test_canvas_pause.py, tests/test_canvas_race_live.py
 Revert the pull request (the dispatcher returns to running tools with the canvas live).
 
 ## Status log
-- 2026-12-19: module, dispatcher wiring and tests written; CI result recorded on the pull request.
+- 2026-12-19: module, dispatcher wiring and tests written.
+- 2026-12-19: CI, QGIS 4.2.2 and 4.4.0: the guarded scene finished 3 of 3 runs; the unguarded scene also finished 3 of 3 (40 rounds each), so the race is not shown on a real canvas. The pause stays as a defence for the one stack seen; BUG-2026-12-18-1 stays on the tracker as a watch item.

@@ -20,12 +20,15 @@ confirmed via a real test run or live check) / `wontfix` (with rationale).
 
 ## Open bugs
 
-**BUG-2026-12-18-1 (open, unconfirmed in the product): QGIS may crash in a render worker thread when a tool changes the project during a canvas draw.**
+**BUG-2026-12-18-1 (mitigated 2026-12-19, PLAN-102; not reproduced with a real canvas): QGIS may crash in a render worker thread when a tool changes the project during a canvas draw.**
 CI live runs on QGIS 4.2.2 and 4.4.0 aborted or segfaulted (heap error at `job.start`, or inside `QgsProject::createExpressionContextScope` called from
-a render thread) when tools such as centroid, dissolve and buffer added layers while render jobs ran, on plain memory layers. The same tool sweep with
-no rendering passed 100 rounds on both versions (`tests/test_tools_sweep_live.py`). A try that stopped and froze the canvas around every tool still
-crashed QGIS 4.2.2 in 2 of 2 runs at 25 rounds (4.4.0 passed; one 100-round run passed on both), so it was not kept. Not shown to happen in a real QGIS session; the crashing runs used a
-headless `QgsMapCanvas` or hand-made render jobs. Needs a real-session reproduction before any fix.
+a render thread) when tools such as centroid, dissolve and buffer added layers while render jobs ran, on plain memory layers. That function builds the
+`@layers` / `@layer_ids` variables from the project's layer list, which the GUI thread was changing; QGIS does not lock it, so this is a data race inside QGIS
+that any layer-adding tool can meet. **Mitigation shipped:** `core/canvas_pause.py` stops, awaits and freezes the canvas around every tool that is not read-only
+and every main-thread callable, and redraws after (PLAN-102). **Evidence:** `tests/test_canvas_race_live.py` (a real `QgsMapCanvas` bound to the layer tree, a draw
+before each batch, tools adding and removing layers, 40 rounds, 3 separate processes) ended cleanly with the pause on QGIS 4.2.2 and 4.4.0, and ALSO ended cleanly
+without it (3 of 3, both versions), so the real-canvas path did not reproduce the crash and the pause is not shown to be what prevents it. The crashes were seen only with hand-made
+`QgsMapRendererParallelJob`s that no plugin code can cancel. Kept open as a watch item: if a user report or a CI abort matches the stack above, the pause is the first thing to check.
 
 Other bugs: none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
 crash TEXT recurred 3 times after BUG-2026-09-13-2's fix (v1.15.4) shipped -- turned out to be a
