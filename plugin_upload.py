@@ -107,7 +107,7 @@ EXCLUDE_ROOT_ONLY_DIRS = {"agent", "ui", "tools", "site"}
 # "--help" (26 smoke fixtures, written when `make_full_smoke_fixtures.py --help` took the flag as an output directory) in every candidate
 # zip since it was committed (5019496): the exclusion lists above only name what is known to be unwanted, so a new stray folder shipped
 # silently. This is the inverse check: anything else at the root is an error, so a stray folder fails the build instead of shipping.
-ALLOWED_ROOT_DIRS = {"src", "docs"}
+ALLOWED_ROOT_DIRS = {"src", "docs", "i18n"}
 # Binary documents and data. Their only users in this repository are tests and the runbook, which read them from the checkout.
 EXCLUDE_EXTS = {".pyc", ".zip", ".tmp", ".docx", ".pdf", ".tif", ".tiff", ".gpkg", ".qgz"}
 # Internal dev docs/scripts/config that have no purpose inside an installed QGIS

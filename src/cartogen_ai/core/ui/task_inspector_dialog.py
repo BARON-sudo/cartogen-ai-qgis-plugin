@@ -13,6 +13,7 @@ render_safety_gate_html). The old tab's _confirm_selected_task/_cancel_selected_
 duplicated that same logic a third time -- reusing the one shared implementation here
 retires that duplication rather than adding a fourth copy."""
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QApplication,
 )
@@ -52,29 +53,29 @@ class CartogenAiTaskInspectorDialog(QDialog):
         self.code_inspector.setText(f"<code>{snippet}</code>")
         layout.addWidget(self.code_inspector)
 
-        self.copy_snippet_btn = QPushButton("📋 Copy Snippet")
+        self.copy_snippet_btn = QPushButton(QCoreApplication.translate("CartogenAI", "📋 Copy Snippet"))
         self.copy_snippet_btn.setObjectName("secondaryButton")
         self.copy_snippet_btn.setEnabled(bool(self._current_code_snippet))
         self.copy_snippet_btn.clicked.connect(self._copy_code_snippet)
         layout.addWidget(self.copy_snippet_btn)
 
         button_row = QHBoxLayout()
-        self.confirm_btn = QPushButton("✅ Confirm and Apply Edit")
+        self.confirm_btn = QPushButton(QCoreApplication.translate("CartogenAI", "✅ Confirm and Apply Edit"))
         self.confirm_btn.setObjectName("successButton")
         self.confirm_btn.setEnabled(not self._read_only and status == "PREVIEW_READY")
         self.confirm_btn.clicked.connect(self._confirm)
 
-        self.cancel_task_btn = QPushButton("❌ Cancel")
+        self.cancel_task_btn = QPushButton(QCoreApplication.translate("CartogenAI", "❌ Cancel"))
         self.cancel_task_btn.setObjectName("secondaryButton")
         self.cancel_task_btn.setEnabled(not self._read_only and status == "PREVIEW_READY")
         self.cancel_task_btn.clicked.connect(self._cancel)
 
-        self.retry_task_btn = QPushButton("🔁 Retry")
+        self.retry_task_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🔁 Retry"))
         self.retry_task_btn.setObjectName("secondaryButton")
         self.retry_task_btn.setEnabled(not self._read_only and status == "FAILED")
         self.retry_task_btn.clicked.connect(self._retry)
 
-        self.edit_task_btn = QPushButton("✏️ Edit and Resend")
+        self.edit_task_btn = QPushButton(QCoreApplication.translate("CartogenAI", "✏️ Edit and Resend"))
         self.edit_task_btn.setObjectName("secondaryButton")
         self.edit_task_btn.setEnabled(not self._read_only)
         self.edit_task_btn.clicked.connect(self._edit_and_resend)
@@ -85,7 +86,7 @@ class CartogenAiTaskInspectorDialog(QDialog):
         layout.addLayout(button_row)
         layout.addWidget(self.confirm_btn)
 
-        close_btn = QPushButton("Close")
+        close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         close_btn.setObjectName("secondaryButton")
         close_btn.clicked.connect(self.reject)
         layout.addWidget(close_btn)

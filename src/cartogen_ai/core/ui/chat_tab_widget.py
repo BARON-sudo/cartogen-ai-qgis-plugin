@@ -29,7 +29,7 @@ import contextlib
 import os
 import threading
 
-from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize, QTimer
+from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize, QTimer, QCoreApplication
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextBrowser,
@@ -379,14 +379,14 @@ class ChatTabWidget(QWidget):
         self.usage_label = QLabel("")
         self.usage_label.setStyleSheet("color: gray; font-size: 10px;")
         self.usage_label.setToolTip(
-            "Approximate token usage for this session, from provider-reported counts. "
+            QCoreApplication.translate("CartogenAI", "Approximate token usage for this session, from provider-reported counts. "
             "Not shown for providers/models that don't report usage. \"Served from cache\" "
             "(2026-09-13) is how many of those tokens were a provider-side prompt-cache hit -- "
             "billed at a steep discount rather than full price. Claude sends explicit cache "
             "breakpoints; Gemini 2.5+/3.x models cache repeated content automatically, no setup "
             "needed, as long as the request stays above the model's own minimum cacheable size. "
             "No dollar-cost estimate is shown -- accurate per-model pricing across 5 providers "
-            "isn't something this plugin can keep reliably current."
+            "isn't something this plugin can keep reliably current.")
         )
         chat_layout.addWidget(self.usage_label)
 
@@ -455,7 +455,7 @@ class ChatTabWidget(QWidget):
         self.layer_context_btn.setIconSize(QSize(16, 16))
         self.layer_context_btn.setObjectName("iconButton")
         self.layer_context_btn.setFixedSize(30, 30)
-        self.layer_context_btn.setToolTip("Choose which layers' schema Cartogen can see for this question")
+        self.layer_context_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Choose which layers' schema Cartogen can see for this question"))
         self.layer_context_btn.clicked.connect(self._open_layer_context_picker)
 
         # 2026-11-20 live run: four rows (B4, B5, C13, F2) needed a NEW PROJECT just to get an empty chat, because the chat follows the project and had no reset of its own.
@@ -464,7 +464,7 @@ class ChatTabWidget(QWidget):
         self.new_chat_btn.setIconSize(QSize(16, 16))
         self.new_chat_btn.setObjectName("iconButton")
         self.new_chat_btn.setFixedSize(30, 30)
-        self.new_chat_btn.setToolTip("New chat: start an empty conversation. The saved conversation of this project is replaced when you send your next message.")
+        self.new_chat_btn.setToolTip(QCoreApplication.translate("CartogenAI", "New chat: start an empty conversation. The saved conversation of this project is replaced when you send your next message."))
         self.new_chat_btn.clicked.connect(self.start_new_chat)
 
         self.attach_btn = QPushButton()
@@ -472,7 +472,7 @@ class ChatTabWidget(QWidget):
         self.attach_btn.setIconSize(QSize(16, 16))
         self.attach_btn.setObjectName("iconButton")
         self.attach_btn.setFixedSize(30, 30)
-        self.attach_btn.setToolTip("Attach a file (PDF, Word, image, CSV, or Excel)")
+        self.attach_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Attach a file (PDF, Word, image, CSV, or Excel)"))
         self.attach_btn.clicked.connect(self.attach_file)
 
         # RM-B / PLAN-032: a one-shot switch. Pressed, the next message also asks the model to look at the current map (see _with_map_request).
@@ -483,8 +483,8 @@ class ChatTabWidget(QWidget):
         self.map_btn.setFixedSize(30, 30)
         self.map_btn.setCheckable(True)
         self.map_btn.setToolTip(
-            "Show the model the map: your next message also asks it to look at the current map. "
-            "Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel.")
+            QCoreApplication.translate("CartogenAI", "Show the model the map: your next message also asks it to look at the current map. "
+            "Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel."))
 
         self.input_edit = ChatInputEdit()
         self.input_edit.setFixedHeight(55)
@@ -499,7 +499,7 @@ class ChatTabWidget(QWidget):
         self.send_btn.setIconSize(QSize(16, 16))
         self.send_btn.setObjectName("iconButton")
         self.send_btn.setFixedSize(30, 30)
-        self.send_btn.setToolTip("Send (Enter)")
+        self.send_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Send (Enter)"))
         self.send_btn.clicked.connect(self.send_message)
 
         self.stop_btn = QPushButton()
@@ -507,7 +507,7 @@ class ChatTabWidget(QWidget):
         self.stop_btn.setIconSize(QSize(16, 16))
         self.stop_btn.setObjectName("iconButton")
         self.stop_btn.setFixedSize(30, 30)
-        self.stop_btn.setToolTip("Stop the current request")
+        self.stop_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Stop the current request"))
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_current_task)
 
@@ -1344,7 +1344,7 @@ class ChatTabWidget(QWidget):
         self._pending_analysis = analysis
         self._awaiting_requirement_reply = True
         self.input_edit.clear()
-        self.input_edit.setPlaceholderText("Type your answer... (Enter to send)")
+        self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Type your answer... (Enter to send)"))
         self.input_edit.setFocus()
         question = analysis.get("question") or "Could you tell me a bit more about what you need?"
         self._dock.receiveMessageSignal.emit("ai", question)
@@ -1391,7 +1391,7 @@ class ChatTabWidget(QWidget):
         self.input_edit.clear()
         self._job_queue = job_queue.JobQueue(jobs)
         self._awaiting_job_queue_reply = True
-        self.input_edit.setPlaceholderText("Reply run, first, or cancel")
+        self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Reply run, first, or cancel"))
         self._dock.receiveMessageSignal.emit("ai", (
             f"**This looks like {len(jobs)} separate requests.** Running them as one message makes the assistant try all of them in "
             f"one turn, which is slow and uses a lot of your API credit. I can run them one at a time, each with its own budget "
@@ -1433,7 +1433,7 @@ class ChatTabWidget(QWidget):
             left = queue.pending_count()
             self._awaiting_job_queue_reply = left > 0
             if left:
-                self.input_edit.setPlaceholderText("Reply run to continue with the rest, or cancel")
+                self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Reply run to continue with the rest, or cancel"))
                 self._dock.receiveMessageSignal.emit("ai", (
                     f"**Paused: job {max(i for i, state in enumerate(queue.status) if state == 'failed') + 1} did not complete.** "
                     f"{queue.summary()}. Reply **run** to continue with the {left} remaining, or **cancel**."))
@@ -1582,7 +1582,7 @@ class ChatTabWidget(QWidget):
             f"[\U0001F310 Continue online](cartogen://action/{online_id})"
         )
         self._awaiting_local_data_reply = True
-        self.input_edit.setPlaceholderText("Reply download or online, or use the buttons above...")
+        self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Reply download or online, or use the buttons above..."))
         self._dock.receiveMessageSignal.emit("ai", "\n\n".join(lines))
 
     def _on_local_data_reply(self, choice):
@@ -1701,7 +1701,7 @@ class ChatTabWidget(QWidget):
         from .chat_formatting import render_preview_html
         preview_html = render_preview_html(lines, composed_prompt, theme_colors())
         self.input_edit.clear()
-        self.input_edit.setPlaceholderText("Reply to confirm, or type what to change... (Enter to send)")
+        self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Reply to confirm, or type what to change... (Enter to send)"))
         self.input_edit.setFocus()
         self._add_message("ai", "", _raw_html=preview_html)
 

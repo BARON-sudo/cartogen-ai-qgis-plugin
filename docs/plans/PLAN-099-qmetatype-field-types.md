@@ -1,6 +1,6 @@
 # PLAN-099: QgsField types move from QVariant.Type to QMetaType.Type
 
-Status: in progress
+Status: done
 
 ## Goal
 QGIS deprecated `QVariant.Type` for field types in 3.38 (`QgsField(name, QMetaType.Type.X)` and `QgsField.type()`, which returns `QMetaType.Type` in QGIS 4, replace it). The plugin still used the old form at 26 call sites and four by-name lookups, which print deprecation warnings on 4.2 and can break when QGIS drops the shim. Found by the 2026-12-18 code audit (docs: project report CODE_AUDIT_2026-12-18).
@@ -20,3 +20,4 @@ Revert the pull request.
 
 ## Status log
 - 2026-12-18: code and unit tests moved; CI result recorded on the pull request.
+- 2026-12-19: merged as PR 869 with Linux, Windows and live QGIS 4.2.2 and 4.4.0 green (one 4.2.2 run aborted in an unrelated render-concurrency test, a known heap-corruption bug, and passed on its single re-run).

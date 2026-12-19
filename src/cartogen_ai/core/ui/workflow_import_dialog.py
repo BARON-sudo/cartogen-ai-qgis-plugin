@@ -5,7 +5,7 @@ them through the usual gates.
 The decisions (what a role needs, what a start step means, what a mismatch is) are in core/agent/workflow_import.py, pure and tested; this module
 only draws them. MAIN THREAD. Real-QGIS construction is covered by tests/test_workflow_import_live.py (CI only); how it looks and reads to a person
 has not been seen."""
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import Qt, QCoreApplication
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView, QLabel, QPlainTextEdit,
                                  QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
@@ -22,7 +22,7 @@ class WorkflowImportDialog(QDialog):
 
     def __init__(self, parent, file_name, document, problems, warnings, layers, operation_of):
         super().__init__(parent)
-        self.setWindowTitle("Open a workflow file")
+        self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Open a workflow file"))
         self.resize(780, 640)
         self._document = document
         self._layers = dict(layers)
@@ -67,7 +67,7 @@ class WorkflowImportDialog(QDialog):
         self._start = QSpinBox()
         self._start.setRange(1, max(1, len(document["steps"])))
         self._start.valueChanged.connect(self._refresh)
-        form.addRow(QLabel("Start at step (1 runs the whole file)"), self._start)
+        form.addRow(QLabel(QCoreApplication.translate("CartogenAI", "Start at step (1 runs the whole file)")), self._start)
         root.addLayout(form)
         self._messages = QLabel("")
         self._messages.setWordWrap(True)
@@ -86,7 +86,7 @@ class WorkflowImportDialog(QDialog):
             box.setMaximumHeight(110)
             root.addWidget(box)
         buttons = QDialogButtonBox()
-        self._run = QPushButton("Run")
+        self._run = QPushButton(QCoreApplication.translate("CartogenAI", "Run"))
         self._run.setEnabled(False)
         buttons.addButton(self._run, QDialogButtonBox.ButtonRole.AcceptRole)
         cancel = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
