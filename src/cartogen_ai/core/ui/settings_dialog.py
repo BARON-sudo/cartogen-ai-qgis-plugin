@@ -86,6 +86,18 @@ class CartogenAiSettingsDialog(QDialog):
         if screen is not None:
             self.setMaximumHeight(max(300, int(screen.availableGeometry().height() * 0.85)))
 
+
+        self._add_connection_row(layout)
+        self._create_section_columns()
+        self._build_behaviour_and_history_options()
+        self._build_experimental_options()
+        self._build_limits_and_layout_options()
+        self._build_cloud_data_protection()
+        self._assemble_sections(layout)
+        self._add_buttons_and_style(outer_layout)
+
+    def _add_connection_row(self, layout):
+        """The row that says which connection is in use and opens the Connections window."""
         # The connections (hosted API keys, Ollama, a CLI login, NASA FIRMS) have their own window since PLAN-041; this row says which one
         # is in use and opens it. Choosing a connection is saved by that window's own OK, not by this window's.
         connection_row = QHBoxLayout()
@@ -100,6 +112,9 @@ class CartogenAiSettingsDialog(QDialog):
         layout.addLayout(connection_row)
         self._update_connection_summary()
 
+
+    def _create_section_columns(self):
+        """The empty column of widgets each numbered section will hold; the build methods below fill them."""
         # PLAN-039 slice 2: the old "03 What gets kept and shown" mixed privacy, behaviour, print-layout and diagnostic settings, and put
         # the cloud data protection gate (the most consequential switch here) below the print-layout colour. Widgets are still built where
         # they always were; each goes into the column of the section it belongs to, and the sections are laid out in order below.
@@ -110,7 +125,20 @@ class CartogenAiSettingsDialog(QDialog):
         layouts_col = QVBoxLayout()
         diag_col = QVBoxLayout()
         layout_form = QFormLayout()
+        self._privacy_gate_col = privacy_gate_col
+        self._privacy_keep_col = privacy_keep_col
+        self._behaviour_col = behaviour_col
+        self._experimental_col = experimental_col
+        self._layouts_col = layouts_col
+        self._diag_col = diag_col
+        self._layout_form = layout_form
 
+
+    def _build_behaviour_and_history_options(self):
+        """What is saved into the project, the diagnostic recording switches, and the prompt options."""
+        privacy_keep_col = self._privacy_keep_col
+        behaviour_col = self._behaviour_col
+        diag_col = self._diag_col
         # S2: opt-in, default OFF -- chat history used to always be written
         # into the project (.qgz) file with no way to turn it off. A project
         # file is a shareable artifact (emailed, committed, uploaded), so
@@ -204,6 +232,10 @@ class CartogenAiSettingsDialog(QDialog):
         )
         behaviour_col.addWidget(self.prompt_preview_checkbox)
 
+
+    def _build_experimental_options(self):
+        """The two opt-in experimental switches."""
+        experimental_col = self._experimental_col
         # IMPLEMENTATION_TRACKER.md §1.5, option (b), narrow experiment -- opt-in, default OFF.
         # Same "don't silently change every user's cost/friction profile" reasoning as the
         # refinement checkbox above: this adds project layout/theme/metadata info to every
@@ -243,6 +275,12 @@ class CartogenAiSettingsDialog(QDialog):
         )
         experimental_col.addWidget(self.plan_validation_gate_checkbox)
 
+
+    def _build_limits_and_layout_options(self):
+        """Request limits, download size and the print-layout look."""
+        behaviour_col = self._behaviour_col
+        layouts_col = self._layouts_col
+        layout_form = self._layout_form
         # rc7 smoke test F10/F22: limits that keep one request's cost and download size in the user's hands.
         limits_form = QFormLayout()
         self.max_tool_iterations_spin = QSpinBox()
@@ -298,6 +336,10 @@ class CartogenAiSettingsDialog(QDialog):
         behaviour_col.addLayout(limits_form)
         layouts_col.addLayout(layout_form)
 
+
+    def _build_cloud_data_protection(self):
+        """The cloud data protection gate and the model-written scripts switch."""
+        privacy_gate_col = self._privacy_gate_col
         # Cloud-provider egress gate (docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md) -- OFF by
         # default. A safeguard against ACCIDENTS: the setting lives in this user's own QgsSettings,
         # so it does not stop someone determined to bypass it (see egress_gate.py's docstring).
@@ -365,6 +407,15 @@ class CartogenAiSettingsDialog(QDialog):
         )
         privacy_gate_col.addWidget(self.egress_gate_strict_checkbox)
 
+
+    def _assemble_sections(self, layout):
+        """Put the columns into the numbered sections of the scrolling page, in reading order."""
+        privacy_gate_col = self._privacy_gate_col
+        privacy_keep_col = self._privacy_keep_col
+        behaviour_col = self._behaviour_col
+        experimental_col = self._experimental_col
+        layouts_col = self._layouts_col
+        diag_col = self._diag_col
         layout.addWidget(self._section_header("01", QCoreApplication.translate("CartogenAI", "Privacy and data protection")))
         layout.addWidget(self._section_note(
             QCoreApplication.translate("CartogenAI", "What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first.")))
@@ -412,6 +463,9 @@ class CartogenAiSettingsDialog(QDialog):
             expanded=self.evidence_checkbox.isChecked() or self.api_trace_checkbox.isChecked()))
         layout.addWidget(self._collapsible(QCoreApplication.translate("CartogenAI", "This computer"), self._build_environment_section()))
 
+
+    def _add_buttons_and_style(self, outer_layout):
+        """OK and Cancel stay outside the scroll area so they are always reachable; then the dialog's own stylesheet."""
         # Buttons -- deliberately added to outer_layout, NOT layout/scroll_area, so OK/Cancel
         # stay fixed and reachable at the bottom of the dialog regardless of how tall the
         # scrollable content above grows. See init_ui's opening comment for the live bug this fixes.
@@ -450,6 +504,7 @@ QPushButton#settingsCancelButton {{
     border: 1px solid {BRAND_TEAL};
 }}
 """)
+
 
     def _build_environment_section(self):
         """PLAN-053 stage 3: what this computer runs, in the words of a bug report, with a Copy button. Reads versions only (no process is started, so

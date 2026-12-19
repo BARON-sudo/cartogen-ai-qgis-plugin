@@ -12,6 +12,7 @@ extractions already existed, to match docs/IMPLEMENTATION_TRACKER.md's own plan 
 
 import json
 import time
+import types
 import uuid
 
 try:
@@ -1937,6 +1938,73 @@ class CartogenAi:
         return loop_guard.budget_exceeded(self._get_usage_tracker().turn_budget_tokens(), max_turn_tokens,
                                           call_metrics.next_call_budget_estimate(self._get_call_log().turn_records(turn_id)))
 
+    def _run_tool_call(self, call, ctx, active_tools, turn_pending, data_source_is_down):
+        """One tool call of a model reply: log it, run it, record the outcome and append the tool message.
+        `ctx` holds what is fixed or appended to in place for the turn (messages, turn_tool_log, guard, image_messages, callbacks, ids);
+        the three values that are reassigned come in and go out, so the loop in _run_impl keeps owning them."""
+        fn = call.get("function", {}) if isinstance(call, dict) else {}
+        name = fn.get("name", "")
+        arguments = fn.get("arguments", "{}")
+        # Permanent, lightweight trace of every tool call the agent makes -- added
+        # specifically to diagnose a reported (but never reproduced with a raw trace)
+        # bug where the model's final text claimed a "backend issue" and offered a
+        # manual script even though the actual tool call had succeeded. If that
+        # recurs, this sequence in the QGIS Python Console will show whether an
+        # earlier call in the same turn errored and the model silently recovered
+        # from it without updating its final summary to match.
+        #
+        # Structured-logging policy, 2026-09-20 audit (strict option chosen): this
+        # used to log the tool's actual arguments/result content (secret-redacted,
+        # but still free-form -- names, coordinates, file paths, feature attributes
+        # could all appear here). log_event below logs ONLY tool name, status,
+        # duration, correlation_id, provider, and (on failure) an error class --
+        # never argument/result content. See core/logger.py's log_event docstring.
+        # Use log_diagnostic() (off by default) if raw content is ever needed while
+        # actively debugging a specific issue locally.
+        log_event("tool_call", tag="Agent", tool=name, status="running",
+                   correlation_id=ctx.correlation_id, provider=ctx.provider_name)
+        if ctx.tool_step_callback is not None:
+            with contextlib.suppress(Exception):
+                ctx.tool_step_callback(name, "running", None)
+        _tool_start = time.monotonic()
+        active_tools = self._expand_called_tool(active_tools, name)
+        if name == "run_steps":
+            tool_result = self._run_steps(arguments, active_tools, ctx.turn_tool_log, turn_pending, ctx.guard, ctx.tool_step_callback,
+                                          ctx.should_stop, ctx.correlation_id, ctx.provider_name, ctx.image_messages)
+        else:
+            tool_result = self._exec_recorded(name, arguments)
+        _duration_ms = int((time.monotonic() - _tool_start) * 1000)
+        # Put "this call did not run" into the data the model reasons over, not only
+        # in a rule it may not weigh (rc7 smoke test F03: it invented the missing rows).
+        tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result))
+        is_error = tool_results.is_error(tool_result)
+        ctx.turn_tool_log.append((name, is_error, tool_results.error_of(tool_result)))
+        ctx.guard.record_call(name, arguments, is_error, tool_results.error_of(tool_result) or "",
+                          tool_operations.get_tool_operation_type(name))
+        data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
+        if name == "find_tools" and not is_error and isinstance(tool_result, dict):
+            active_tools = self._offer_found_tools(active_tools, tool_result, ctx.base_tool_names)
+        self._recent_tools = (tuple(dict.fromkeys(n for n, _e, _m in ctx.turn_tool_log))[-8:], self._turn_counter)
+        _status = tool_results.status_of(tool_result)
+        if _status in response_guard.NOT_RUN_STATUSES:
+            turn_pending.append(name)
+        elif not is_error and name in turn_pending:
+            turn_pending = [n for n in turn_pending if n != name]
+        self._log_tool_outcome(name, tool_result, is_error, _duration_ms, ctx.correlation_id, ctx.provider_name)
+        if ctx.tool_step_callback is not None:
+            with contextlib.suppress(Exception):
+                ctx.tool_step_callback(name, "failed" if is_error else "done", tool_results.error_of(tool_result))
+        tool_result = self._detach_canvas_image(tool_result, ctx.image_messages)
+        serialized = self._serialize_tool_result(tool_result)
+        self._remember_grounding(serialized)
+        ctx.messages.append({
+            "role": "tool",
+            "tool_call_id": call.get("id", "") if isinstance(call, dict) else "",
+            "name": name,
+            "content": serialized,
+        })
+        return active_tools, turn_pending, data_source_is_down
+
     def _run_impl(self, user_query, map_context=None, should_stop=None, tool_step_callback=None):
         """should_stop, if given, is a zero-arg callable returning True once the
         user has asked to abort (task_runner.py passes the running QgsTask's
@@ -2016,6 +2084,9 @@ class CartogenAi:
         data_source_is_down = False
         guard = self._new_loop_guard()
         guard_stop = None
+        ctx = types.SimpleNamespace(
+            messages=messages, turn_tool_log=turn_tool_log, guard=guard, base_tool_names=base_tool_names, correlation_id=correlation_id,
+            provider_name=provider_name, tool_step_callback=tool_step_callback, should_stop=should_stop, image_messages=[])
         for iteration_index in range(max_rounds):
             # Checked BEFORE the request: tokens already spent this turn plus the observed size of the last call (the next call
             # cannot be smaller, the history only grows) must fit the budget -- not merely "already over".
@@ -2097,7 +2168,7 @@ class CartogenAi:
                 self._append_history(user_message, {"role": "assistant", "content": final_text})
                 return final_text
 
-            image_messages = []         # map pictures this round's tools produced, sent after the tool messages (PLAN-032)
+            image_messages = ctx.image_messages = []         # map pictures this round's tools produced, sent after the tool messages (PLAN-032)
             for call in tool_calls:
                 # QGIS-003, 2026-09-13 audit: should_stop was only checked once per LLM
                 # round, at the top of the OUTER loop -- a multi-tool-call batch in one
@@ -2110,67 +2181,8 @@ class CartogenAi:
                     final_text = "[Agent stopped] Stopped by user."
                     self._append_history(user_message, {"role": "assistant", "content": final_text})
                     return final_text
-                fn = call.get("function", {}) if isinstance(call, dict) else {}
-                name = fn.get("name", "")
-                arguments = fn.get("arguments", "{}")
-                # Permanent, lightweight trace of every tool call the agent makes -- added
-                # specifically to diagnose a reported (but never reproduced with a raw trace)
-                # bug where the model's final text claimed a "backend issue" and offered a
-                # manual script even though the actual tool call had succeeded. If that
-                # recurs, this sequence in the QGIS Python Console will show whether an
-                # earlier call in the same turn errored and the model silently recovered
-                # from it without updating its final summary to match.
-                #
-                # Structured-logging policy, 2026-09-20 audit (strict option chosen): this
-                # used to log the tool's actual arguments/result content (secret-redacted,
-                # but still free-form -- names, coordinates, file paths, feature attributes
-                # could all appear here). log_event below logs ONLY tool name, status,
-                # duration, correlation_id, provider, and (on failure) an error class --
-                # never argument/result content. See core/logger.py's log_event docstring.
-                # Use log_diagnostic() (off by default) if raw content is ever needed while
-                # actively debugging a specific issue locally.
-                log_event("tool_call", tag="Agent", tool=name, status="running",
-                           correlation_id=correlation_id, provider=provider_name)
-                if tool_step_callback is not None:
-                    with contextlib.suppress(Exception):
-                        tool_step_callback(name, "running", None)
-                _tool_start = time.monotonic()
-                active_tools = self._expand_called_tool(active_tools, name)
-                if name == "run_steps":
-                    tool_result = self._run_steps(arguments, active_tools, turn_tool_log, turn_pending, guard, tool_step_callback,
-                                                  should_stop, correlation_id, provider_name, image_messages)
-                else:
-                    tool_result = self._exec_recorded(name, arguments)
-                _duration_ms = int((time.monotonic() - _tool_start) * 1000)
-                # Put "this call did not run" into the data the model reasons over, not only
-                # in a rule it may not weigh (rc7 smoke test F03: it invented the missing rows).
-                tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result))
-                is_error = tool_results.is_error(tool_result)
-                turn_tool_log.append((name, is_error, tool_results.error_of(tool_result)))
-                guard.record_call(name, arguments, is_error, tool_results.error_of(tool_result) or "",
-                                  tool_operations.get_tool_operation_type(name))
-                data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
-                if name == "find_tools" and not is_error and isinstance(tool_result, dict):
-                    active_tools = self._offer_found_tools(active_tools, tool_result, base_tool_names)
-                self._recent_tools = (tuple(dict.fromkeys(n for n, _e, _m in turn_tool_log))[-8:], self._turn_counter)
-                _status = tool_results.status_of(tool_result)
-                if _status in response_guard.NOT_RUN_STATUSES:
-                    turn_pending.append(name)
-                elif not is_error and name in turn_pending:
-                    turn_pending = [n for n in turn_pending if n != name]
-                self._log_tool_outcome(name, tool_result, is_error, _duration_ms, correlation_id, provider_name)
-                if tool_step_callback is not None:
-                    with contextlib.suppress(Exception):
-                        tool_step_callback(name, "failed" if is_error else "done", tool_results.error_of(tool_result))
-                tool_result = self._detach_canvas_image(tool_result, image_messages)
-                serialized = self._serialize_tool_result(tool_result)
-                self._remember_grounding(serialized)
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.get("id", "") if isinstance(call, dict) else "",
-                    "name": name,
-                    "content": serialized,
-                })
+                active_tools, turn_pending, data_source_is_down = self._run_tool_call(
+                    call, ctx, active_tools, turn_pending, data_source_is_down)
 
             self._add_image_messages(messages, image_messages)
             guard_stop = guard.end_round() or guard.stop

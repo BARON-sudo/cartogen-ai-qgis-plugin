@@ -831,6 +831,127 @@ def _remember_profile(layout, profile, name=None):
             layout.setCustomProperty("cartogen_ai/profile_name", str(name))
 
 
+def _add_main_map(layout, project, target_layer, canvas):
+    """The page's main map item, sized later by the caller's page geometry. (item, None), or (None, error result) when the extent cannot be worked out."""
+    map_extent, extent_error = _layout_map_extent(target_layer, canvas)
+    if extent_error:
+        return None, extent_error
+    map_item = QgsLayoutItemMap(layout)
+    # A freshly constructed QgsLayoutItemMap has a zero-size rect, and
+    # setExtent() on a zero-size item produces a degenerate scale --
+    # QGIS then falls back to a hugely zoomed-out view, which renders as
+    # a solid ocean-blue rectangle on an OSM basemap (the blank-map bug
+    # seen in exported layouts). Giving the item a nonzero placeholder
+    # rect before setExtent() is the documented PyQGIS cookbook order.
+    map_item.setRect(20, 20, 20, 20)
+    if not canvas and not project.crs().isValid():
+        map_item.setCrs(_canvas_free_map_crs(target_layer))      # before setExtent: the extent is in this CRS
+    if map_extent is not None:
+        map_item.setExtent(map_extent)
+    elif canvas:
+        map_item.setExtent(canvas.extent())
+    # rc22 smoke F3: the canvas was rotated 30 degrees, but the layout's map (and so the linked north arrow) came out at 0 --
+    # the saved layout held mapRotation 0. The layout map follows the view the user is looking at.
+    rotation = canvas_rotation(canvas)
+    if rotation:
+        map_item.setMapRotation(rotation)
+    layout.addLayoutItem(map_item)
+    map_item.setId("MAP_MAIN")
+    return map_item, None
+
+
+def _add_title_legend_and_scalebar(layout, map_item, title, g):
+    """Size the main map, then add the masthead title, the legend and the scale bar at the page geometry `g`."""
+    map_x, map_y, map_w, map_h = g.map_x, g.map_y, g.map_w, g.map_h
+    col_x, col_w, title_w = g.col_x, g.col_w, g.title_w
+    legend_y, legend_h = g.legend_y, g.legend_h
+    scalebar_y, scalebar_h = g.scalebar_y, g.scalebar_h
+    map_item.attemptMove(QgsLayoutPoint(map_x, map_y, LAYOUT_MM))
+    map_item.attemptResize(QgsLayoutSize(map_w, map_h, LAYOUT_MM))
+
+    # Title Label -- spans the full page width (map + side column) as a
+    # masthead, rather than only over the map.
+    title_label = QgsLayoutItemLabel(layout)
+    title_label.setText(title)
+    layout.addLayoutItem(title_label)
+    title_label.setId("TITLE")
+    title_label.attemptMove(QgsLayoutPoint(map_x, 8, LAYOUT_MM))
+    title_label.attemptResize(QgsLayoutSize(title_w, 14, LAYOUT_MM))
+
+    # Legend Item -- resizeToContents defaults to True, which always
+    # expands the item to its full natural content width regardless of
+    # any attemptResize() call, so a legend with long category labels
+    # simply overflows past the page's right edge with no visible error
+    # (a real bug seen in a live export). Disabling it first makes the
+    # explicit resize below actually constrain the box, which also makes
+    # QGIS wrap long labels within that width instead of overflowing.
+    legend = QgsLayoutItemLegend(layout)
+    legend.setLinkedMap(map_item)
+    legend.setResizeToContents(False)
+    layout.addLayoutItem(legend)
+    legend.setId("LEGEND")
+    legend.attemptMove(QgsLayoutPoint(col_x, legend_y, LAYOUT_MM))
+    legend.attemptResize(QgsLayoutSize(col_w, legend_h, LAYOUT_MM))
+
+    # Scalebar Item -- a fixed 1000m/segment setting only makes sense at
+    # whatever single zoom level it was tuned for; at a full-country
+    # extent (e.g. after zoom_to_layer above) that produces a segment
+    # count/label so far off the map's actual scale that the numbers and
+    # bar visibly overlap in the export (seen live). applyDefaultSize()
+    # picks a sensible segment count/size FOR THE MAP'S CURRENT SCALE
+    # instead of a value hand-tuned for one specific zoom level.
+    scalebar = QgsLayoutItemScaleBar(layout)
+    scalebar.setLinkedMap(map_item)
+    scalebar.setUnits(DISTANCE_KM)
+    scalebar.applyDefaultSize(DISTANCE_KM)
+    layout.addLayoutItem(scalebar)
+    scalebar.setId("SCALEBAR")
+    scalebar.attemptMove(QgsLayoutPoint(map_x, scalebar_y, LAYOUT_MM))
+    scalebar.attemptResize(QgsLayoutSize(min(90, map_w - 15), scalebar_h, LAYOUT_MM))
+    _fit_scalebar_labels(scalebar, map_item, min(90, map_w - 15))
+
+
+def _add_body_panel(layout, body_text, sitrep_args, g):
+    """The summary/sitrep text panel below the legend; nothing when there is no text."""
+    if not body_text:
+        return
+    col_x, col_w, body_y, body_h = g.col_x, g.col_w, g.body_y, g.body_h
+    body_label = QgsLayoutItemLabel(layout)
+    if sitrep_args is not None:
+        from . import layout_style
+        summary, figures, srcs, guide, unverified_labels, report_kind = sitrep_args
+        body_label.attemptMove(QgsLayoutPoint(col_x, body_y, LAYOUT_MM))
+        body_label.attemptResize(QgsLayoutSize(col_w, body_h, LAYOUT_MM))       # sized first, so the text can be measured against the real box
+        layout_style.apply_body_format(body_label)                             # and in the font the page is printed with
+        body_label.setText(layout_style.sitrep_body(summary, figures, srcs, guide, max_chars=_text_budget(col_w, body_h),
+                                                    unverified_labels=unverified_labels, kind=report_kind,
+                                                    fits=lambda candidate: _label_fits(body_label, candidate)))
+    else:
+        body_label.setText(_fit_text_to_box(body_text, col_w, body_h))
+    layout.addLayoutItem(body_label)
+    body_label.setId("BODY_TEXT")
+    body_label.attemptMove(QgsLayoutPoint(col_x, body_y, LAYOUT_MM))
+    body_label.attemptResize(QgsLayoutSize(col_w, body_h, LAYOUT_MM))
+
+
+def _add_footer(layout, g):
+    """The fixed AI-generated warning footer, spanning the map and the side column."""
+    map_x, col_x, col_w, footer_y, footer_h = g.map_x, g.col_x, g.col_w, g.footer_y, g.footer_h
+    footer_label = QgsLayoutItemLabel(layout)
+    footer_label.setText("AI-generated -- verify before operational, humanitarian, or safety use.")
+    layout.addLayoutItem(footer_label)
+    footer_label.setId("FOOTER")
+    footer_x = map_x
+    footer_w = (col_x + col_w) - map_x
+    # footer_y/footer_h are already set above (portrait: pinned to a
+    # fixed page-bottom distance; landscape: derived from body_y+body_h,
+    # unchanged) -- not recomputed here so portrait's fix above actually
+    # takes effect instead of being immediately overwritten by the old
+    # body-derived formula.
+    footer_label.attemptMove(QgsLayoutPoint(footer_x, footer_y, LAYOUT_MM))
+    footer_label.attemptResize(QgsLayoutSize(footer_w, footer_h, LAYOUT_MM))
+
+
 @register_tool(
     "create_print_layout",
     "Create a map print layout composition with title, legend, scalebar, north arrow, and an "
@@ -944,32 +1065,10 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
 
         layout_manager.addLayout(layout)
 
-        # Main Map Item
         canvas = iface.mapCanvas() if iface else None
-        map_extent, extent_error = _layout_map_extent(target_layer, canvas)
+        map_item, extent_error = _add_main_map(layout, project, target_layer, canvas)
         if extent_error:
             return extent_error
-        map_item = QgsLayoutItemMap(layout)
-        # A freshly constructed QgsLayoutItemMap has a zero-size rect, and
-        # setExtent() on a zero-size item produces a degenerate scale --
-        # QGIS then falls back to a hugely zoomed-out view, which renders as
-        # a solid ocean-blue rectangle on an OSM basemap (the blank-map bug
-        # seen in exported layouts). Giving the item a nonzero placeholder
-        # rect before setExtent() is the documented PyQGIS cookbook order.
-        map_item.setRect(20, 20, 20, 20)
-        if not canvas and not project.crs().isValid():
-            map_item.setCrs(_canvas_free_map_crs(target_layer))      # before setExtent: the extent is in this CRS
-        if map_extent is not None:
-            map_item.setExtent(map_extent)
-        elif canvas:
-            map_item.setExtent(canvas.extent())
-        # rc22 smoke F3: the canvas was rotated 30 degrees, but the layout's map (and so the linked north arrow) came out at 0 --
-        # the saved layout held mapRotation 0. The layout map follows the view the user is looking at.
-        rotation = canvas_rotation(canvas)
-        if rotation:
-            map_item.setMapRotation(rotation)
-        layout.addLayoutItem(map_item)
-        map_item.setId("MAP_MAIN")
 
         # Geometry for a two-column layout: map on the left, a fixed-width
         # legend/scalebar/summary column on the right (landscape) or stacked
@@ -985,55 +1084,7 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         # touching any already-live-verified footer/body position (BUG-2026-09-11-1's
         # footer-overlap history is exactly the failure mode this avoids repeating).
         g = _page_geometry(page_orientation, report=sitrep_args is not None or template == "engineering_sheet")
-        map_x, map_y, map_w, map_h = g.map_x, g.map_y, g.map_w, g.map_h
-        col_x, col_w, title_w = g.col_x, g.col_w, g.title_w
-        legend_y, legend_h = g.legend_y, g.legend_h
-        scalebar_y, scalebar_h, body_y, body_h = g.scalebar_y, g.scalebar_h, g.body_y, g.body_h
-        footer_y, footer_h = g.footer_y, g.footer_h
-
-        map_item.attemptMove(QgsLayoutPoint(map_x, map_y, LAYOUT_MM))
-        map_item.attemptResize(QgsLayoutSize(map_w, map_h, LAYOUT_MM))
-
-        # Title Label -- spans the full page width (map + side column) as a
-        # masthead, rather than only over the map.
-        title_label = QgsLayoutItemLabel(layout)
-        title_label.setText(title)
-        layout.addLayoutItem(title_label)
-        title_label.setId("TITLE")
-        title_label.attemptMove(QgsLayoutPoint(map_x, 8, LAYOUT_MM))
-        title_label.attemptResize(QgsLayoutSize(title_w, 14, LAYOUT_MM))
-
-        # Legend Item -- resizeToContents defaults to True, which always
-        # expands the item to its full natural content width regardless of
-        # any attemptResize() call, so a legend with long category labels
-        # simply overflows past the page's right edge with no visible error
-        # (a real bug seen in a live export). Disabling it first makes the
-        # explicit resize below actually constrain the box, which also makes
-        # QGIS wrap long labels within that width instead of overflowing.
-        legend = QgsLayoutItemLegend(layout)
-        legend.setLinkedMap(map_item)
-        legend.setResizeToContents(False)
-        layout.addLayoutItem(legend)
-        legend.setId("LEGEND")
-        legend.attemptMove(QgsLayoutPoint(col_x, legend_y, LAYOUT_MM))
-        legend.attemptResize(QgsLayoutSize(col_w, legend_h, LAYOUT_MM))
-
-        # Scalebar Item -- a fixed 1000m/segment setting only makes sense at
-        # whatever single zoom level it was tuned for; at a full-country
-        # extent (e.g. after zoom_to_layer above) that produces a segment
-        # count/label so far off the map's actual scale that the numbers and
-        # bar visibly overlap in the export (seen live). applyDefaultSize()
-        # picks a sensible segment count/size FOR THE MAP'S CURRENT SCALE
-        # instead of a value hand-tuned for one specific zoom level.
-        scalebar = QgsLayoutItemScaleBar(layout)
-        scalebar.setLinkedMap(map_item)
-        scalebar.setUnits(DISTANCE_KM)
-        scalebar.applyDefaultSize(DISTANCE_KM)
-        layout.addLayoutItem(scalebar)
-        scalebar.setId("SCALEBAR")
-        scalebar.attemptMove(QgsLayoutPoint(map_x, scalebar_y, LAYOUT_MM))
-        scalebar.attemptResize(QgsLayoutSize(min(90, map_w - 15), scalebar_h, LAYOUT_MM))
-        _fit_scalebar_labels(scalebar, map_item, min(90, map_w - 15))
+        _add_title_legend_and_scalebar(layout, map_item, title, g)
 
         # CRS/datum + textual representative-fraction scale ("1:N") -- ISO 19115/OCHA
         # cartographic metadata the exported layout previously had no way to show, sitting
@@ -1073,37 +1124,9 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         # above already relies on working without an explicit setMode()
         # call, so this stays on the same, already-proven code path rather
         # than introducing an unverified enum reference.
-        if body_text:
-            body_label = QgsLayoutItemLabel(layout)
-            if sitrep_args is not None:
-                from . import layout_style
-                summary, figures, srcs, guide, unverified_labels, report_kind = sitrep_args
-                body_label.attemptMove(QgsLayoutPoint(col_x, body_y, LAYOUT_MM))
-                body_label.attemptResize(QgsLayoutSize(col_w, body_h, LAYOUT_MM))       # sized first, so the text can be measured against the real box
-                layout_style.apply_body_format(body_label)                             # and in the font the page is printed with
-                body_label.setText(layout_style.sitrep_body(summary, figures, srcs, guide, max_chars=_text_budget(col_w, body_h),
-                                                            unverified_labels=unverified_labels, kind=report_kind,
-                                                            fits=lambda candidate: _label_fits(body_label, candidate)))
-            else:
-                body_label.setText(_fit_text_to_box(body_text, col_w, body_h))
-            layout.addLayoutItem(body_label)
-            body_label.setId("BODY_TEXT")
-            body_label.attemptMove(QgsLayoutPoint(col_x, body_y, LAYOUT_MM))
-            body_label.attemptResize(QgsLayoutSize(col_w, body_h, LAYOUT_MM))
+        _add_body_panel(layout, body_text, sitrep_args, g)
 
-        footer_label = QgsLayoutItemLabel(layout)
-        footer_label.setText("AI-generated -- verify before operational, humanitarian, or safety use.")
-        layout.addLayoutItem(footer_label)
-        footer_label.setId("FOOTER")
-        footer_x = map_x
-        footer_w = (col_x + col_w) - map_x
-        # footer_y/footer_h are already set above (portrait: pinned to a
-        # fixed page-bottom distance; landscape: derived from body_y+body_h,
-        # unchanged) -- not recomputed here so portrait's fix above actually
-        # takes effect instead of being immediately overwritten by the old
-        # body-derived formula.
-        footer_label.attemptMove(QgsLayoutPoint(footer_x, footer_y, LAYOUT_MM))
-        footer_label.attemptResize(QgsLayoutSize(footer_w, footer_h, LAYOUT_MM))
+        _add_footer(layout, g)
 
         # Look only (positions/sizes above are untouched): typography, panels, a legend of the VISIBLE layers, the
         # preparation date and a classification prefix. See layout_style.py for what was wrong before.
