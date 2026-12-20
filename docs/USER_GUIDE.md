@@ -430,6 +430,20 @@ Ask in plain language; the assistant picks the tool and asks you for any number 
 - **Importing IPC, INFORM and UNOSAT tables.** `import_humanitarian_table` reads a CSV/Excel file you downloaded (for example from HDX), checks it, and can add the values to your admin layer by P-code after you confirm. Check the "mapping used" in the result against your file; invalid values are listed and left empty.
 - **Critical links.** "Which roads do the routes to these sites depend on?" -- `analyze_critical_links` draws the road network graded by how many shortest routes use each segment. A screening, not a closure simulation; clip national road data to your area first.
 
+## Showcase: example outputs
+
+These are finished map sheets from the Wadi Musa to Petra (Jordan) flash-flood screening case study, the kind of flood-exposure picture a humanitarian or preparedness team starts from. Be clear about what they are: they were drawn by a script from the plugin's colour registry as a **target look**, not by the plugin's own layout tool, and they are a screening index, not a hazard map (the sheets say so in red). What the plugin's own tools produce from the same data today is in `plugin_only_sheet.png`. Method, audit and limits: [the case study](case_studies/wadi_musa_petra/CASE_STUDY.md) and its audit.
+
+![Relative flash-flood susceptibility, Wadi Musa to Petra: five classes with area shares, hatching where two elevation models disagree, key map, title block and a draft warning](case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png)
+
+*Relative flash-flood susceptibility (screening index, uncalibrated). Hatching marks cells where the Copernicus and SRTM elevation models disagree by two classes or more.*
+
+![Stage scenario: areas flooded at 3 m above the channel in both elevation models, and in one only](case_studies/wadi_musa_petra/v2_sheet2_stage_agreement.png)
+
+*Assumed 3 m stage above the channel: solid blue where both elevation models agree, hatched where only one does. Not a forecast.*
+
+Screenshots of the chat panel from the 2026-12 smoke runs are not included: the captured frames were cropped, and some showed local paths or unlicensed map tiles. They will be added once clean captures exist.
+
 ## Live hazard monitoring
 
 Three tools pull live hazard data for a bounding box and load it straight into the

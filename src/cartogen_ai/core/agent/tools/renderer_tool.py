@@ -53,6 +53,8 @@ def _make(layer, kind, options):
         return cls(_inner(layer)), None
     if kind in ("embedded", "single_symbol"):
         symbol = QgsSymbol.defaultSymbol(layer.geometryType())
+        if symbol is None:  # a table: a null symbol handed to a native renderer crashes QGIS (2026-12-19)
+            return None, "This layer has no drawable geometry (it is a table), so it has no symbol to render."
         return (QgsEmbeddedSymbolRenderer(symbol) if kind == "embedded" else QgsSingleSymbolRenderer(symbol)), None
     if kind == "no_symbols":
         return QgsNullSymbolRenderer(), None

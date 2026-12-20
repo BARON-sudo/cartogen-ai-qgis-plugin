@@ -169,6 +169,23 @@ class TestStylingToolsDegradeOutsideQgis(unittest.TestCase):
 
 
     @patch("cartogen_ai.core.agent.tools.styling_tools.QGIS_AVAILABLE", True)
+    @patch("cartogen_ai.core.agent.tools.styling_tools.QgsSymbol")
+    @patch("cartogen_ai.core.agent.tools.styling_tools._find_layer_by_name")
+    def test_categorized_on_layer_without_geometry_is_refused_not_crashed(self, mock_find, mock_symbol):
+        # 2026-12-19 native crash in QgsSymbol::setColor: a null default symbol reached updateColorRamp.
+        layer = MagicMock()
+        field = MagicMock()
+        field.name.return_value = "type"
+        fields = MagicMock()
+        fields.__iter__.return_value = iter([field])
+        layer.fields.return_value = fields
+        mock_find.return_value = layer
+        mock_symbol.defaultSymbol.return_value = None
+        res = apply_categorized_style("Table", "type")
+        self.assertIn("error", res)
+        self.assertIn("no drawable geometry", res["error"])
+
+    @patch("cartogen_ai.core.agent.tools.styling_tools.QGIS_AVAILABLE", True)
     @patch("cartogen_ai.core.agent.tools.styling_tools._find_layer_by_name")
     def test_a_classified_access_layer_keeps_its_own_style(self, mock_find):
         # rc11 smoke test (#122): the model re-styled the access layer, losing within-blue / larger red beyond.
@@ -231,6 +248,7 @@ class TestApplyGraduatedStyleWithBreaks(unittest.TestCase):
         layer.geometryType.return_value = "polygon-sentinel"
         mock_find.return_value = layer
         mock_renderer_instance = MagicMock()
+        mock_renderer_instance.ranges.return_value = [MagicMock() for _ in range(5)]
         mock_renderer_cls.return_value = mock_renderer_instance
 
         res = apply_graduated_style("districts", "pop_affected", breaks=[10000, 25000, 50000, 100000])
@@ -246,7 +264,8 @@ class TestApplyGraduatedStyleWithBreaks(unittest.TestCase):
         last_call_args = mock_range.call_args_list[-1][0]
         self.assertEqual(last_call_args[0], 100000)
         self.assertEqual(last_call_args[1], 120000.0)
-        mock_renderer_instance.updateColorRamp.assert_called_once()
+        # Coloured range by range in Python: the native updateColorRamp loop crashed QGIS on a null symbol (2026-12-19).
+        mock_renderer_instance.updateColorRamp.assert_not_called()
         layer.setRenderer.assert_called_once_with(mock_renderer_instance)
 
     @patch("cartogen_ai.core.agent.tools.styling_tools.QGIS_AVAILABLE", True)
