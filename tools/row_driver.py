@@ -116,8 +116,10 @@ class RowDriver:
         if named is None and written < started - 1:
             self._set_aside(path, ".stale", f"RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
             return
-        if row != active_row and row in cards_mod.finished_rows(self.results):
-            self._set_aside(path, ".other_row", f"RESULT.txt names {row}, which already has a result; set aside")
+        if row in cards_mod.finished_rows(self.results):
+            # Haiku run 2026-12-20: the tester wrote E3's verdict twice, nine seconds apart. The second line passed the old test (it named the OPEN row, so `row != active_row` was false)
+            # and RESULTS_GUI.csv held E3 twice. The first verdict stands for every row, open or not; the extra line is kept as RESULT.txt.duplicate for a person to read.
+            self._set_aside(path, ".duplicate" if row == active_row else ".other_row", f"RESULT.txt names {row}, which already has a result; set aside, the first line stands")
             return
         after_restart = row == active_row and written < started - 1
         folder = os.path.join(self.results, "evidence", row)

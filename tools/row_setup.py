@@ -21,6 +21,7 @@ from pathlib import Path
 WIN_ROOT = "C:\\rc21test"
 DATA = "smoke_data.gpkg"
 NET = "smoke_network.gpkg"
+ASK_ABOVE_MB_KEY = "cartogen_ai/local_data_ask_above_mb"          # settings_keys.SETTINGS_LOCAL_DATA_ASK_ABOVE_MB; a literal so this file imports without the plugin
 PERSONA_KEYS = ("cartogen_ai/onboarding_completed", "cartogen_ai/user_profile", "cartogen_ai/persona_primary", "cartogen_ai/persona_secondary")
 SETUP_REQUEST = "SETUP_REQUEST.json"      # written by the autopilot runner: "set this row up now"
 SETUP_DONE = "SETUP_DONE.json"            # the watcher's answer
@@ -86,6 +87,9 @@ SETUP = {
     "C16-charts-and-file-info": {"layers": [data("smoke_zones"), ras("smoke_dem.tif", "dem")]},
     "C17-stac-load": {"layers": [data("smoke_admin")]},
     "R1-H1-persona-panel": {"reset": ["persona"], "after": ["persona"]},
+    # Haiku run 2026-12-20: the hand row starts with 'set Ask before downloads larger than to 1 MB'; the computer-use card never did, the Yemen ADM2 file is far below the 50 MB default, so no Apply card
+    # could appear and C28 was written FAIL ('the download ran before any Apply'). The script sets 1 MB before the row and takes the setting off again (back to the 50 MB default) after it.
+    "C28-large-download-card": {"reset": ["ask_above_1mb"], "after": ["ask_above_default"]},
     "C19-persona-request": {"after": ["persona"]},
     "C20-environment-looks": {"layers": [ras("smoke_worldcover.asc"), vec("smoke_change_classes.geojson"), vec("smoke_districts_cases.geojson")]},
     "C23-cluster-scan": {"layers": [vec("smoke_districts_cases.geojson")]}, "C25-public-health-look": {"layers": [vec("smoke_districts_cases.geojson")]},
@@ -169,6 +173,8 @@ def describe(row_id, files):
         lines.append("cartogen_profiles\\smoke_cod.json was copied next to the saved project.")
     if spec["reset"]:
         lines.append("Settings put back before the row: " + ", ".join(spec["reset"]) + ".")
+        if "ask_above_1mb" in spec["reset"]:
+            lines.append("The setting 'Ask before downloads larger than' was set to 1 MB for you (the default is 50 MB); it is put back after the row. Do not change it.")
     if spec["render"]:
         lines.append("The layout check was run for you and its pages are shown in a window.")
     return lines
@@ -325,6 +331,10 @@ def reset_settings(groups):
         if group == "persona":
             for key in PERSONA_KEYS:
                 settings.remove(key)
+        elif group == "ask_above_1mb":
+            settings.setValue(ASK_ABOVE_MB_KEY, 1)
+        elif group == "ask_above_default":
+            settings.remove(ASK_ABOVE_MB_KEY)
 
 
 def plugin_ready():

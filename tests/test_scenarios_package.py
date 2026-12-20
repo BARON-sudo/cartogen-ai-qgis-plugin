@@ -51,9 +51,9 @@ class ScenarioPackageTests(unittest.TestCase):
         names = self.z.namelist()
         self.assertFalse([n for n in names if n.endswith(("AGENT_RUN_ROWS.json", "RUN_HEADLESS.bat")) or "autopilot" in n.lower()])
         ps1 = self.read("tools/supervisor.ps1")
-        for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "AGENT_RUN_ROWS.json", "stall_check.py"):
+        for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "$GiveUpAfter", "AGENT_RUN_ROWS.json", "stall_check.py"):
             self.assertIn(token, ps1)
-        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40\)", ps1))        # the default stays the old 40 for the full package
+        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40(, \[int\]\$GiveUpAfter = 2)?\)", ps1))        # the default stays the old 40 for the full package
 
     def test_the_stall_check_and_the_reply_checks_ship_and_the_report_uses_them(self):
         names = self.z.namelist()
