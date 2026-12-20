@@ -874,8 +874,8 @@
     "feature": "export_layout and create_print_layout take preset draft/web/print instead of a dpi number, and a folder as output_path gets <title>_<date>.<format>",
     "issues": [],
     "since": "rc50 (unreleased)",
-    "sources": ["src/cartogen_ai/core/agent/tools/layout_options.py", "src/cartogen_ai/core/agent/tools/layout_item_tools.py", "src/cartogen_ai/core/agent/tools/layout_tools.py", "docs/plans/PLAN-014-ocha-template-and-branding.md"],
-    "guards": ["tests/test_plan014_phase1.py::TestPresetsAndNames::test_presets_map_to_dpi_and_an_explicit_dpi_wins", "tests/test_plan014_phase1.py::TestPresetsAndNames::test_a_folder_gets_the_default_name_and_a_file_path_is_left_alone", "tests/test_plan014_live.py::TestPresetsAndNames::test_a_folder_output_is_named_by_title_and_date_and_a_preset_sets_the_dpi"],
+    "sources": ["src/cartogen_ai/core/agent/tools/layout_options.py", "src/cartogen_ai/core/agent/tools/layout_item_tools.py", "src/cartogen_ai/core/agent/tools/layout_tools.py", "docs/plans/PLAN-014-ocha-template-and-branding.md", "src/cartogen_ai/core/gdal_quiet.py", "docs/plans/PLAN-106-quiet-png-export.md"],
+    "guards": ["tests/test_plan014_phase1.py::TestPresetsAndNames::test_presets_map_to_dpi_and_an_explicit_dpi_wins", "tests/test_plan014_phase1.py::TestPresetsAndNames::test_a_folder_gets_the_default_name_and_a_file_path_is_left_alone", "tests/test_plan014_live.py::TestPresetsAndNames::test_a_folder_output_is_named_by_title_and_date_and_a_preset_sets_the_dpi", "tests/test_gdal_quiet.py::TestQuietGdalErrors::test_the_quiet_handler_is_pushed_for_the_block_and_popped_after_it_even_on_an_error", "tests/test_gdal_quiet_live.py::TestPngExportIsQuiet::test_a_png_export_succeeds_and_no_gdal_error_escapes_it"],
     "hand_verified": "not hand-tested; offline unit tests plus CI live"
   },
   {

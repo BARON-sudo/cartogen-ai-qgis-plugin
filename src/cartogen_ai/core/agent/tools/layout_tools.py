@@ -11,6 +11,7 @@ from .registry import register_tool
 from ._paths import resolve_output_path
 from ._layout_names import layout_name_for
 from ...expression_quote import quote_column
+from ...gdal_quiet import quiet_gdal_errors
 from ...logger import log_event
 
 try:
@@ -523,7 +524,8 @@ def _export_layout(layout, output_path, dpi):
     elif ext in (".png", ".jpg", ".jpeg"):
         image_settings = QgsLayoutExporter.ImageExportSettings()
         image_settings.dpi = dpi
-        result = exporter.exportToImage(output_path, image_settings)
+        with quiet_gdal_errors():       # QGIS's georeference step prints a harmless GDAL 'no update access' error on every PNG/JPEG (core/gdal_quiet.py)
+            result = exporter.exportToImage(output_path, image_settings)
     else:
         return {"error": f"Unsupported output_path extension '{ext}' -- use .pdf, .png, .jpg, or .jpeg."}
     if result != QgsLayoutExporter.ExportResult.Success:
@@ -1343,7 +1345,8 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
                 if output_format == "pdf":
                     result = exporter.exportToPdf(out_path, settings)
                 else:
-                    result = exporter.exportToImage(out_path, settings)
+                    with quiet_gdal_errors():
+                        result = exporter.exportToImage(out_path, settings)
                 if result != QgsLayoutExporter.ExportResult.Success:
                     return {"error": f"Atlas export failed on feature '{raw_name}' (QgsLayoutExporter result code {result})."}
                 output_files.append(out_path)

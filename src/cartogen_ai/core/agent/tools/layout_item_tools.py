@@ -14,6 +14,7 @@ real layouts (CI's first run is its first execution)."""
 import os
 
 from ._paths import resolve_output_path
+from ...gdal_quiet import quiet_gdal_errors
 from .layout_options import (valid_item_id, page_size_mm, validate_export_path, validate_geometry, validate_map_options, validate_new_item,
                              validate_template_path, MAX_PAGES)
 from .registry import register_tool
@@ -515,7 +516,8 @@ def _write_layout_file(layout, kind, path, dpi, world_file, geopdf):
             settings.dpi = dpi
             if world_file:
                 settings.generateWorldFile = True
-            code = exporter.exportToImage(path, settings)
+            with quiet_gdal_errors():       # see core/gdal_quiet.py: QGIS's georeference step prints a harmless GDAL error on every image
+                code = exporter.exportToImage(path, settings)
     except Exception as e:
         return {"error": f"export_layout failed: {e}"}
     if code != QgsLayoutExporter.ExportResult.Success:
