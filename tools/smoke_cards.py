@@ -211,7 +211,9 @@ WRITES_SOURCE_FILE = {"C7-field-rules", "D2-damage-and-risk"}        # rows whos
 # called the rewritten request that follows an 'unexplained You message'. C28 explains its own (its card is longer), so it is left out.
 CONFIRM_PANEL_HELP = ("CONFIRM PANEL (applies to every request you send): the chat may first show a panel instead of an answer, a 'Why this prompt' box ending 'Reply to send this, or tell me what to change', "
                       "or a task card (task number, a suggested tool order) ending 'Reply to confirm, or type what to change', or a short question such as 'Which hazard specifically?'. "
-                      "That is NOT the result and NOT a failure. Type yes in the chat box and press Enter (for a question, answer it in a few words; if the card names no answer, reply 'all of them'). "
+                      "That is NOT the result and NOT a failure, and answering it is NOT a resend. Type yes in the chat box and press Enter. For a question, answer it in a few words with the answer that fits "
+                      "this row's scenario (the place, data and goal this card names); if the card names no answer, reply 'all of them'. List each answer in the last part of your result line as "
+                      "'answered: <panel or question> -> <what you typed>' (PLAN-108: in the rc22 re-check run the tester would not answer a panel or question its card did not name, so L5 and L6 stopped). "
                       "A second 'You' bubble then appears with the plugin's rewritten version of your request: that is normal, the plugin wrote it, it is not an unexplained message. "
                       "Judge the row on the answer that comes after your yes. Only write that a panel blocked the row if the answer still has not come about a minute after you replied.")
 CONFIRM_PANEL_EXPLAINED = frozenset({"C28-large-download-card"})

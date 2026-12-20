@@ -308,6 +308,63 @@ class TestTheDriver(unittest.TestCase):
         self.assertEqual(sc.load_results(self.results)["A1-x"]["note"], "usage limit")
         self.assertTrue(Path(self.root, "RESULT.txt.duplicate").exists())
 
+    def test_several_lines_in_one_file_are_each_taken_and_none_is_swallowed(self):
+        # PLAN-108, rc22 re-check run 2026-12-20: the tester wrote eight lines at once; the old reader split the whole file on '|', so lines 2 to 8 became the first row's observations.
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | all checks | saw 11 PASS\nB2-y | FAIL | prompt 7 | saw a card\n", encoding="utf-8")
+        d.tick(self.watcher)
+        got = sc.load_results(self.results)
+        self.assertEqual({k: v["status"] for k, v in got.items()}, {"A1-x": "PASS", "B2-y": "FAIL"})
+        self.assertNotIn("B2-y", Path(self.results, "evidence", "A1-x", "observations.txt").read_text())
+
+    def test_the_done_file_keeps_every_line_the_script_took(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | one | a", encoding="utf-8")
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("B2-y | PARTIAL | two | b", encoding="utf-8")
+        d.tick(self.watcher)
+        done = Path(self.root, "RESULT.txt.done").read_text(encoding="utf-8")
+        self.assertIn("A1-x | PASS", done)
+        self.assertIn("B2-y | PARTIAL", done)
+
+    def test_a_pause_line_keeps_the_row_open_shows_on_the_card_and_a_resume_takes_it_off(self):
+        # PLAN-108: a usage limit or a wait for the owner made the tester write SKIP for the open row and every row after it.
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("A1-x | PAUSE | model connection: You've hit your usage limit", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results), {})
+        paused = json.loads(Path(self.results, "PAUSED.json").read_text())
+        self.assertEqual((paused["row"], paused["by"]), ("A1-x", "tester"))
+        self.assertTrue(self.card_text().startswith("PAUSED by the tester: model connection"))
+        self.assertTrue(self.card_text().endswith("CARD A1-x"))
+        self.clock["t"] += 600
+        Path(self.root, "RESULT.txt").write_text("A1-x | RESUME | Claude CLI connected", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertFalse(Path(self.results, "PAUSED.json").exists())
+        self.assertEqual(self.card_text(), "CARD A1-x")
+        self.assertIn("600.0", Path(self.results, "PAUSES.csv").read_text(encoding="utf-8"))
+
+    def test_a_verdict_ends_a_pause_and_a_pause_from_the_supervisor_shows_on_the_card_too(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        import run_pause
+        run_pause.pause(self.results, "A1-x", "supervisor", "nothing changed for 30 minutes", self.clock["t"])
+        d.tick(self.watcher)
+        self.assertTrue(self.card_text().startswith("PAUSED by the supervisor"))
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | done | saw it", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertIsNone(run_pause.current(self.results))
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PASS")
+
+    def test_the_last_card_does_not_send_the_tester_to_analyze_bat(self):
+        self.write_result("A1-x")
+        self.write_result("B2-y")
+        self.driver().tick(self.watcher)
+        self.assertIn("do not run ANALYZE.bat", self.card_text())
+
     def test_split_row_prefix(self):
         ids = ["A1-x", "B2-y"]
         self.assertEqual(rs.split_row_prefix("A1-x | PASS | n | o", ids), ("A1-x", "PASS | n | o"))

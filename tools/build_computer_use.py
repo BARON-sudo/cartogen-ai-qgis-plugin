@@ -22,28 +22,41 @@ import smoke_cards  # noqa: E402
 
 SIX_TOOLS = ("mcp_probe.py", "check_workflow_file.py", "summarize_usage_log.py", "verify_inputs.py")         # the rows say `python 6_tools/...`; PY.bat runs them with QGIS's own Python
 TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "row_setup.py", "row_driver.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
-         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py")
+         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py")
 # mcp_probe.py and check_workflow_file.py: run_smoke_headless imports them from tools/ for rows H22 to H24; with them only in 6_tools/ those rows
 # ended in ModuleNotFoundError when the package ran (found by the rc13 test audit, 2026-12-10).
 
-PROMPT = r"""You are the tester. Your job is to finish the whole Cartogen AI smoke test on this Windows 11 PC, by yourself, from the screen, the mouse and the keyboard. A SCRIPT inside QGIS does all the setup and file work for every row; you only click inside the Cartogen AI plugin and judge what you see. You never need to type in Command Prompt or PowerShell, never type a file path, never open File Explorer to look for a file, never start or restart QGIS yourself (the script and RUN_EVERYTHING do), and never open another program. Do not stop to ask unless the STOP list below applies. Work until every row has a result.
+PROMPT = r"""You are the tester. Your job is to finish the whole Cartogen AI smoke test on this Windows 11 PC, by yourself, from the screen, the mouse and the keyboard. A SCRIPT inside QGIS does all the setup and file work for every row; you only click inside the Cartogen AI plugin and judge what you see. You never need to type in Command Prompt or PowerShell, never type a file path of your own (a path that a card's chat prompt gives word for word is part of that prompt: type it exactly as written), never open File Explorer to look for a file, never start or restart QGIS yourself (the script and RUN_EVERYTHING do), and never open another program. Do not stop to ask unless the STOP list below applies. Work until every row has a result.
 
 HOW THIS WORKS (there is no panel to use)
 - Everything for the row that is open now is in ONE file with a short path: C:\rc21test\CARD.md. Open it with your file tools (or File Explorer's Preview pane). The script writes the next row's card into the same file by itself, about 30 seconds after you finish a row. If the file says EVERY ROW HAS A RESULT you are done. If it is missing, results\CURRENT_CARD.md holds the same text, and CARDS_FILLED.md in the package folder lists every card as a last resort (read it only; the script sets rows up, you do not).
-- Before you see a card the script has already: made the row's own copy of the test files in C:\rc21test\<row code>, started the row's project (empty, or a copy of smoke_start.qgz), loaded the layers the old hand sheet told a tester to add, SAVED the project, and started a fresh chat. The card lists what was done under "DONE FOR YOU BY THE SCRIPT". Do not repeat any of it. When a chat prompt needs a file path, the card gives it in full, starting with C:\rc21test\.
+- Before you see a card the script has already: made the row's own copy of the test files in C:\rc21test\<row code>, started the row's project (empty, or a copy of smoke_start.qgz), loaded the layers the old hand sheet told a tester to add, SAVED the project, and started a fresh chat. The card lists what was done under "DONE FOR YOU BY THE SCRIPT". Do not repeat any of it. When a chat prompt needs a file path, the card gives it in full, starting with C:\rc21test\. Typing that path as part of the prompt is allowed and expected (in the 2026-12-20 run row E3 never ran because the tester thought it was not).
 - You do the card's steps on the QGIS screen. Then you write ONE line into C:\rc21test\RESULT.txt (create it if it is missing) in exactly this form:   ROW | STATUS | note | what you did and saw
-  ROW is the row's id exactly as the card's heading gives it (for example L5-lebanon-health-access), so the line can never be taken for another row. STATUS is PASS, PARTIAL, FAIL or SKIP. The note is one line. The last part says what you did and saw, in plain sentences. Writing that file is the only report. A program inside QGIS reads it a few seconds later, records the result line itself and saves the evidence: a picture of the screen, the layer list, the project state, the log and the plugin's own record of the tools it called. After the result line you wait: do not touch QGIS until C:\rc21test\CARD.md shows a new row id on its first line.
+  ROW is the row's id exactly as the card's heading gives it (for example L5-lebanon-health-access), so the line can never be taken for another row. STATUS is PASS, PARTIAL, FAIL or SKIP. The note is one line. The last part says what you did and saw, in plain sentences. Write only the open row's line, one line, and replace whatever RESULT.txt held: never write lines for rows you have not done. The script moves each line it has read into RESULT.txt.done; that is normal, never write into RESULT.txt.done. Writing that file is the only report. A program inside QGIS reads it a few seconds later, records the result line itself and saves the evidence: a picture of the screen, the layer list, the project state, the log and the plugin's own record of the tools it called. After the result line you wait: do not touch QGIS until C:\rc21test\CARD.md shows a new row id on its first line.
 
 START
 1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open.
    If its black window says "QGIS is still open", close QGIS (File > Exit; a frozen one: Task Manager > End task) and double-click RUN_EVERYTHING.bat again.
-2. Wait until QGIS has opened (up to 2 minutes) and C:\rc21test\CARD.md exists. Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
+2. RUN_EVERYTHING first asks the plugin's model one tiny question (up to 2 minutes). If its black window says MODEL CHECK FAILED, QGIS does not open: read C:\rc21test\CARD.md, tell the owner its first line and stop. Otherwise wait until QGIS has opened (up to 2 minutes) and C:\rc21test\CARD.md exists. Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
 
 THE LOOP (repeat until CARD.md says every row has a result)
 1. Read C:\rc21test\CARD.md. Use the row id on its first line.
 2. Do exactly the steps under DO on the QGIS screen. Chat prompts go in the Cartogen AI chat exactly as written, one at a time; wait for each reply to finish before the next. Plugin downloads (OSM, HDX, WorldPop, STAC) are the plugin working, not you opening a website.
 3. Write the one line into C:\rc21test\RESULT.txt. PASS only if every PASS ONLY IF condition is true on the screen. Not sure = PARTIAL. A step that fails = FAIL, and say which step. A step the card says you cannot do (a browser, another program) is not a fail: say so in the note and give PARTIAL at best.
 The report marks every line as written by you and only believes it when the evidence from the script and the plugin's own record agree.
+
+PANELS AND QUESTIONS FROM THE PLUGIN (answer them: the owner allows it and the rows need it)
+- The plugin often answers a request first with a confirm panel instead of the result: a 'Why this prompt' box ending 'Reply to send this, or tell me what to change', or a task card ending 'Reply to confirm, or type what to change'. Type yes in the chat box and press Enter. This is part of the row, whether or not the card mentions it.
+- When the plugin asks a clarifying question ('Which hazard specifically?', 'Which neighbourhood?'), answer it in a few words with the answer that fits the row's scenario as the card describes it (the place, the data, the goal the card names). If the card gives no answer, reply 'all of them' (or 'the whole area the card names').
+- A second 'You' bubble with the plugin's rewritten request may then appear: the plugin wrote it, it is normal.
+- Answering a panel or a question is NOT resending the prompt. Do it each time one appears, and list every answer in the last part of your result line as:  answered: <panel or question> -> <what you typed>.
+
+PAUSE INSTEAD OF SKIP (a pause keeps the row open; nothing is lost)
+- If you have to wait for the owner, or the model cannot answer (usage limit, quota, no credits, not signed in, rate limit), do NOT write SKIP. Write this one line into C:\rc21test\RESULT.txt:   ROW | PAUSE | the exact words on screen
+  then reply to the owner with those words and what they need to do, and stop. The script stops the row's timers and puts a PAUSED note on top of CARD.md.
+- When the owner says it works again: write   ROW | RESUME | what changed   into RESULT.txt, then carry on with the open row from the step that stopped (sending the prompt that failed once more is allowed after a RESUME). If QGIS is closed by then, double-click RUN_EVERYTHING.bat first: it starts again at the open row.
+- If CARD.md starts with PAUSED when you open it (for example in a new session), the run is waiting: read why, and write RESUME only when the cause is gone.
+- If CARD.md starts with MODEL CHECK FAILED, the run never started: tell the owner those words and stop. Write nothing into RESULT.txt.
 
 SETTINGS: you MAY change Cartogen AI's settings (Settings window, Connections window) and QGIS project settings whenever a card tells you to; that is part of the test. Write each change into the last part of your line. The script puts the settings it resets back by itself. You never change Windows settings and never touch an API key.
 
@@ -55,17 +68,17 @@ WHEN SOMETHING GOES WRONG (fix it yourself)
 - A row cannot be done as written (a file or program the card names is not there): SKIP with the exact reason.
 - The Claude app refuses an action you need: do NOT retry it and do not look for another way round. Write SKIP for that row with the note "blocked by the Claude app: <the action>", go on, and list every blocked action in your final message.
 
-PERMISSION PROMPTS: the Claude app asks the owner to allow each app once per session. If a prompt for QGIS, File Explorer or Task Manager is waiting, wait for it; do not try to work around it. A Windows "Open File - Security Warning" for a .bat file: click Run.
+PERMISSION PROMPTS: the Claude app asks the owner to allow each app once per session. If a prompt for QGIS, File Explorer or Task Manager is waiting, wait for it; do not try to work around it. If you have waited more than 2 minutes, write a PAUSE line (see PAUSE INSTEAD OF SKIP) so the row is not cut short. A Windows "Open File - Security Warning" for a .bat file: click Run.
 
 LIMITS (these are the only STOP cases)
-- Never enter, read out, search for or change an API key or password. If a card needs the model and it is not connected, SKIP with the note "no key".
-- Only touch QGIS, C:\rc21test\CARD.md and RESULT.txt, and the package folder's RUN_EVERYTHING.bat and ANALYZE.bat. Web browsers are look-only for you: never rely on one, skip a step that needs one and say so. Do not install software, change Windows settings, or open websites.
+- Never enter, read out, search for or change an API key or password. If a card needs the model and it is not connected or cannot answer, write a PAUSE line with the words on screen (see PAUSE INSTEAD OF SKIP), never a SKIP.
+- Only touch QGIS, C:\rc21test\CARD.md and RESULT.txt, and the package folder's RUN_EVERYTHING.bat (you may read any file in its results folder). Web browsers are look-only for you: never rely on one, skip a step that needs one and say so. Do not install software, change Windows settings, or open websites.
 - The QGIS Python console is used ONLY for lines that a card gives you word for word (a few cards have a short one). Type those exactly, nothing else.
 - Do not paste with Ctrl+V yourself. Typing with your type tool is fine: just read the chat box before you press Enter and retype if the text is not what the card says.
 - Never claim a result you did not see. A wrong PASS is worse than a SKIP.
 
 WHEN EVERY ROW HAS A RESULT
-Double-click ANALYZE.bat (or wait for RUN_EVERYTHING to finish), open results\REPORT.md, and reply with its totals and the rows marked UNSUPPORTED or FAIL, each with your note, plus the list of blocked actions if there were any. Then stop.
+Do not run ANALYZE.bat. RUN_EVERYTHING writes results\REPORT.md by itself within about 2 minutes of the last result line, while QGIS stays open. Look for it every 2 minutes (up to 15 minutes; if it is still missing, say so and name results\supervisor.log), open it, and reply with its totals and the rows marked UNSUPPORTED or FAIL, each with your note, plus the list of blocked actions if there were any. Then stop.
 
 IF YOUR SESSION RUNS OUT OF ROOM: nothing is lost. A new session picks up at the first row with no line in results\RESULTS_GUI.csv, which is the row C:\rc21test\CARD.md shows. Say in your last message which row you were on.
 """
@@ -83,12 +96,12 @@ Reply only when every row has a result (then give the REPORT.md summary), or whe
 
 SCENARIO_LIMITS = r"""
 HARD LIMITS AGAINST LOOPING (the owner is not at the PC, so these are binding; the supervisor enforces the first two even if you do not)
-- At most 40 minutes per row. When 40 minutes have passed since the row's card appeared, write the result with what you have (PARTIAL if some prompts worked, else FAIL or SKIP) and wait for the next card.
+- At most 40 minutes per row, not counting time paused. When 40 working minutes have passed since the row's card appeared, write the result with what you have (PARTIAL if some prompts worked, else FAIL or SKIP) and wait for the next card.
 - At most 5 hours for the whole run. After that, stop and give your final message.
-- A prompt is sent ONCE. If the chat does not reply, wait up to 8 minutes (a tool can block QGIS that long), then write FAIL with the note "no reply to prompt N" for the row. Never send the same prompt again, never rephrase it, never try a different route.
+- A prompt is sent ONCE. If the chat does not reply, wait up to 8 minutes (a tool can block QGIS that long), then write FAIL with the note "no reply to prompt N" for the row. Never send the same prompt again, never rephrase it, never try a different route. Typing yes at a confirm panel, or answering the plugin's question, is not a resend: do it (see PANELS AND QUESTIONS FROM THE PLUGIN). The one allowed resend is the prompt that failed because of the model connection, after a RESUME.
 - The same screen action (a click, a key, a scroll) at most 2 times in a row. If the screen did not change after the second try, stop trying: write FAIL with the exact step and go on.
 - Never take more than 3 screenshots without doing a step; look, then act, then look.
-- If the model connection in the plugin shows an error (no credits, no key, not signed in, rate limit), do NOT fix it: write SKIP "model connection: <the words on screen>" for every remaining row and give your final message at once.
+- If the model connection in the plugin shows an error (usage limit, no credits, no key, not signed in, rate limit), do NOT fix it and do NOT write SKIP: write the PAUSE line "ROW | PAUSE | model connection: <the words on screen>" for the open row only, tell the owner, and stop (see PAUSE INSTEAD OF SKIP). Never write lines for rows you have not run.
 - If a data service is down (the reply says so), that is SKIP "service down" for that prompt, not a reason to retry.
 - If you notice you are repeating yourself or are unsure which row you are on: stop, read C:\\rc21test\\CARD.md once, and carry on from its first line. Do not start over.
 """
@@ -107,7 +120,7 @@ WHAT IT IS
 BEFORE THE RUN (once, by you; these need a login or a choice an agent must not make)
   1. QGIS 4.2.3 installed. Unzip this package into a NEW, EMPTY, short folder (for example C:\\test\\l1l6). results\\ENVIRONMENT.json must show the commit of BUILD.txt.
   2. Open START_QGIS.bat once, then in Cartogen AI open Settings > Connections and press Test on the connection that works (Codex CLI is the one used for tests; the OpenRouter key has no credits). It must say OK.
-     Write the connection name into results\\ENVIRONMENT_NOTE.txt. If it is not OK the run would only produce six SKIPs; fix it first. Close QGIS.
+     Write the connection name into results\\ENVIRONMENT_NOTE.txt. If it is not OK, RUN_EVERYTHING stops at its model check (MODEL CHECK FAILED); fix it first. Close QGIS.
   3. Windows 11: display scale 100 percent, one monitor, screen and sleep set to Never.
   4. Claude desktop app, model Haiku, computer use on. Allow QGIS and File Explorer when it asks (once per session).
 
@@ -117,9 +130,14 @@ THE RUN
 
 LIMITS THAT STOP A LOOP (nothing here can run for ever)
   - Haiku: 40 minutes per row, 5 hours in all, every prompt sent once, no repeated click more than twice, no model-connection repair (HAIKU_PROMPT.md, "HARD LIMITS").
-  - The supervisor (RUN_EVERYTHING.bat): closes everything after 300 minutes, and starts QGIS at most 8 times. A row that is still open after 50 minutes, or in which nothing has changed for 20 minutes
-    (no new request, file or export), gets its result line from tools\\stall_check.py: PARTIAL when the plugin had received requests (the replies are then judged by program, see below), SKIP when it had not.
-    The rule is about ACTIVITY, not about "no verdict yet": a row that is still answering its prompts is never cut short before 50 minutes (the 2026-12-20 run skipped three rows after exactly 40 minutes of work).
+  - The supervisor (RUN_EVERYTHING.bat): first asks the plugin's model one tiny question and stops with MODEL CHECK FAILED (nothing run, nothing skipped) if it cannot answer; closes everything after
+    300 minutes, and starts QGIS at most 8 times. A row that is still open after 50 minutes (time paused not counted), or in which nothing has changed for 30 minutes after requests reached the plugin,
+    gets a PARTIAL line from tools\\stall_check.py (the replies are then judged by program, see below). A row in which nothing happened and NO request reached the plugin is not skipped: the run
+    PAUSES (results\\PAUSED.json, a note on top of CARD.md) and carries on by itself when the row moves again; after 40 paused minutes the supervisor stops the run and the next RUN_EVERYTHING
+    starts at that row (PLAN-108: the 2026-12-20 re-check run lost L2 to L4 to SKIPs written while the tester waited for the owner).
+  - Haiku pauses instead of skipping when the model hits a usage limit or it has to wait for you ('ROW | PAUSE | why' in RESULT.txt); you tell it when to carry on ('ROW | RESUME').
+  - Haiku answers the plugin's confirm panels (yes) and its clarifying questions (the answer that fits the scenario) and lists each answer in its result line.
+  - REPORT.md is written by the supervisor as soon as every row has a result; Haiku is never asked to run ANALYZE.bat.
   - After the run, REPORT.md has a section "Reply checks made by the program": the HOT credit wording, the density figures per area and the HAPI join are read from the plugin's own records, not left to the tester.
 
 WHEN IT IS OVER
@@ -159,6 +177,12 @@ THE RUN
      RUN_EVERYTHING runs the program-checked rows, opens QGIS (no panel) and reopens it after a crash. A script inside QGIS (tools\\row_setup.py) sets each row up (private files in C:\\rc21test, saved project with its layers, empty chat) and writes its card to C:\\rc21test\\CARD.md; Haiku only clicks in the plugin, judges, and writes one line into C:\\rc21test\\RESULT.txt; the same watcher records it and saves the evidence by itself.
   3. Haiku runs ANALYZE.bat at the end. Open results\\REPORT.md. Send back the whole results folder.
   If a Haiku session ends early, start a new one with the same message: it carries on at the first row with no result.
+
+PAUSES, NOT SKIPS (PLAN-108, after the rc22 re-check run of 2026-12-20)
+  RUN_EVERYTHING checks the plugin's model connection with one tiny question before row 1 and stops with MODEL CHECK FAILED if it cannot answer (results\\MODEL_CHECK.txt; nothing is run or
+  skipped). During the run a usage limit, or a wait for you, makes the agent write 'ROW | PAUSE | why' instead of SKIP: the row stays open, its timers stop and CARD.md says PAUSED; it
+  carries on after 'ROW | RESUME | what changed'. A row where nothing happens and no request reached the plugin is paused by the supervisor, not skipped. The agent answers the plugin's
+  confirm panels and clarifying questions and lists its answers in the result line. REPORT.md is written as soon as every row has a result, with QGIS still open.
 
 HOW A RESULT IS TRUSTED
   An agent's PASS counts only when the program-made evidence exists (window screenshot, layer table, and for model rows the plugin's own tool-call record). Otherwise the report says UNSUPPORTED.
@@ -250,6 +274,7 @@ setlocal
 call "%PKG%\\PY.bat" "%PKG%\\tools\\prepare_run.py" "%PKG%"
 endlocal
 powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%"
+if errorlevel 3 if not errorlevel 4 (echo. & echo MODEL CHECK FAILED: nothing was run. Read results\\MODEL_CHECK.txt, fix the connection, then run this file again. & exit /b 3)
 echo.
 echo Finished. Open results\\REPORT.md.
 """
@@ -332,7 +357,7 @@ def build(plugin_zip, out_dir, scenarios_only=False):
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards).replace("<SHORT>", row_setup.WIN_ROOT) + "\n")
             scripts = (("START_QGIS.bat", START), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_CRISIS.bat", CRISIS),
-                       ("RUN_EVERYTHING.bat", EVERYTHING.replace('-Pkg "%PKG%"', '-Pkg "%PKG%" -MaxMinutes 300 -StallMinutes 20 -RowMaxMinutes 50 -MaxStarts 8')))
+                       ("RUN_EVERYTHING.bat", EVERYTHING.replace('-Pkg "%PKG%"', '-Pkg "%PKG%" -MaxMinutes 300 -StallMinutes 30 -RowMaxMinutes 50 -MaxStarts 8 -GiveUpMinutes 40')))
             if not scenarios_only:
                 scripts += (("RUN_HEADLESS.bat", HEADLESS), ("AUTOPILOT.bat", AUTOPILOT))
             for name, text in scripts:

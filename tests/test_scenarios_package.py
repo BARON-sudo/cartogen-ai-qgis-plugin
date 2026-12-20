@@ -47,13 +47,13 @@ class ScenarioPackageTests(unittest.TestCase):
 
     def test_supervisor_limits_are_wired_and_program_rows_left_out(self):
         bat = self.read("RUN_EVERYTHING.bat")
-        self.assertRegex(bat, r"-MaxMinutes 300 -StallMinutes 20 -RowMaxMinutes 50 -MaxStarts 8")
+        self.assertRegex(bat, r"-MaxMinutes 300 -StallMinutes 30 -RowMaxMinutes 50 -MaxStarts 8 -GiveUpMinutes 40")
         names = self.z.namelist()
         self.assertFalse([n for n in names if n.endswith(("AGENT_RUN_ROWS.json", "RUN_HEADLESS.bat")) or "autopilot" in n.lower()])
         ps1 = self.read("tools/supervisor.ps1")
-        for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "$GiveUpAfter", "AGENT_RUN_ROWS.json", "stall_check.py"):
+        for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "$GiveUpMinutes", "AGENT_RUN_ROWS.json", "stall_check.py", "--give-up-minutes"):
             self.assertIn(token, ps1)
-        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40(, \[int\]\$GiveUpAfter = 2)?\)", ps1))        # the default stays the old 40 for the full package
+        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40, \[int\]\$GiveUpMinutes = 40, \[switch\]\$SkipModelCheck\)", ps1))        # the default stays the old 40 for the full package
 
     def test_the_stall_check_and_the_reply_checks_ship_and_the_report_uses_them(self):
         names = self.z.namelist()
@@ -62,6 +62,24 @@ class ScenarioPackageTests(unittest.TestCase):
         self.assertIn("import reply_checks", self.read("tools/analyze_smoke_run.py"))
         self.assertIn("Reply checks made by the program", self.read("README.txt"))
         self.assertIn("stall_check.py", self.read("tools/supervisor.ps1"))
+
+    def test_the_kit_pauses_instead_of_skipping_checks_the_model_first_and_writes_the_report_itself(self):
+        # PLAN-108, rc22 re-check run 2026-12-20: a usage limit turned eight rows into SKIPs, three rows were skipped while the tester waited for the owner, L5 and L6 stopped at
+        # panels the tester would not answer, E3 never ran because of its path, and REPORT.md never appeared because the tester may not run ANALYZE.bat.
+        names = self.z.namelist()
+        for tool in ("run_pause.py", "model_preflight.py"):
+            self.assertIn(f"{self.top}/tools/{tool}", names)
+        prompt = self.read("HAIKU_PROMPT.md")
+        for need in ("PAUSE INSTEAD OF SKIP", "ROW | PAUSE |", "ROW | RESUME |", "MODEL CHECK FAILED", "PANELS AND QUESTIONS FROM THE PLUGIN", "answered: <panel or question> -> <what you typed>",
+                     "type it exactly as written", "Do not run ANALYZE.bat", "not counting time paused"):
+            self.assertIn(need, prompt)
+        self.assertNotIn("for every remaining row", prompt)
+        self.assertNotIn("Double-click ANALYZE.bat", prompt)
+        self.assertNotIn("never type a file path,", prompt)
+        ps1 = self.read("tools/supervisor.ps1")
+        for need in ("model_preflight.py", "exit 3", "WriteReport", "REPORT READY", "TESTER_GONE_", "PAUSED_"):
+            self.assertIn(need, ps1)
+        self.assertLess(ps1.index("model_preflight.py"), ps1.index("starting QGIS, attempt"))
 
 
 if __name__ == "__main__":
