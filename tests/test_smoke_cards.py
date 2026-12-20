@@ -27,6 +27,27 @@ class TestCards(unittest.TestCase):
         text = "Open Settings. Type snap('B1') in the console. Then press OK. Run begin(x) now. Send (1) Hello."
         self.assertEqual(sc.clean(text), "Open Settings. Then press OK. Send (1) Hello.")
 
+    def test_every_runnable_chat_card_explains_the_confirm_panel_except_the_one_that_explains_its_own(self):
+        # Haiku run 2026-12-20: B2, B4, L5 and L6 stopped at a 'Reply to send this' panel or a clarifying question their cards never mentioned.
+        by_id = {c["id"]: c for c in _cards()}
+        for rid in ("B4-long-request", "B2-routing-places-data"):
+            self.assertIn("CONFIRM PANEL", " ".join(sc.helps(by_id[rid])), rid)
+        import crisis_data
+        spec = json.loads((ROOT / "docs" / "CRISIS_SCENARIOS.json").read_text(encoding="utf-8"))
+        for card in sc.make_cards(crisis_data.card_rows(spec)):
+            self.assertIn("CONFIRM PANEL", " ".join(sc.helps(card)), card["id"])
+        self.assertNotIn("CONFIRM PANEL", " ".join(sc.helps(by_id["C28-large-download-card"])))
+        self.assertIn("skip step (4)", by_id["C28-large-download-card"]["do"])
+
+    def test_c28_is_set_up_with_the_one_megabyte_threshold_and_it_is_put_back_after(self):
+        import row_setup
+        spec = row_setup.spec_for("C28-large-download-card")
+        self.assertEqual((spec["reset"], spec["after"]), (["ask_above_1mb"], ["ask_above_default"]))
+        sys.path.insert(0, str(ROOT / "src"))
+        from cartogen_ai.infrastructure.settings_keys import SETTINGS_LOCAL_DATA_ASK_ABOVE_MB
+        self.assertEqual(row_setup.ASK_ABOVE_MB_KEY, SETTINGS_LOCAL_DATA_ASK_ABOVE_MB)
+        self.assertTrue(any("1 MB" in line for line in row_setup.describe("C28-large-download-card", "C:\\x")))
+
     def test_every_row_has_one_card_without_console_instructions(self):
         cards = _cards()
         self.assertEqual(len(cards), len(full.all_rows(full.load())))

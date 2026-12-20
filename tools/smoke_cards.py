@@ -86,7 +86,9 @@ APPEND = {
                "trusted. After you press Cancel, and again after you press Apply, take a screenshot straight away and write in the observations what you SAW on screen (did the card disappear, "
                "did a line starting with Cancelled or Confirmed appear in the chat). Then read the last lines of the plugin log (the card's evidence folder, log_cartogenai.txt): after an Apply "
                "there must be a line with tool_call, via=apply, status=done or failed. Write that line, or 'no apply line in the log'. If a click is blocked or does nothing, write SKIP for the "
-               "row with the words 'click did not reach the plugin' and do not mark it Fail or Pass."),
+               "row with the words 'click did not reach the plugin' and do not mark it Fail or Pass."
+               " SETTING (2026-12-20): the script already set 'Ask before downloads larger than' to 1 MB for this row (the Yemen file is far below the 50 MB default, so without it no card could appear) and "
+               "puts it back afterwards: do NOT change that setting, and skip step (4)."),
         "pass_if": " A Pass needs the screenshot after Apply and the via=apply log line; a row written without them is a Skip, not a Pass or a Fail.",
     },
     "A2-settings-connections": {
@@ -204,6 +206,17 @@ _BROWSER = re.compile(r"\bbrowser\b|chrome|firefox|\bedge\b|web page|HDX page", 
 WRITES_SOURCE_FILE = {"C7-field-rules", "D2-damage-and-risk"}        # rows whose tools wrote into 3_test_files\\smoke_data.gpkg in the 2026-11-20 run
 
 
+# The plugin often answers a request first with a panel that is NOT the result: 'Why this prompt ... Reply to send this, or tell me what to change', or a task card ending 'Reply to confirm, or type what to change'.
+# Haiku run 2026-12-20: B2 (prompt 7), B4, L5 and L6 stopped at such a panel because their cards never mentioned it, and three rows were written FAIL or PARTIAL for that alone; C30 and the hand rows
+# called the rewritten request that follows an 'unexplained You message'. C28 explains its own (its card is longer), so it is left out.
+CONFIRM_PANEL_HELP = ("CONFIRM PANEL (applies to every request you send): the chat may first show a panel instead of an answer, a 'Why this prompt' box ending 'Reply to send this, or tell me what to change', "
+                      "or a task card (task number, a suggested tool order) ending 'Reply to confirm, or type what to change', or a short question such as 'Which hazard specifically?'. "
+                      "That is NOT the result and NOT a failure. Type yes in the chat box and press Enter (for a question, answer it in a few words; if the card names no answer, reply 'all of them'). "
+                      "A second 'You' bubble then appears with the plugin's rewritten version of your request: that is normal, the plugin wrote it, it is not an unexplained message. "
+                      "Judge the row on the answer that comes after your yes. Only write that a panel blocked the row if the answer still has not come about a minute after you replied.")
+CONFIRM_PANEL_EXPLAINED = frozenset({"C28-large-download-card"})
+
+
 def helps(card):
     """The general rules a card relies on (the hand sheet held them; the cards had lost them). Pure."""
     body = " ".join(str(card.get(k, "")) for k in ("starts_from", "do", "expect", "pass_if"))
@@ -224,6 +237,8 @@ def helps(card):
         out.append("CONSOLE: this row gives you exact lines to type in Plugins > Python Console. Type ONLY those lines, character for character (the package folder path is already filled in), press Enter once per line and read the output. Never type any other command there.")
     if _BROWSER.search(body):
         out.append("BROWSERS: the Claude app lets you only LOOK at a web browser, not click or type in it. Skip any step that needs one, say so in the note, and give the row Partial at best.")
+    if card.get("can_run") and re.search(r"\bsend\b|\bask\b|\btype\b", body, re.I) and card.get("id") not in CONFIRM_PANEL_EXPLAINED:
+        out.append(CONFIRM_PANEL_HELP)
     if re.search(r"\bNotepad\b|\bExcel\b|\bLibreOffice\b", body):
         out.append("OTHER PROGRAMS: a step that needs a program other than QGIS and File Explorer: skip that step, say so in the note, and give the row Partial at best.")
     return out

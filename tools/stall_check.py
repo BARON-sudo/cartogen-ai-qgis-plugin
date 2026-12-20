@@ -9,9 +9,12 @@ L1 was answering its fifth prompt when it was skipped (the plugin's last request
 rows lost their verdict that way, and a SKIP also hid that the prompts HAD run. So the two limits are separate and honest:
   - stall    : nothing under the row's own output folder (the saved project, the plugin's per-request evidence, exported files) has changed for `stall` minutes: the tester is idle or waiting.
   - row limit: the row has been open for `row_max` minutes, active or not.
+When the last `give-up-after` rows in a row were all stalled with no request at all, the tester is gone (Haiku run 2026-12-20: E6, L1, L2, L3 and L4 each waited their 20 minutes, 105 minutes in all, while the
+desktop showed an e-mail program instead of QGIS), so results\\TESTER_GONE.txt is written and the supervisor stops the run instead of marking every remaining row SKIP one at a time.
 A row that sent requests to the plugin is recorded as PARTIAL (the program checks in REPORT.md judge the replies, see tools/reply_checks.py); one that sent none is a SKIP. Either way the
 note says the line was written by the supervisor, not the tester. Idempotent: a row that already has a result line is left alone."""
 import argparse
+import csv
 import json
 import os
 import sys
@@ -21,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smoke_cards as cards_mod
 
 ACTIVE_ROW = "ACTIVE_ROW.json"
+TESTER_GONE = "TESTER_GONE.txt"
 
 
 def _read_json(path):
@@ -82,11 +86,25 @@ def apply(results, decision, now):
                                       "finished": round(now, 1), "seconds": round(now - decision["started"], 1), "evidence_error": decision["reason"]})
 
 
+def tester_gone(results, give_up_after):
+    """True when the newest `give_up_after` result lines are all supervisor-written stalls that saw no request (0 = never). Pure apart from reads."""
+    if give_up_after <= 0:
+        return False
+    try:
+        with open(os.path.join(results, "RESULTS_GUI.csv"), encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+    except OSError:
+        return False
+    last = rows[-give_up_after:]
+    return len(last) == give_up_after and all(r.get("evidence_error") == "stalled" and r.get("status") == "SKIP" for r in last)
+
+
 def main(argv=None, clock=time.time):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("results")
     parser.add_argument("--stall-minutes", type=float, default=0)
     parser.add_argument("--row-max-minutes", type=float, default=0)
+    parser.add_argument("--give-up-after", type=int, default=0, help="stop the run after this many stalled rows in a row that saw no request (0 = off)")
     args = parser.parse_args(argv)
     now = clock()
     decision = decide(args.results, now, args.stall_minutes * 60, args.row_max_minutes * 60)
@@ -95,6 +113,11 @@ def main(argv=None, clock=time.time):
         return 0
     apply(args.results, decision, now)
     print(f"WROTE {decision['status']} for {decision['row']} ({decision['reason']}, {decision['requests']} request(s))")
+    if tester_gone(args.results, args.give_up_after):
+        with open(os.path.join(args.results, TESTER_GONE), "w", encoding="utf-8") as fh:
+            fh.write(f"The last {args.give_up_after} rows stalled with no chat request reaching the plugin: the tester stopped working (usage limit, a closed session, or another program in front of QGIS). "
+                     "The run was stopped so it does not wait out every remaining row. Rows without a result were not run: start the run again to continue.\n")
+        print("TESTER GONE")
     return 0
 
 

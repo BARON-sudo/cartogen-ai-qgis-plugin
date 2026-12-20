@@ -296,6 +296,18 @@ class TestTheDriver(unittest.TestCase):
         self.assertEqual(sc.load_results(self.results)["B2-y"]["note"], "n")
         self.assertTrue(Path(self.root, "RESULT.txt.other_row").exists())
 
+    def test_a_second_line_for_the_open_row_that_already_has_a_result_is_set_aside_so_the_row_is_never_listed_twice(self):
+        # Haiku run 2026-12-20: E3 was written twice nine seconds apart and RESULTS_GUI.csv listed it twice.
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("A1-x | SKIP | usage limit | first", encoding="utf-8")
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("A1-x | SKIP | usage limit, again | second", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(Path(self.results, "RESULTS_GUI.csv").read_text(encoding="utf-8").count("A1-x,"), 1)
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["note"], "usage limit")
+        self.assertTrue(Path(self.root, "RESULT.txt.duplicate").exists())
+
     def test_split_row_prefix(self):
         ids = ["A1-x", "B2-y"]
         self.assertEqual(rs.split_row_prefix("A1-x | PASS | n | o", ids), ("A1-x", "PASS | n | o"))

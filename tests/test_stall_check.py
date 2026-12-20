@@ -69,6 +69,32 @@ class TestStallCheck(unittest.TestCase):
         self.assertEqual(st.main(args, clock=lambda: START + 90 * 60), 0)
         self.assertEqual(Path(self.results, "RESULTS_GUI.csv").read_text(encoding="utf-8"), before)           # idempotent
 
+    def _stalled(self, row):
+        sc.append_result(self.results, {"row": row, "status": "SKIP", "note": "n", "started": 1, "finished": 2, "seconds": 1, "evidence_error": "stalled"})
+
+    def test_the_run_gives_up_after_two_stalled_rows_in_a_row_that_saw_no_request(self):
+        # Haiku run 2026-12-20: five rows in a row waited 20 minutes each for a tester that was no longer working.
+        self._stalled("E6-a")
+        self.assertFalse(st.tester_gone(self.results, 2))
+        self._stalled("L0-b")
+        self.assertTrue(st.tester_gone(self.results, 2))
+        self.assertFalse(st.tester_gone(self.results, 0))
+        sc.append_result(self.results, {"row": "L9-c", "status": "PASS", "note": "n", "started": 1, "finished": 2, "seconds": 1, "evidence_error": ""})
+        self.assertFalse(st.tester_gone(self.results, 2))                            # a row the tester did work on resets the count
+
+    def test_main_writes_the_tester_gone_file_only_when_asked_to(self):
+        self._stalled("E6-a")
+        args = [self.results, "--stall-minutes", "20", "--give-up-after", "2"]
+        st.main(args, clock=lambda: START + 21 * 60)
+        self.assertTrue(Path(self.results, "TESTER_GONE.txt").exists())
+        os.remove(os.path.join(self.results, "TESTER_GONE.txt"))
+        os.remove(os.path.join(self.results, "RESULTS_GUI.csv"))
+        self._stalled("E6-a")
+        os.remove(os.path.join(self.results, "ACTIVE_ROW.json"))
+        Path(self.results, "ACTIVE_ROW.json").write_text(json.dumps({"row": "L1-x", "started": START}), encoding="utf-8")
+        st.main([self.results, "--stall-minutes", "20"], clock=lambda: START + 21 * 60)
+        self.assertFalse(Path(self.results, "TESTER_GONE.txt").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

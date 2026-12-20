@@ -5,8 +5,9 @@
 #   -StallMinutes if nothing under the open row's output folder (project, plugin evidence, exports) changed for this long, tools\stall_check.py writes the row's result line, so the run moves on
 #   -RowMaxMinutes a row still open after this long gets its line written the same way, however busy it is
 #                 (a row that sent requests to the plugin is PARTIAL, one that sent none is SKIP; the 2026-12-20 run lost three rows to a SKIP written while the plugin was still answering)
+#   -GiveUpAfter  stop the run (QGIS closed, report written) when this many rows in a row stalled with no request at all: the tester is gone. 0 = off. Default 2 (the 2026-12-20 run waited 5 x 20 minutes)
 #   -MaxStarts    how many times QGIS may be started (the default 40 is the old value)
-param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$RowMaxMinutes = 0, [int]$MaxStarts = 40)
+param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$RowMaxMinutes = 0, [int]$MaxStarts = 40, [int]$GiveUpAfter = 2)
 $ErrorActionPreference = "Continue"
 $results = Join-Path $Pkg "results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
@@ -61,6 +62,7 @@ if (-not (Test-Path (Join-Path $results "crisis\RESULTS.csv"))) {
 $env:CARTOGEN_SMOKE_DIR = $Pkg
 for ($i = 1; $i -le $MaxStarts; $i++) {
     if (OverTime) { Log "time limit of $MaxMinutes minutes reached: stopping"; break }
+    if (Test-Path (Join-Path $results "TESTER_GONE.txt")) { Log "the tester has stopped working: not starting QGIS again"; break }
     $left = Unfinished
     if ($left.Count -eq 0) { Log "every runnable row has a result"; break }
     Log "starting QGIS, attempt $i, rows left: $($left.Count)"
@@ -77,8 +79,9 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
         if (($StallMinutes -gt 0 -or $RowMaxMinutes -gt 0) -and ($now - $lastCheck).TotalSeconds -ge 60) {
             $lastCheck = $now
             try {
-                $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\stall_check.py") $results --stall-minutes $StallMinutes --row-max-minutes $RowMaxMinutes 2>&1 | Out-String)
+                $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\stall_check.py") $results --stall-minutes $StallMinutes --row-max-minutes $RowMaxMinutes --give-up-after $GiveUpAfter 2>&1 | Out-String)
                 if ($said -match "WROTE") { Log ("STALL CHECK: " + (($said -split "`n" | Where-Object { $_ -match "WROTE" } | Select-Object -First 1).Trim())) }
+                if ($said -match "TESTER GONE") { Log "the tester has stopped working (see results\\TESTER_GONE.txt): closing QGIS and writing the report"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; break }
             } catch { Log "stall check failed: $($_.Exception.Message)" }
         }
         if (-not $checked -and ($now - $started).TotalSeconds -ge 90) {
