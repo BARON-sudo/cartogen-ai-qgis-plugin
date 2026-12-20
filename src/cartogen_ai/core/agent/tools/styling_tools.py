@@ -391,19 +391,6 @@ def _no_symbol_error(layer, layer_name):
     return None
 
 
-def _apply_ramp_colours(renderer, ramp):
-    """Colour a graduated renderer's ranges from `ramp` in Python (ramp sampled at i/(n-1)) instead of the native
-    updateColorRamp loop that crashed on a null symbol."""
-    last = max(len(renderer.ranges()) - 1, 1)
-    for i in range(len(renderer.ranges())):
-        symbol = renderer.ranges()[i].symbol()
-        if symbol is None:
-            continue
-        symbol = symbol.clone()
-        symbol.setColor(ramp.color(i / last))
-        renderer.updateRangeSymbol(i, symbol)
-
-
 def _default_opacity_for_geometry(geometry_type):
     """Polygon fills are the primary culprit for burying whatever's underneath
     them -- default those to a semi-transparent value. Point/line symbols
@@ -531,32 +518,23 @@ def apply_categorized_style(layer_name, field, opacity=None, palette=None):
         if default_symbol is None:
             return _no_symbol_error(layer, layer_name)
 
-        for val in unique_values:
+        # Categorical/nominal values (e.g. a governorate or type name) have no inherent order, so a DIVERGING ramp like
+        # "Spectral" is the wrong tool -- diverging ramps encode "how far above/below a midpoint", meaningless for
+        # unordered categories. A qualitative ColorBrewer ramp is designed to distinguish unordered categories.
+        style = QgsStyle.defaultStyle()
+        ramp = style.colorRamp("Set2") or style.colorRamp("Spectral")
+        # Each symbol is coloured as it is created, from the ramp sampled at i/(n-1) (what updateColorRamp did).
+        # Not renderer.updateColorRamp(): that native loop was the crash site above, and reading symbols back off
+        # renderer.categories() temporaries segfaulted in CI 2026-12-20 (a symbol outlives neither its copy nor owner).
+        values = list(unique_values)
+        last = max(len(values) - 1, 1)
+        for i, val in enumerate(values):
             sym = default_symbol.clone()
-            cat = QgsRendererCategory(val, sym, str(val))
-            categories.append(cat)
+            if ramp:
+                sym.setColor(ramp.color(i / last))
+            categories.append(QgsRendererCategory(val, sym, str(val)))
 
         renderer = QgsCategorizedSymbolRenderer(field, categories)
-        style = QgsStyle.defaultStyle()
-        # Categorical/nominal values (e.g. a governorate or type name) have no
-        # inherent order, so a DIVERGING ramp like "Spectral" (previously used
-        # here for everything) is the wrong tool -- diverging ramps encode
-        # "how far above/below a midpoint", which is meaningless for unordered
-        # categories, and can make unrelated categories look misleadingly
-        # similar or extreme. A qualitative ColorBrewer ramp is designed
-        # specifically for maximally distinguishing unordered categories.
-        ramp = style.colorRamp("Set2") or style.colorRamp("Spectral")
-        if ramp:
-            # Colour each category ourselves instead of renderer.updateColorRamp(): that native call walks every
-            # category symbol and was the crash site above. Same colours (ramp sampled at i/(n-1)), no native loop.
-            last = max(len(categories) - 1, 1)
-            for i in range(len(categories)):
-                sym = renderer.categories()[i].symbol()
-                if sym is None:
-                    continue
-                sym = sym.clone()
-                sym.setColor(ramp.color(i / last))
-                renderer.updateCategorySymbol(i, sym)
 
         cluster_matches = {}
         palette_warning = None
@@ -763,13 +741,18 @@ def apply_graduated_style(layer_name, field, mode="auto", opacity=None, cluster=
                 return {"error": breaks_error}
             bounds = [min(values), *sorted_breaks, max(values)]
             ranges = []
-            for lower, upper in itertools.pairwise(bounds):
+            # Each range symbol is coloured as it is created (ramp sampled at i/(n-1), what updateColorRamp did): the
+            # native updateColorRamp loop crashed QGIS on a null symbol (2026-12-19), and reading symbols back off
+            # renderer.ranges() temporaries segfaulted in CI (2026-12-20).
+            pairs = list(itertools.pairwise(bounds))
+            last = max(len(pairs) - 1, 1)
+            for i, (lower, upper) in enumerate(pairs):
                 label = f"{lower:,.2f} - {upper:,.2f}"
                 symbol = QgsSymbol.defaultSymbol(layer.geometryType()) if QgsSymbol else None
+                if symbol is not None and color_ramp:
+                    symbol.setColor(color_ramp.color(i / last))
                 ranges.append(QgsRendererRange(lower, upper, symbol, label))
             renderer = QgsGraduatedSymbolRenderer(field, ranges) if QgsGraduatedSymbolRenderer else None
-            if renderer and color_ramp:
-                _apply_ramp_colours(renderer, color_ramp)
             classes = len(ranges)
             method_label = "Manual (defined breaks)"
         else:
