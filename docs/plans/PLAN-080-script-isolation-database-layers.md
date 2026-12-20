@@ -26,3 +26,4 @@ Revert the pull request (back to the read-only flag). No setting and no stored d
 
 ## Status log
 - 2026-12-10: built. The offline tests pass, and the script-isolation suites (60 tests) pass. The live test runs in CI for the first time with this pull request. CI only; not hand-tested against a real database.
+- 2026-12-10: merged to main as #805 (17d1b91) on the owner's "merge once green"; CI green on the merged head. Awaiting hand row C42-script-db-copy on the next candidate; status stays in progress until then.

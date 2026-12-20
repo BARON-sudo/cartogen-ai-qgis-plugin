@@ -29,3 +29,4 @@ Revert the pull request. No setting, no data migration. A script that legitimate
 
 ## Status log
 - 2026-12-10: built in one pull request (AUD-25, AUD-27, AUD-28). The new tests fail on main at 1781c43 and pass with the change; full offline suite 7,969 tests OK. Schema snapshot updated for the two removed `confirmed` properties only (a deliberate removal). CI only; not hand-tested.
+- 2026-12-10: merged to main as #804 (3fc7653) on the owner's "merge once green"; CI green on the merged head. Awaiting hand row C41-audit-safety on the next candidate; status stays in progress until then.

@@ -23,3 +23,4 @@ Revert the pull request. No setting or stored data change.
 
 ## Status log
 - 2026-12-10: built. The two live tests run in the QGIS docker job (they are skipped offline here). The offline suite and ruff pass. CI only; not hand-tested.
+- 2026-12-10: merged to main as #806 (34ce896) on the owner's "merge once green"; CI green on the merged head. Awaiting hand row C43-attach-while-busy on the next candidate; status stays in progress until then.

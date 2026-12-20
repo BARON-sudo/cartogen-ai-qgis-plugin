@@ -372,7 +372,7 @@ no second copy to propagate this file to.
 
 Still unexplained (no code fix yet, need a live session): five Processing algorithms that stalled in the rc45 hand test, and the `grass:r.stream.extract` crash.
 
-## Found by the code audit of 2026-12-10 (open; owner decision needed before fixing)
+## Found by the code audit of 2026-12-10 (fixed on main in #804 to #807, CI only; hand rows C41 to C44 pending)
 
 Details, evidence and recommendations: `docs/AUDIT_2026-12-10.md`. IDs start at -3 because PR 802 files BUG-2026-12-10-2.
 
