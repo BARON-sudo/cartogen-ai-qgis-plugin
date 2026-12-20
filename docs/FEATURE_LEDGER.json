@@ -5145,6 +5145,118 @@
   ],
   "hand_verified": "not verified in a real QGIS session: offline tests with a fake QgsSettings only (CI-live runs the settings window tests)",
   "hand_row": "none: the settings window and a real profile would be needed; not available in the cloud"
+ },
+ {
+  "id": "hapi-join-finds-the-matching-code-field",
+  "feature": "fetch_hapi_data joins its figures to the boundary layer by the field that really holds HAPI's area codes. The field the model names is tried first; when it does not hold them, the layer's other text fields are searched (the OCHA COD-AB files carry a new-style code such as IRQ.001 in adm1_pcode and HAPI's IQG01 in adm1_srcid, checked on the real files of Iraq, Yemen, Lebanon, Syria and Ukraine), and as a last resort the areas are matched by name (accents, case and punctuation ignored, refused when two areas share a name). The result says which field and method were used and tells the model to say so; it never silently adds a table with no map",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/hapi_tools.py",
+   "tests/test_hapi_tools.py",
+   "tests/test_hapi_tools_live.py",
+   "docs/plans/PLAN-105-haiku-l1-l6-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_hapi_tools.py::TestBoundaryMatching::test_the_field_holding_the_most_codes_wins_and_a_listed_first_field_wins_a_tie",
+   "tests/test_hapi_tools.py::TestBoundaryMatching::test_names_are_matched_folded",
+   "tests/test_hapi_tools_live.py::TestHapiLayerLive::test_the_join_falls_back_to_the_srcid_field_when_the_named_code_field_holds_another_scheme",
+   "tests/test_hapi_tools_live.py::TestHapiLayerLive::test_with_no_code_scheme_in_common_the_join_is_by_name_and_says_so"
+  ],
+  "hand_verified": "Found in the Haiku L1-L6 run on Windows QGIS 4.2.3 (2026-12-20: Yemen and Iraq each added a table instead of a map). The fix is checked offline and by the live-QGIS CI job on layers shaped like the real COD-AB files; the real HDX files were read to confirm adm1_srcid equals HAPI's code for all five countries. Not yet re-run in desktop QGIS on Windows.",
+  "hand_row": "L4-iraq-health-access"
+ },
+ {
+  "id": "join-by-attribute-refuses-a-join-that-matches-nothing",
+  "feature": "join_by_attribute compares the two key fields before it joins: when no value of the target field appears in the join field it returns an error that shows example values of both and suggests another code field, and adds nothing; a partial join reports how many features matched and which values found no partner",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "tests/test_new_tools.py",
+   "docs/plans/PLAN-105-haiku-l1-l6-run-fixes.md"
+  ],
+  "guards": [
+   "tests/test_new_tools.py::TestNewTools::test_a_join_that_matches_nothing_is_refused_with_the_values_compared",
+   "tests/test_new_tools.py::TestNewTools::test_a_partial_join_reports_how_many_matched",
+   "tests/test_new_tools.py::TestNewTools::test_a_full_join_carries_no_warning"
+  ],
+  "hand_verified": "Found in the Haiku L4 run (2026-12-20: two joins matched nothing and still reported success). Checked offline with fake layers; the real native:joinattributestable path is unchanged. Not seen in desktop QGIS.",
+  "hand_row": "L4-iraq-health-access"
+ },
+ {
+  "id": "csv-export-sanitiser-reads-large-geometry-cells",
+  "feature": "export_to_csv's formula-injection pass reads the whole file back; it raises Python's csv cell limit for that read (a polygon's WKT is far over the default 131072 characters) and puts it back, so a boundary layer exports to CSV instead of failing after the file was written",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/export_tools.py",
+   "tests/test_export_csv_helpers.py"
+  ],
+  "guards": [
+   "tests/test_export_csv_helpers.py::TestCsvHelpers::test_sanitizer_reads_a_cell_over_the_default_csv_limit"
+  ],
+  "hand_verified": "Found in the Haiku L5 run on Windows (2026-12-20: Lebanon admin 1 to CSV failed with 'field larger than field limit (131072)'). Reproduced and fixed offline with a 40,000-vertex WKT cell.",
+  "hand_row": "L5-lebanon-health-access"
+ },
+ {
+  "id": "osm-credit-always-in-the-reply",
+  "feature": "when a tool in the turn returned the OpenStreetMap credit its ODbL licence requires (osm_attribution, from load_hdx_resource on a HOT export) and the final reply does not name 'OpenStreetMap contributors', the reply gets a data-credit line appended; a reply that already names them is left alone",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/services/response_guard.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "tests/test_response_guard.py"
+  ],
+  "guards": [
+   "tests/test_response_guard.py::TestOsmCredit::test_a_reply_without_the_wording_gets_the_credit_appended",
+   "tests/test_response_guard.py::TestOsmCredit::test_a_reply_that_already_names_the_contributors_is_left_alone"
+  ],
+  "hand_verified": "Found in the Haiku L4 and L5 runs (2026-12-20: the HOT load reply said 'HOT / OpenStreetMap via HDX' and never 'OpenStreetMap contributors'). Offline tests only; the orchestrator hook is one call after the existing failed-checks note. Not seen in desktop QGIS.",
+  "hand_row": "L4-iraq-health-access"
+ },
+ {
+  "id": "continuation-after-confirm-styles-and-gives-the-figures",
+  "feature": "the automatic follow-up turn after a confirmed step asks the model to style the layer when the request asked to show or map something and to give the figures the request asked for, and allows 'nothing left' only when both are already done, so a confirmed field calculation is not taken for the whole request",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "src/cartogen_ai/core/ui/reply_vocab.py",
+   "tests/test_continue_after_confirm.py"
+  ],
+  "guards": [
+   "tests/test_continue_after_confirm.py::TestContinuationPrompt::test_it_asks_for_the_style_and_the_figures_so_a_confirmed_step_is_not_taken_for_the_whole_request"
+  ],
+  "hand_verified": "NOT verified with a real model: the prompt text is pinned by a test; whether the model now styles and summarises needs a live run (the program check 'density figures per area' in REPORT.md reads it from the plugin's own record).",
+  "hand_row": "L4-iraq-health-access"
+ },
+ {
+  "id": "smoke-stall-by-activity-and-named-result-rows",
+  "feature": "the computer-use run's supervisor decides a stalled or over-long row by program (tools/stall_check.py): idle for 20 minutes or open for 50 writes PARTIAL when the plugin had received requests and SKIP when it had not, never while the row is still active; a result line names its row (ROW | STATUS | note | what you saw) and a leftover line from before a QGIS restart is never given to the row open now; REPORT.md carries reply checks made by program (tools/reply_checks.py: HOT credit wording, density figures per area, HAPI join with source and date)",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "tools/stall_check.py",
+   "tools/reply_checks.py",
+   "tools/row_driver.py",
+   "tools/row_setup.py",
+   "tools/supervisor.ps1",
+   "tools/analyze_smoke_run.py",
+   "tools/build_computer_use.py",
+   "tests/test_stall_check.py",
+   "tests/test_reply_checks.py",
+   "tests/test_row_setup.py"
+  ],
+  "guards": [
+   "tests/test_stall_check.py::TestStallCheck::test_an_active_row_is_left_alone_however_long_it_runs_under_the_row_limit",
+   "tests/test_stall_check.py::TestStallCheck::test_an_idle_row_that_sent_requests_is_partial_not_skipped",
+   "tests/test_row_setup.py::TestTheDriver::test_a_line_left_over_from_before_a_restart_that_names_no_row_is_set_aside_not_given_to_the_open_row",
+   "tests/test_reply_checks.py::TestReplyChecks::test_the_hot_reply_without_the_contributors_wording_fails_and_with_it_passes",
+   "tests/test_scenarios_package.py::ScenarioPackageTests::test_supervisor_limits_are_wired_and_program_rows_left_out"
+  ],
+  "hand_verified": "Found in the Haiku L1-L6 run on Windows (2026-12-20). The decision logic and the reply checks are Python and are tested offline; reply_checks was also run on that run's real evidence files and reproduced every failure the tester missed. The PowerShell call in tools/supervisor.ps1 is NOT verified (no Windows in the cloud).",
+  "hand_row": "none: needs a Windows run of the package"
  }
 ]
 }

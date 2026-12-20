@@ -206,7 +206,13 @@
       "url-fetch-pinned-to-vetted-address": "needs a DNS server that changes its answer between two lookups; the offline tests make the resolver do that against a real local server, which a person cannot reproduce by hand",
       "raw-diagnostics-private-and-structured-exceptions": "a folder location, file permissions and what an exception writes to the log; nothing a person looks at on a page, and the offline tests read the files and log lines directly",
       "wheel-carries-runtime-json-and-imagery-split": "a packaging rule for the Python wheel and the requirements files; the offline tests ask setuptools what it would copy, nobody installs it at a QGIS screen",
-    "model-scripts-switch-and-warn-default": "a settings switch and a default read from QGIS settings; the offline tests fake the settings object, and the settings window is exercised by the CI live job"
+    "model-scripts-switch-and-warn-default": "a settings switch and a default read from QGIS settings; the offline tests fake the settings object, and the settings window is exercised by the CI live job",
+    "hapi-join-finds-the-matching-code-field": "proved by the real-QGIS CI tests on layers shaped like the real COD-AB files; the live rows L1 and L4 of the crisis package re-check it with the program's reply checks",
+    "join-by-attribute-refuses-a-join-that-matches-nothing": "a refusal a person cannot provoke on purpose; offline tests with fake layers pin it",
+    "csv-export-sanitiser-reads-large-geometry-cells": "an internal read of a file the export just wrote; the offline test uses a 40,000-vertex cell",
+    "osm-credit-always-in-the-reply": "depends on what the model writes; the L-row program check 'HOT credit' reads the reply from the plugin's own record",
+    "continuation-after-confirm-styles-and-gives-the-figures": "depends on what the model writes; the L-row program check 'density figures per area' reads it from the plugin's own record",
+    "smoke-stall-by-activity-and-named-result-rows": "the test harness itself; checked offline and by reply_checks on a real run's files"
  },
  "ci_tool_rows": {
   "C42-script-db-copy": "the script sandbox refusal is a tool result",

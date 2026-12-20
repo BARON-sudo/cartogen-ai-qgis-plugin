@@ -26,7 +26,7 @@ SETUP_REQUEST = "SETUP_REQUEST.json"      # written by the autopilot runner: "se
 SETUP_DONE = "SETUP_DONE.json"            # the watcher's answer
 ACTIVE_ROW = "ACTIVE_ROW.json"            # the row the watcher has set up and that has no result line yet
 HARNESS_MODE = "AUTOPILOT_MODE"           # exists while the autopilot drives the rows: the watcher then sets up only on request
-SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for results\\RESULTS_GUI.csv writes one line here: STATUS | note | observations
+SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for results\\RESULTS_GUI.csv writes one line here: [ROW |] STATUS | note | observations
 SHORT_CARD = "CARD.md"                    # the card of the row that is open now, always at this one short path
 
 
@@ -234,6 +234,20 @@ def parse_short_result(text):
     return parts[0].upper(), " ".join(parts[1].split()), (parts[2] if len(parts) > 2 else "")
 
 
+def split_row_prefix(text, card_ids):
+    """'ROW | STATUS | note | observations' -> (row id, 'STATUS | note | observations'); (None, text) when the line starts with a status, as the old form did. A short row id the way
+    smoke_cards.canonical_row_id reads it is accepted. Pure.
+    Why the row is named (Haiku L5 run, 2026-12-20): QGIS crashed with the L5 verdict already written to RESULT.txt but not yet read; the next QGIS set L5 up again and took that line
+    two seconds later. It landed on the right row only because L5 happened to be the first unfinished one. A line that names its row cannot land on another."""
+    head, sep, rest = str(text or "").strip().partition("|")
+    head = head.strip()
+    if not sep or not head or head.upper() in ("PASS", "PARTIAL", "FAIL", "SKIP"):
+        return None, text
+    import smoke_cards                         # imported here, not at the top: smoke_cards imports this module's neighbours (see card_with_setup)
+    row = smoke_cards.canonical_row_id(head, card_ids)
+    return (row, rest.strip()) if row in list(card_ids) else (None, text)
+
+
 def next_row(cards, finished, only=()):
     """The first runnable card with no result line, in running order, or None. Pure."""
     for card in cards:
@@ -415,7 +429,7 @@ def card_with_setup(card, package, problems, root=None):
     text = smoke_cards.fill(smoke_cards.card_text(card), package, root=root)
     if problems:
         text += "\nTHE SCRIPT COULD NOT DO: " + "; ".join(problems) + ". If a step of the card depends on that, write SKIP with these words instead of working around it.\n"
-    return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  STATUS | note | what you did and saw   (STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
+    return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  ROW | STATUS | note | what you did and saw   (ROW is this row's id exactly as the card heading gives it; STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
 
 
 def show_layout_pages(package, row_id, problems):

@@ -41,19 +41,27 @@ class ScenarioPackageTests(unittest.TestCase):
 
     def test_prompt_has_limits_against_looping(self):
         text = self.read("HAIKU_PROMPT.md")
-        for phrase in ("35 minutes per row", "4 hours", "sent ONCE", "at most 2 times in a row", "do NOT fix it"):
+        for phrase in ("40 minutes per row", "5 hours", "sent ONCE", "at most 2 times in a row", "do NOT fix it"):
             self.assertIn(phrase, text)
         self.assertIn(text, self.read("FIRST_MESSAGE.txt"))
 
     def test_supervisor_limits_are_wired_and_program_rows_left_out(self):
         bat = self.read("RUN_EVERYTHING.bat")
-        self.assertRegex(bat, r"-MaxMinutes 240 -StallMinutes 40 -MaxStarts 8")
+        self.assertRegex(bat, r"-MaxMinutes 300 -StallMinutes 20 -RowMaxMinutes 50 -MaxStarts 8")
         names = self.z.namelist()
         self.assertFalse([n for n in names if n.endswith(("AGENT_RUN_ROWS.json", "RUN_HEADLESS.bat")) or "autopilot" in n.lower()])
         ps1 = self.read("tools/supervisor.ps1")
-        for token in ("$MaxMinutes", "$StallMinutes", "$MaxStarts", "AGENT_RUN_ROWS.json"):
+        for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "AGENT_RUN_ROWS.json", "stall_check.py"):
             self.assertIn(token, ps1)
         self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40\)", ps1))        # the default stays the old 40 for the full package
+
+    def test_the_stall_check_and_the_reply_checks_ship_and_the_report_uses_them(self):
+        names = self.z.namelist()
+        for tool in ("stall_check.py", "reply_checks.py", "analyze_smoke_run.py"):
+            self.assertIn(f"{self.top}/tools/{tool}", names)
+        self.assertIn("import reply_checks", self.read("tools/analyze_smoke_run.py"))
+        self.assertIn("Reply checks made by the program", self.read("README.txt"))
+        self.assertIn("stall_check.py", self.read("tools/supervisor.ps1"))
 
 
 if __name__ == "__main__":

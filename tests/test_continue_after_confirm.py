@@ -34,6 +34,13 @@ class TestContinuationPrompt(unittest.TestCase):
         self.assertIn("Do not repeat it", text)
         self.assertTrue(text.endswith("write it, then style it"))
 
+    def test_it_asks_for_the_style_and_the_figures_so_a_confirmed_step_is_not_taken_for_the_whole_request(self):
+        # Haiku L4 run 2026-12-20: the follow-up said "already updated, do not repeat" and stopped: no styled map, no counts per governorate.
+        text = rv.continuation_prompt("Count the clinics per area and show them as a density map", "field_calculator", "18 features updated")
+        self.assertIn("style the layer now", text)
+        self.assertIn("give them in your reply", text)
+        self.assertNotIn("if nothing is left", text)
+
     def test_the_budget_is_small(self):
         self.assertLessEqual(rv.MAX_CONTINUATIONS, 3)
 

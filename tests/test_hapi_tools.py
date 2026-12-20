@@ -222,5 +222,26 @@ class TestNetworkPhase(unittest.TestCase):
         self.assertEqual(h.network_phase_with(boom, "population", "SDN")["error"], "HAPI answered HTTP 500.")
 
 
+class TestBoundaryMatching(unittest.TestCase):
+    """The pure half of the boundary join. Real data behind it (2026-12-20): the OCHA COD-AB Iraq admin 1 file has adm1_pcode IRQ.001 and adm1_srcid IQG01, and HAPI says IQG01."""
+
+    def test_names_compare_without_accents_case_or_punctuation(self):
+        self.assertEqual(h.fold_name("Al-Sulaymaniyah"), h.fold_name("AL SULAYMANIYAH"))
+        self.assertEqual(h.fold_name("Hamdâniya"), h.fold_name("hamdaniya"))
+        self.assertEqual(h.fold_name(None), "")
+
+    def test_the_field_holding_the_most_codes_wins_and_a_listed_first_field_wins_a_tie(self):
+        wanted = {"IQG01", "IQG02", "IQG03"}
+        fields = [("layer", "adm1_pcode", {"IRQ.001", "IRQ.002", "IRQ.003"}), ("layer", "adm1_srcid", {"IQG01", "IQG02", "IQG03"}), ("layer", "other", {"IQG01"})]
+        self.assertEqual(h.best_field_match(fields, wanted), ("layer", "adm1_srcid", 3))
+        tie = [("layer", "first", {"IQG01"}), ("layer", "second", {"IQG01"})]
+        self.assertEqual(h.best_field_match(tie, wanted), ("layer", "first", 1))
+        self.assertEqual(h.best_field_match([], wanted), (None, None, 0))
+
+    def test_names_are_matched_folded(self):
+        fields = [("layer", "adm1_name", {"Al-Anbar", "Ninewa"})]
+        self.assertEqual(h.best_field_match(fields, ["Al Anbar", "NINEWA", "Duhok"], fold=True), ("layer", "adm1_name", 2))
+
+
 if __name__ == "__main__":
     unittest.main()

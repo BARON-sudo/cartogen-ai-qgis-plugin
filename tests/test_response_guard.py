@@ -389,3 +389,25 @@ class TestExternalTextNote(unittest.TestCase):
         self.assertEqual(rg.mark_external_text("buffer_layer", {"success": True}), {"success": True})
         self.assertEqual(rg.mark_external_text("search_web", {"error": "x"}), {"error": "x"})
         self.assertEqual(rg.mark_external_text("search_web", "text"), "text")
+
+
+class TestOsmCredit(unittest.TestCase):
+    """Haiku L4/L5 run 2026-12-20: the loader returned the ODbL credit and the reply said only "HOT / OpenStreetMap via HDX"."""
+    CREDIT = "Contains data from OpenStreetMap contributors, licensed under the Open Database License (ODbL) 1.0; exported by the Humanitarian OpenStreetMap Team (HOT)"
+    CALLS = (("load_hdx_resource", {"dataset": "x"}, {"success": True, "osm_attribution": CREDIT}), ("get_layers", {}, [{"name": "a"}]))
+
+    def test_the_credit_is_collected_once_from_successful_results_only(self):
+        self.assertEqual(rg.osm_credits(self.CALLS + self.CALLS), [self.CREDIT])
+        self.assertEqual(rg.osm_credits([("load_hdx_resource", {}, {"error": "x", "osm_attribution": self.CREDIT})]), [])
+        self.assertEqual(rg.osm_credits(None), [])
+
+    def test_a_reply_without_the_wording_gets_the_credit_appended(self):
+        text = rg.apply_osm_credit_note("Loaded 1,392 facilities. Source: HOT / OpenStreetMap via HDX.", rg.osm_credits(self.CALLS))
+        self.assertTrue(text.startswith("Loaded 1,392 facilities."))
+        self.assertIn("OpenStreetMap contributors", text)
+        self.assertIn("ODbL", text)
+
+    def test_a_reply_that_already_names_the_contributors_is_left_alone(self):
+        reply = "Data (c) OpenStreetMap contributors, ODbL 1.0, exported by HOT."
+        self.assertEqual(rg.apply_osm_credit_note(reply, rg.osm_credits(self.CALLS)), reply)
+        self.assertEqual(rg.apply_osm_credit_note("fine", []), "fine")

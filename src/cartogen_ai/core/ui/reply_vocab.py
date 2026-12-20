@@ -181,8 +181,13 @@ def user_message_source(text, restored=False, job_running=False, staged=None):
 
 
 def continuation_prompt(original_request, tool_name, summary):
-    """The text of the follow-up turn sent after a confirmed step finished."""
-    return (f"{CONTINUATION_MARKER} The step `{tool_name}` I just confirmed has finished: {summary}. "
-            f"Do not repeat it. Look at my original request below and carry out whatever part of it is still not done; "
-            f"if nothing is left, reply with one short sentence saying so.\n\nOriginal request: {original_request}")
+    """The text of the follow-up turn sent after a confirmed step finished.
 
+    Haiku L4 run (2026-12-20): after the confirmed density field the follow-up answered "already updated ... you told me not to repeat it" and stopped, so the map was never styled and the
+    reply never gave the counts per governorate. The old wording ("if nothing is left, reply with one short sentence") let the model treat "the confirmed step is done" as "the request is
+    done". The request is only done when what it asked to SEE is on the map and its figures are in a reply, so both are asked for by name."""
+    return (f"{CONTINUATION_MARKER} The step `{tool_name}` I just confirmed has finished: {summary}. "
+            f"Do not repeat it. Look at my original request below and carry out whatever part of it is still not done: "
+            f"if it asked to show, map or style something, style the layer now; if it asked for counts or figures, "
+            f"read them from the layer and give them in your reply (a short table per area, with the total and the lowest and highest). "
+            f"Only if the layer is already styled and the figures are already in an earlier reply may you answer with one short sentence.\n\nOriginal request: {original_request}")

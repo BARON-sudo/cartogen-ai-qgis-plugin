@@ -488,3 +488,27 @@ def apply_failed_checks_note(final_text, failed):
         return final_text
     lines = [f"- {tool}: {detail}" for tool, detail in missing[:5]]
     return (final_text or "") + "\n\n\u26a0\ufe0f A result check failed in this request, and the answer above does not say so:\n" + "\n".join(lines)
+
+
+def osm_credits(calls):
+    """The OpenStreetMap credit lines the tools of this turn handed back (`osm_attribution` in a successful result), each once, in order. `calls` is the turn's (name, args, result) list.
+    Pure; tolerates None and results that are not dicts."""
+    found = []
+    for call in calls or []:
+        result = call[2] if len(call) > 2 else None
+        text = result.get("osm_attribution") if isinstance(result, dict) and not result.get("error") else None
+        if isinstance(text, str) and text.strip() and text.strip() not in found:
+            found.append(text.strip())
+    return found
+
+
+def apply_osm_credit_note(final_text, credit_lines):
+    """`final_text` with the OpenStreetMap credit appended when the reply loaded or used OSM data but does not name "OpenStreetMap contributors", or unchanged.
+    Why (Haiku L4/L5 run, 2026-12-20): load_hdx_resource returned the credit its licence (ODbL 1.0) requires, and the model's reply said only "HOT / OpenStreetMap via HDX", so the person who
+    exports or shares the layer next never saw the wording. A reply that already names the contributors is left alone. Deterministic, no extra model call."""
+    if not credit_lines:
+        return final_text
+    if "openstreetmap contributors" in (final_text or "").lower():
+        return final_text
+    return (final_text or "") + "\n\n\U0001F4CC Data credit (required by the ODbL licence of this OpenStreetMap data): " + " ".join(credit_lines)
+

@@ -89,29 +89,53 @@ class RowDriver:
                     fh.write(text)
 
     def _ingest_short_result(self):
-        """A tester that cannot write results/RESULTS_GUI.csv (a long path) writes one line into <short root>\\RESULT.txt; it becomes the row's result line, once."""
+        """A tester that cannot write results/RESULTS_GUI.csv (a long path) writes one line into <short root>\\RESULT.txt; it becomes the row's result line, once.
+        The line is 'ROW | STATUS | note | observations' (the old 'STATUS | note | observations' still works). Which row it belongs to is never guessed from what is open now:
+          - a line that names a row is recorded under THAT row (when it has no result yet), whatever row is open;
+          - a line that names none is taken only if the file was written after the open row was set up; an older one is a leftover from before a QGIS restart and is set aside as RESULT.txt.stale.
+        Why (Haiku L5 run, 2026-12-20): QGIS crashed with the L5 verdict written but unread; the next QGIS set L5 up again and took the line two seconds later, as 'L5 took 3.0 seconds'."""
         path = os.path.join(self.root, row_setup.SHORT_RESULT)
         if not os.path.isfile(path) or self.active is None:
             return
         try:
             with open(path, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
+            written = os.path.getmtime(path)
         except OSError:
             return
-        parsed = row_setup.parse_short_result(text)
+        card_ids = [c["id"] for c in self.cards]
+        named, body = row_setup.split_row_prefix(text, card_ids)
+        parsed = row_setup.parse_short_result(body)
         if parsed is None:
             if text.strip():
-                self.log(f"row driver: RESULT.txt is not in the form STATUS | note | observations: {text.strip()[:120]!r}")
+                self.log(f"row driver: RESULT.txt is not in the form ROW | STATUS | note | observations: {text.strip()[:120]!r}")
             return
         status, note, observations = parsed
-        row = self.active["card"]["id"]
+        active_row, started = self.active["card"]["id"], self.active["started"]
+        row = named or active_row
+        if named is None and written < started - 1:
+            self._set_aside(path, ".stale", f"RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
+            return
+        if row != active_row and row in cards_mod.finished_rows(self.results):
+            self._set_aside(path, ".other_row", f"RESULT.txt names {row}, which already has a result; set aside")
+            return
+        after_restart = row == active_row and written < started - 1
         folder = os.path.join(self.results, "evidence", row)
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "observations.txt"), "w", encoding="utf-8") as fh:
             fh.write((observations or note) + "\n")
-        now = self.clock()
-        cards_mod.append_result(self.results, {"row": row, "status": status, "note": note, "started": round(self.active["started"], 1), "finished": round(now, 1),
-                                               "seconds": round(now - self.active["started"], 1), "evidence_error": ""})
+        if row == active_row and not after_restart:
+            began = ended = None
+        else:                                                      # the real start of that work is not known: only when the line was written
+            began = ended = written
+        began, ended = (started, self.clock()) if began is None else (began, ended)
+        cards_mod.append_result(self.results, {"row": row, "status": status, "note": note, "started": round(began, 1), "finished": round(ended, 1), "seconds": round(ended - began, 1),
+                                               "evidence_error": "recorded_after_restart" if after_restart else ""})
         with contextlib.suppress(OSError):
             os.replace(path, path + ".done")
-        self.log(f"row driver: result for {row} taken from RESULT.txt: {status}")
+        self.log(f"row driver: result for {row} taken from RESULT.txt: {status}" + (" (written before the restart; the screen evidence is of the restarted row)" if after_restart else ""))
+
+    def _set_aside(self, path, suffix, message):
+        with contextlib.suppress(OSError):
+            os.replace(path, path + suffix)
+        self.log(f"row driver: {message}")

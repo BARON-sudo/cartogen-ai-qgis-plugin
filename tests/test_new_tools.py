@@ -76,6 +76,19 @@ class _FakeLayer:
         return list(range(count))
 
 
+class _FakeKeyLayer(_FakeLayer):
+    """A _FakeLayer that holds real rows, so the join's key-overlap check has something to read."""
+    def __init__(self, field_names, rows):
+        super().__init__(field_names, feature_count=len(rows))
+        self._rows = rows
+
+    def uniqueValues(self, idx):
+        return list({r[self._fields[idx].name()] for r in self._rows})
+
+    def getFeatures(self):
+        return iter(self._rows)
+
+
 class TestNewTools(unittest.TestCase):
     def test_sql_read_only_guard(self):
         bad_res = execute_read_only_sql("DROP TABLE users;")
@@ -175,6 +188,46 @@ class TestNewTools(unittest.TestCase):
 
         res = join_by_attribute("target_layer", "join_layer", target_field="id", join_field="ref_id")
         self.assertIn("cardinality_warning", res)
+
+    @patch("cartogen_ai.core.agent.tools.vector_tools.QGIS_AVAILABLE", True)
+    @patch("cartogen_ai.core.agent.tools.vector_tools._find_layer_by_name")
+    @patch("cartogen_ai.core.agent.tools.vector_tools._run_and_add")
+    def test_a_join_that_matches_nothing_is_refused_with_the_values_compared(self, mock_run, mock_find):
+        # Haiku L4 run 2026-12-20: adm1_pcode "IRQ.001" against HAPI's "IQG01" matched nothing, yet the join reported success and the map filled with "No data".
+        target = _FakeKeyLayer(["adm1_pcode"], [{"adm1_pcode": "IRQ.001"}, {"adm1_pcode": "IRQ.002"}])
+        join_layer = _FakeKeyLayer(["code"], [{"code": "IQG01"}, {"code": "IQG02"}])
+        mock_find.side_effect = lambda name: {"target_layer": target, "join_layer": join_layer}[name]
+        res = join_by_attribute("target_layer", "join_layer", target_field="adm1_pcode", join_field="code")
+        self.assertIn("matches nothing", res["error"])
+        self.assertIn("IRQ.001", res["error"])
+        self.assertIn("IQG01", res["error"])
+        self.assertIn("adm1_srcid", res["error"])
+        mock_run.assert_not_called()
+
+    @patch("cartogen_ai.core.agent.tools.vector_tools.QGIS_AVAILABLE", True)
+    @patch("cartogen_ai.core.agent.tools.vector_tools._find_layer_by_name")
+    @patch("cartogen_ai.core.agent.tools.vector_tools._run_and_add")
+    def test_a_partial_join_reports_how_many_matched(self, mock_run, mock_find):
+        target = _FakeKeyLayer(["code"], [{"code": "A"}, {"code": "B"}, {"code": "C"}])
+        join_layer = _FakeKeyLayer(["code"], [{"code": "A"}, {"code": "B"}])
+        mock_find.side_effect = lambda name: {"target_layer": target, "join_layer": join_layer}[name]
+        mock_run.return_value = {"success": True, "layer_name": "target_layer_attrjoined"}
+        res = join_by_attribute("target_layer", "join_layer", target_field="code", join_field="code")
+        self.assertEqual(res["features_matched"], 2)
+        self.assertIn("1 of 3", res["unmatched_warning"])
+        self.assertIn("C", res["unmatched_warning"])
+
+    @patch("cartogen_ai.core.agent.tools.vector_tools.QGIS_AVAILABLE", True)
+    @patch("cartogen_ai.core.agent.tools.vector_tools._find_layer_by_name")
+    @patch("cartogen_ai.core.agent.tools.vector_tools._run_and_add")
+    def test_a_full_join_carries_no_warning(self, mock_run, mock_find):
+        rows = [{"code": "A"}, {"code": "B"}]
+        target, join_layer = _FakeKeyLayer(["code"], rows), _FakeKeyLayer(["code"], rows)
+        mock_find.side_effect = lambda name: {"target_layer": target, "join_layer": join_layer}[name]
+        mock_run.return_value = {"success": True, "layer_name": "target_layer_attrjoined"}
+        res = join_by_attribute("target_layer", "join_layer", target_field="code", join_field="code")
+        self.assertEqual(res["features_matched"], 2)
+        self.assertNotIn("unmatched_warning", res)
 
     def test_detect_geometry_fields_lat_lon(self):
         self.assertEqual(

@@ -24,6 +24,24 @@ def _boundaries(name="SDN admin1", codes=("SD01", "SD02", "SD03")):
     return layer
 
 
+def _cod_ab_boundaries(name="IRQ_ADM1_boundary_hdx", count=3):
+    """The shape of an OCHA COD-AB admin 1 file as HDX serves it in 2026: adm1_pcode is the new ISO3.NNN code, adm1_srcid keeps the code HAPI uses (checked against the real Iraq file)."""
+    layer = QgsVectorLayer("Polygon?crs=EPSG:4326&field=adm1_pcode:string(10)&field=adm1_name:string(40)&field=adm1_srcid:string(10)", name, "memory")
+    feats = []
+    for i in range(count):
+        f = QgsFeature(layer.fields())
+        f.setGeometry(QgsGeometry.fromWkt(f"POLYGON(({i} 0, {i + 1} 0, {i + 1} 1, {i} 1, {i} 0))"))
+        f.setAttributes([f"IRQ.00{i + 1}", ["Al-Anbar", "Al-Sulaymaniyah", "Ninewa"][i], f"IQG0{i + 1}"])
+        feats.append(f)
+    layer.dataProvider().addFeatures(feats)
+    QgsProject.instance().addMapLayer(layer)
+    return layer
+
+
+def _idp_result(codes=("IQG01", "IQG02", "IQG03"), names=("Al-Anbar", "Al-Sulaymaniyah", "Ninewa")):
+    return _result(theme="idps", country="IRQ", label="Internally displaced people", primary="idps", areas={c: {"name": n, "idps": 1000.0 * (i + 1)} for i, (c, n) in enumerate(zip(codes, names, strict=True))})
+
+
 def _result(**kw):
     base = {"success": True, "theme": "food_security", "kind": "area", "country": "SDN", "label": "Food insecurity (IPC phase 3+)", "primary": "people_ipc3plus", "requested_level": 1,
             "actual_level": 1, "rolled_up": False, "rows_read": 9, "truncated": False, "period_start": "2026-02-01", "period_end": "2026-05-31",
@@ -56,6 +74,40 @@ class TestHapiLayerLive(unittest.TestCase):
         self.assertEqual(layer.renderer().type(), "graduatedSymbol")
         self.assertIn("OBSERVED", layer.customProperty(CONFIDENCE_PROPERTY_KEY))
         self.assertEqual(res["sources"][0]["dataset"], "Sudan: IPC")
+
+    def test_the_join_falls_back_to_the_srcid_field_when_the_named_code_field_holds_another_scheme(self):
+        # Haiku L4/L1 run 2026-12-20: boundary_code_field=adm1_pcode ("IRQ.001") never matched HAPI's "IQG01", so a table with no map was added.
+        from cartogen_ai.core.agent.tools.hapi_tools import add_hapi_layer_main_thread_phase
+        _cod_ab_boundaries()
+        res = add_hapi_layer_main_thread_phase(_idp_result(), boundary_layer="IRQ_ADM1_boundary_hdx", boundary_code_field="adm1_pcode")
+        self.assertEqual((res["joined_to"], res["join_field"], res["join_method"], res["areas_matched"], res["features"]), ("IRQ_ADM1_boundary_hdx", "adm1_srcid", "area code", 3, 3))
+        self.assertIn("adm1_srcid", res["join_note"])
+        layer = QgsProject.instance().mapLayersByName(res["layer_name"])[0]
+        self.assertTrue(layer.isSpatial())
+        self.assertEqual({f["code"]: f["idps"] for f in layer.getFeatures()}, {"IQG01": 1000.0, "IQG02": 2000.0, "IQG03": 3000.0})
+
+    def test_with_no_code_scheme_in_common_the_join_is_by_name_and_says_so(self):
+        from cartogen_ai.core.agent.tools.hapi_tools import add_hapi_layer_main_thread_phase
+        layer = _cod_ab_boundaries()
+        layer.startEditing()
+        idx = layer.fields().indexOf("adm1_srcid")
+        for f in layer.getFeatures():
+            layer.changeAttributeValue(f.id(), idx, None)
+        layer.commitChanges()
+        res = add_hapi_layer_main_thread_phase(_idp_result(names=("Al Anbar", "AL-SULAYMANIYAH", "Ninewa")), boundary_layer="IRQ_ADM1_boundary_hdx", boundary_code_field="adm1_pcode")
+        self.assertEqual((res["join_method"], res["join_field"], res["features"]), ("area name", "adm1_name", 3))
+        self.assertIn("by NAME", res["join_note"])
+        self.assertTrue(QgsProject.instance().mapLayersByName(res["layer_name"])[0].isSpatial())
+
+    def test_a_name_join_is_refused_when_two_areas_share_a_name(self):
+        from cartogen_ai.core.agent.tools.hapi_tools import add_hapi_layer_main_thread_phase
+        layer = _cod_ab_boundaries()
+        layer.startEditing()
+        for f in layer.getFeatures():
+            layer.changeAttributeValue(f.id(), layer.fields().indexOf("adm1_srcid"), None)
+        layer.commitChanges()
+        res = add_hapi_layer_main_thread_phase(_idp_result(names=("Ninewa", "Ninewa", "Al-Anbar")))
+        self.assertIsNone(res["joined_to"])
 
     def test_with_no_matching_boundaries_a_table_is_added_and_the_reply_says_how_to_get_a_map(self):
         from cartogen_ai.core.agent.tools.hapi_tools import add_hapi_layer_main_thread_phase

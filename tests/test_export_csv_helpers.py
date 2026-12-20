@@ -33,6 +33,24 @@ class TestCsvHelpers(unittest.TestCase):
             rows = list(csv.reader(f))
         self.assertEqual(rows[1][0], "'=cmd")
 
+    def test_sanitizer_reads_a_cell_over_the_default_csv_limit(self):
+        # Haiku L5 run 2026-12-20: a polygon's WKT in the geometry column is far over csv's default 131072-character cell limit; the sanitiser used to fail with
+        # "field larger than field limit (131072)" after the export had already succeeded. The geometry column is left alone and the string column is still sanitised.
+        wkt = "POLYGON ((" + ", ".join(f"{i} {i}" for i in range(40000)) + "))"
+        self.assertGreater(len(wkt), csv.field_size_limit())
+        path = self._tmp(f"WKT,name\n\"{wkt}\",=cmd\n".encode())
+        before = csv.field_size_limit()
+        self.assertIsNone(et._sanitize_csv_formula_injection(path, {"name"}))
+        self.assertEqual(csv.field_size_limit(), before, "the module-wide csv limit must be put back")
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            csv.field_size_limit(10**7)
+            try:
+                rows = list(csv.reader(f))
+            finally:
+                csv.field_size_limit(before)
+        self.assertEqual(rows[1][0], wkt)
+        self.assertEqual(rows[1][1], "'=cmd")
+
     def test_geometry_option(self):
         self.assertEqual(et._csv_geometry_option(True), "AS_XY")
         self.assertEqual(et._csv_geometry_option(True, wkt_geometry=True), "AS_WKT")

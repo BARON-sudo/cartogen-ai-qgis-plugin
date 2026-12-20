@@ -2,9 +2,11 @@
 #   1. the program-checked rows (no agent), 2. QGIS with the evidence watcher, restarted up to 40 times while rows are still unfinished, 3. the report.
 # Limits so an unattended run can never loop for ever (added 2026-12-19 for the L1-L6 package; 0 = off, the old behaviour):
 #   -MaxMinutes   stop the whole run after this many minutes (QGIS is closed, the report is still written)
-#   -StallMinutes if no new result line and no new row appeared for this long, the supervisor writes a SKIP line for the open row itself, so the run moves on
+#   -StallMinutes if nothing under the open row's output folder (project, plugin evidence, exports) changed for this long, tools\stall_check.py writes the row's result line, so the run moves on
+#   -RowMaxMinutes a row still open after this long gets its line written the same way, however busy it is
+#                 (a row that sent requests to the plugin is PARTIAL, one that sent none is SKIP; the 2026-12-20 run lost three rows to a SKIP written while the plugin was still answering)
 #   -MaxStarts    how many times QGIS may be started (the default 40 is the old value)
-param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$MaxStarts = 40)
+param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$RowMaxMinutes = 0, [int]$MaxStarts = 40)
 $ErrorActionPreference = "Continue"
 $results = Join-Path $Pkg "results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
@@ -67,20 +69,17 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
     if (Test-Path $startLog) { $mark = @(Get-Content $startLog).Count }
     $p = Start-Process -FilePath (Join-Path $qgis "bin\qgis-bin.exe") -ArgumentList @("--code", "`"$Pkg\tools\smoke_watch_start.py`"", "`"$Pkg\3_test_files\smoke_start.qgz`"") -PassThru -WindowStyle Maximized
     $started = Get-Date; $checked = $false; $lastShot = Get-Date; $lines = ResultLines
-    $lastProgress = Get-Date; $activeFile = Join-Path $results "ACTIVE_ROW.json"; $activeSeen = ""
+    $lastCheck = Get-Date
     while (-not $p.WaitForExit(2000)) {
         $now = Get-Date
         if (OverTime) { Log "time limit of $MaxMinutes minutes reached: closing QGIS"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; break }
-        $activeNow = ""; if (Test-Path $activeFile) { $activeNow = (Get-Item $activeFile).LastWriteTimeUtc.Ticks.ToString() }
-        if ($activeNow -ne $activeSeen) { $activeSeen = $activeNow; $lastProgress = $now }
-        if ($StallMinutes -gt 0 -and $activeNow -ne "" -and ($now - $lastProgress).TotalMinutes -ge $StallMinutes) {
+        # Once a minute, outside QGIS: has the open row stalled or run out of time? The decision (and the result line) is made by tools\stall_check.py, which is unit-tested; this only calls it.
+        if (($StallMinutes -gt 0 -or $RowMaxMinutes -gt 0) -and ($now - $lastCheck).TotalSeconds -ge 60) {
+            $lastCheck = $now
             try {
-                $row = (Get-Content $activeFile -Raw | ConvertFrom-Json).row
-                $note = "stalled: no result for $StallMinutes minutes (written by the supervisor, not the tester)"
-                Add-Content -Path (Join-Path $results "RESULTS_GUI.csv") -Value ('{0},SKIP,"{1}",,,,stalled' -f $row, $note)
-                Log "STALL: wrote SKIP for $row after $StallMinutes minutes with no result"
-            } catch { Log "stall breaker failed: $($_.Exception.Message)" }
-            $lastProgress = $now
+                $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\stall_check.py") $results --stall-minutes $StallMinutes --row-max-minutes $RowMaxMinutes 2>&1 | Out-String)
+                if ($said -match "WROTE") { Log ("STALL CHECK: " + (($said -split "`n" | Where-Object { $_ -match "WROTE" } | Select-Object -First 1).Trim())) }
+            } catch { Log "stall check failed: $($_.Exception.Message)" }
         }
         if (-not $checked -and ($now - $started).TotalSeconds -ge 90) {
             $checked = $true
@@ -88,7 +87,7 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
             if (@($fresh | Where-Object { $_ -like "*watcher running*" }).Count -eq 0) { Log "WARNING: QGIS has run 90 s but the evidence watcher did not report that it was running; read results\watcher.log and results\dock_errors.txt" } else { Log "the card dock reported that it was shown" }
         }
         $now2 = ResultLines
-        if ($now2 -ne $lines) { $lines = $now2; $lastShot = $now; $lastProgress = $now; Capture "row_change" }
+        if ($now2 -ne $lines) { $lines = $now2; $lastShot = $now; Capture "row_change" }
         elseif (($now - $lastShot).TotalSeconds -ge 60) { $lastShot = $now; Capture "timer" }
     }
     Log "QGIS exited, code $($p.ExitCode)"

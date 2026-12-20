@@ -706,3 +706,4 @@ Newest last. One line per status change; written by `tools/master_list.py set`.
 - 2026-12-16: AP-1 Not started -> In progress. 2026-12-16: PLAN-085 and tools/autopilot written, 60+ offline tests; first real Windows run (two-row trial) needs the ANTHROPIC_API_KEY on the PC, see docs/AUTOPILOT.md
 - 2026-12-16: AP-1 In progress -> In progress. 2026-12-16: CLI only (Alaa): Haiku/API path removed, the same recovery net wraps every Codex/Gemini call; first real Windows run still needs a signed-in CLI on the PC (docs/AUTOPILOT.md)
 - 2026-12-17: AFTER-1 Not started -> Not started. recorded 2026-12-17
+- 2026-12-20: LR-16 In progress -> In progress. 2026-12-20: PLAN-105: the supervisor's stall timer is now activity-based (tools/stall_check.py), result lines name their row, REPORT.md has program reply checks; PowerShell call not run on Windows yet
