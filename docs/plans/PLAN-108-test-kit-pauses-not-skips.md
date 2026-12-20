@@ -32,3 +32,4 @@ Revert the pull request. Without a revert: `-SkipModelCheck` on the supervisor l
 
 ## Status log
 - 2026-12-20: causes read from the run's claude.ai chat ("Cartogen AI rc22 smoke test") and PLAN-106; kit changes and offline tests written on branch claude/test-kit-no-setup-skips; offline kit tests and ruff pass. Nothing run on Windows yet.
+- 2026-12-20: merged as PR #882. A self-audit of the rebuilt rerun package found gaps (A2 changing the connection, the report written before the last row's evidence, run and row limits too short); fixed in PLAN-109.

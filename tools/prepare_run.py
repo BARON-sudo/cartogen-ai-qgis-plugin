@@ -8,10 +8,30 @@ import json
 import os
 import shutil
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import row_setup  # noqa: E402
 import smoke_cards as cards_mod  # noqa: E402
+
+LEFTOVERS = ("RESULT.txt", "RESULT.txt.done", "RESULT.txt.stale", "RESULT.txt.duplicate", "RESULT.txt.other_row", "CARD.md")
+
+
+def set_aside_leftovers(root, stamp):
+    """Moves the result and card files an EARLIER package left in the short folder into <root>\\old_<stamp>. PLAN-109 F6 (audit row 18): the folder (C:\\rc21test) is shared by every
+    package, and a RESULT.txt line from an older run that names one of this run's rows was recorded for it at the first look. Returns the names moved. Pure apart from files."""
+    moved = []
+    if not os.path.isdir(root):
+        return moved
+    for name in LEFTOVERS:
+        path = os.path.join(root, name)
+        if os.path.isfile(path):
+            target = os.path.join(root, f"old_{stamp}")
+            os.makedirs(target, exist_ok=True)
+            shutil.move(path, os.path.join(target, name))
+            moved.append(name)
+    return moved
 
 
 def make_row_copies(package_dir, cards):
@@ -35,6 +55,7 @@ def make_row_copies(package_dir, cards):
 def prepare(package_dir):
     package_dir = os.path.abspath(package_dir)
     results = os.path.join(package_dir, "results")
+    first_run = not os.path.isfile(os.path.join(results, "RESULTS_GUI.csv"))
     os.makedirs(results, exist_ok=True)
     with open(os.path.join(package_dir, "cards.json"), encoding="utf-8") as fh:
         cards = json.load(fh)
@@ -45,6 +66,10 @@ def prepare(package_dir):
     # PLAN-093: the row setup makes a fresh private copy in the short folder before each row (tools/row_setup.py); the long-path copies are no longer used
     recorded = cards_mod.record_human_rows(results, cards)
     csv_path = os.path.join(results, "RESULTS_GUI.csv")
+    if first_run:                                                       # only before this package's first row: a later RUN_EVERYTHING may find a line this run still has to read
+        moved = set_aside_leftovers(row_setup.short_root(package_dir), time.strftime("%Y%m%d_%H%M%S"))
+        if moved:
+            cards_mod.start_log(results, f"prepare_run: moved files an earlier package left in the short folder aside: {', '.join(moved)}")
     if not os.path.isfile(csv_path):                                    # a package with no human rows still gets its header, so the agent only ever appends
         with open(csv_path, "w", encoding="utf-8", newline="") as fh:
             csv.DictWriter(fh, cards_mod.RESULT_FIELDS).writeheader()

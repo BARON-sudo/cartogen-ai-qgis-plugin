@@ -47,13 +47,13 @@ class ScenarioPackageTests(unittest.TestCase):
 
     def test_supervisor_limits_are_wired_and_program_rows_left_out(self):
         bat = self.read("RUN_EVERYTHING.bat")
-        self.assertRegex(bat, r"-MaxMinutes 300 -StallMinutes 30 -RowMaxMinutes 50 -MaxStarts 8 -GiveUpMinutes 40")
+        self.assertRegex(bat, r"-MaxMinutes 600 -StallMinutes 30 -RowMaxMinutes 50 -MinutesPerPrompt 8 -MaxStarts 8 -GiveUpMinutes 40")
         names = self.z.namelist()
         self.assertFalse([n for n in names if n.endswith(("AGENT_RUN_ROWS.json", "RUN_HEADLESS.bat")) or "autopilot" in n.lower()])
         ps1 = self.read("tools/supervisor.ps1")
         for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "$GiveUpMinutes", "AGENT_RUN_ROWS.json", "stall_check.py", "--give-up-minutes"):
             self.assertIn(token, ps1)
-        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40, \[int\]\$GiveUpMinutes = 40, \[switch\]\$SkipModelCheck\)", ps1))        # the default stays the old 40 for the full package
+        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40, \[int\]\$GiveUpMinutes = 40, \[switch\]\$SkipModelCheck, \[int\]\$MinutesPerPrompt = 0, \[int\]\$MaxPausedMinutes = 480\)", ps1))        # the default stays the old 40 for the full package
 
     def test_the_stall_check_and_the_reply_checks_ship_and_the_report_uses_them(self):
         names = self.z.namelist()
@@ -80,6 +80,19 @@ class ScenarioPackageTests(unittest.TestCase):
         for need in ("model_preflight.py", "exit 3", "WriteReport", "REPORT READY", "TESTER_GONE_", "PAUSED_"):
             self.assertIn(need, ps1)
         self.assertLess(ps1.index("model_preflight.py"), ps1.index("starting QGIS, attempt"))
+
+    def test_the_audit_fixes_are_wired_into_the_supervisor_and_the_package(self):
+        # PLAN-109: the report waits for the last row's evidence (F2), paused time does not count toward the run limit (F3), the row limit grows with the card's prompts (F4),
+        # the model check's printed marker stops the run even if the exit code is lost (F5), and a package with no program-checked rows ships no scripts for them (F13).
+        ps1 = self.read("tools/supervisor.ps1")
+        for need in ("ACTIVE_ROW.json", "$allDoneAt", "CountPause", "$MaxPausedMinutes", "--minutes-per-prompt $MinutesPerPrompt", '$said -match "MODEL CHECK FAILED"'):
+            self.assertIn(need, ps1)
+        names = self.z.namelist()
+        for gone in ("RUN_HEADLESS.bat", "AUTOPILOT.bat", "tools/run_autopilot.py"):
+            self.assertNotIn(f"{self.top}/{gone}", names)
+        prompt = self.read("HAIKU_PROMPT.md")
+        self.assertIn("do that row from its FIRST step", prompt)
+        self.assertIn("PAUSED by the supervisor", prompt)
 
 
 if __name__ == "__main__":

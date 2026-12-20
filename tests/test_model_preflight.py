@@ -50,6 +50,19 @@ class TestDecide(unittest.TestCase):
         self.assertIn("RuntimeError: no such file", got["message"])
 
 
+class TestRetry(unittest.TestCase):
+    def test_a_slow_or_odd_answer_is_tried_once_more_but_a_usage_limit_is_not(self):
+        # PLAN-109 F5: a first CLI answer slower than the timeout stopped a run whose model was fine.
+        calls = []
+        slow_then_ok = [{"ok": False, "stage": "other", "message": "timed out after 120 s"}, READY]
+        got = mp.decide(settings(), lambda *a: calls.append(1) or slow_then_ok[len(calls) - 1], sleep=lambda s: None)
+        self.assertEqual((got["state"], len(calls)), ("ready", 2))
+        calls.clear()
+        got = mp.decide(settings(), lambda *a: calls.append(1) or LIMIT, sleep=lambda s: None)
+        self.assertEqual((got["state"], len(calls)), ("failed", 1))
+        self.assertNotIn("..", got["message"])
+
+
 class TestFiles(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

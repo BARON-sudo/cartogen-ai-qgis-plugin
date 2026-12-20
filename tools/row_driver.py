@@ -8,15 +8,19 @@ import row_setup
 import run_pause
 import smoke_cards as cards_mod
 
+RESULT_SETTLE_S = 2.0        # PLAN-109 F12: a RESULT.txt written less than this long ago may still be half written; it is read on the next look (the watcher looks every 3 s)
+PAUSE_WORDS = {"PAUSE": "PAUSE", "PAUSED": "PAUSE", "WAIT": "PAUSE", "WAITING": "PAUSE", "HOLD": "PAUSE", "RESUME": "RESUME", "RESUMED": "RESUME", "CONTINUE": "RESUME"}
+
 
 class RowDriver:
     """Sets the next row up (tools/row_setup.py) and keeps its card at one short path, so the tester only has to click and judge. Two ways to be told which row:
     on its own (the Claude app tester: the first row with no result line, after the previous row's evidence is complete) or by the autopilot (a SETUP_REQUEST.json it writes while AUTOPILOT_MODE exists).
     It also accepts the result as one line in <short root>\\RESULT.txt and records it. `apply` and `finish` are injected so the logic runs without QGIS (tests/test_smoke_watch_live.py)."""
 
-    def __init__(self, package, results, cards, apply=None, finish=None, log=None, clock=time.time, only=(), ready=None, grace_s=90.0):
+    def __init__(self, package, results, cards, apply=None, finish=None, log=None, clock=time.time, only=(), ready=None, grace_s=90.0, result_settle_s=RESULT_SETTLE_S, wall=time.time):
         self.package, self.results, self.cards, self.clock, self.only = package, results, cards, clock, tuple(only)
         self.ready, self.grace_s, self.born = ready or row_setup.plugin_ready, grace_s, clock()
+        self.result_settle_s, self.wall = result_settle_s, wall        # PLAN-109 F12: the real clock, compared with the file's own time
         self.root = row_setup.short_root(package)
         self.apply = apply or (lambda card, skip_render: row_setup.apply(card, package, self.root, results, skip_render=skip_render))
         self.finish = finish or (lambda card, started: row_setup.finish(card, package, self.root, results, started))
@@ -26,6 +30,7 @@ class RowDriver:
         self.said_done = False
         self.card_text = ""              # the open row's card as row_setup wrote it, so a pause banner can be put above it and taken off again
         self.banner = ""                 # the pause banner now shown above it ('' = none)
+        self.restarted = False           # the open row was set up while a pause on it was already standing: QGIS was started again, so it starts from step 1
 
     def tick(self, watcher):
         self._ingest_short_result()
@@ -68,7 +73,9 @@ class RowDriver:
         started = self.clock()
         out = self.apply(card, skip_render)
         self.active = {"card": card, "started": started}
-        self.card_text, self.banner = out.get("card", ""), run_pause.banner(run_pause.current(self.results))
+        held = run_pause.current(self.results)
+        self.restarted = bool(held and held.get("row") == row)
+        self.card_text, self.banner = out.get("card", ""), run_pause.banner(held, self.restarted)
         for problem in out.get("problems", []):
             self.log(f"row driver: {row}: could not: {problem}")
         row_setup.write_json(os.path.join(self.results, row_setup.ACTIVE_ROW), {"row": row, "started": started, "project": out.get("project", "")})
@@ -100,7 +107,7 @@ class RowDriver:
         """Keeps the pause banner above the open row's card in step with results\\PAUSED.json (a pause may be started by the supervisor, outside QGIS). Pure apart from files."""
         if self.active is None:
             return
-        want = run_pause.banner(run_pause.current(self.results))
+        want = run_pause.banner(run_pause.current(self.results), self.restarted)
         if want != self.banner:
             self.banner = want
             self._write_card(want + self.card_text)
@@ -123,6 +130,8 @@ class RowDriver:
             written = os.path.getmtime(path)
         except OSError:
             return
+        if self.wall() - written < self.result_settle_s:
+            return                                                   # possibly still being written: a half line would be recorded with a cut note
         lines = [ln for ln in text.splitlines() if ln.strip()]
         outcomes = [self._take_line(line, written) for line in lines]
         if not lines or all(o == "bad" for o in outcomes):
@@ -144,11 +153,13 @@ class RowDriver:
         named, body = row_setup.split_row_prefix(line, card_ids)
         active_row, started = self.active["card"]["id"], self.active["started"]
         control = body.strip().partition("|")
-        word = control[0].strip().upper()
-        if word in ("PAUSE", "RESUME"):
+        word = PAUSE_WORDS.get(control[0].strip().upper().rstrip(".:!"))
+        if word:
             why = control[2].strip()
             if word == "PAUSE":
-                held = run_pause.pause(self.results, named or active_row, "tester", why or "the tester is waiting", self.clock())
+                # PLAN-109 F7: a pause is about the run, so it goes on the row that is OPEN. A PAUSE naming a finished row (written between two rows) used to stand under that
+                # row's name and switch off the stall checks of the next row; PAUSED, WAIT and HOLD used not to be understood at all.
+                held = run_pause.pause(self.results, active_row, "tester", why or "the tester is waiting", self.clock())
                 self.log(f"row driver: run paused by the tester on {held.get('row')}: {held.get('reason', '')[:160]}")
                 return "pause"
             done = run_pause.resume(self.results, self.clock(), why)
