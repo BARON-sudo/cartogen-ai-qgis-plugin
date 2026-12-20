@@ -385,32 +385,74 @@ def _remove_previous(layer_name):
             QgsProject.instance().removeMapLayer(existing.id())
 
 
-def find_boundary(codes, layer_name=None, code_field=None):
-    """(layer, field, matched) of the polygon layer in the project whose text field holds the most of `codes` (needs at least half of them), or (None, None, 0). A named layer and field are
-    used as given. Main thread."""
-    from qgis.core import QgsWkbTypes
-    wanted = set(codes)
+def fold_name(text):
+    """A place name reduced to lower-case letters and digits (accents, spaces, hyphens and apostrophes gone) so "Al-Sulaymaniyah" and "Al Sulaymaniyah" compare equal. Pure."""
+    import unicodedata
+    decomposed = unicodedata.normalize("NFKD", str(text if text is not None else "")).casefold()
+    return "".join(ch for ch in decomposed if ch.isalnum())
+
+
+def best_field_match(fields, wanted, fold=False):
+    """(layer_key, field_name, hits) for the candidate field holding the most of `wanted`, or (None, None, 0). `fields` is an iterable of (layer_key, field_name, values); with `fold` both sides
+    are compared as fold_name() text. Ties keep the first candidate, so a field the person named (listed first) wins. Pure."""
+    target = {fold_name(w) for w in wanted} if fold else set(wanted)
     best = (None, None, 0)
-    for layer in QgsProject.instance().mapLayers().values():
-        if not isinstance(layer, QgsVectorLayer) or layer.geometryType() != QgsWkbTypes.GeometryType.PolygonGeometry or layer.customProperty("cartogen/hapi_theme"):
-            continue
-        if layer_name and layer.name() != layer_name:
-            continue
+    for layer_key, field_name, values in fields:
+        have = {fold_name(v) for v in values} if fold else set(values)
+        hit = len(have & target)
+        if hit > best[2]:
+            best = (layer_key, field_name, hit)
+    return best
+
+
+def _polygon_layers(layer_name=None):
+    from qgis.core import QgsWkbTypes
+    return [layer for layer in QgsProject.instance().mapLayers().values()
+            if isinstance(layer, QgsVectorLayer) and layer.geometryType() == QgsWkbTypes.GeometryType.PolygonGeometry and not layer.customProperty("cartogen/hapi_theme")
+            and (not layer_name or layer.name() == layer_name)]
+
+
+def _candidate_fields(layers, only_field=None, skip_field=None):
+    """Yields (layer, field_name, values) for the text values of every field of `layers` (just `only_field` when given, never `skip_field`). A provider that cannot list its values is skipped,
+    not fatal; logged so it is not silent. Main thread."""
+    for layer in layers:
         for field in layer.fields():
-            if code_field and field.name() != code_field:
+            if (only_field and field.name() != only_field) or field.name() == skip_field:
                 continue
-            idx = layer.fields().indexOf(field.name())
             try:
-                values = {str(v) for v in layer.uniqueValues(idx, 5000) if v}
-            except Exception as e:       # a provider that cannot list its values is skipped, not fatal; logged so it is not silent
+                values = {str(v) for v in layer.uniqueValues(layer.fields().indexOf(field.name()), 5000) if v}
+            except Exception as e:
                 log_event("swallowed_exception", tag="Tools", tool="find_boundary", error_class=type(e).__name__, error=True)
                 continue
-            hit = len(values & wanted)
-            if hit > best[2]:
-                best = (layer, field.name(), hit)
-    if best[0] is not None and best[2] * 2 < len(wanted):
-        return None, None, best[2]
-    return best
+            yield layer, field.name(), values
+
+
+def find_boundary(codes, layer_name=None, code_field=None):
+    """(layer, field, matched) of the polygon layer in the project whose text field holds the most of `codes` (needs at least half of them), or (None, None, 0). A named layer is used as given.
+    The named `code_field` is tried first; when it holds fewer than half of the codes the layer's OTHER text fields are searched too.
+    Why the fallback (Haiku L4 run, 2026-12-20): the OCHA COD-AB boundary files now carry a new-style code in adm1_pcode ("IRQ.001") and keep the code the other humanitarian sources
+    use ("IQG01", HAPI's) in adm1_srcid. The tool was told adm1_pcode, found nothing, and added a table with no map, so the reply fell back to a name join and showed "No data"
+    governorates. Checked against the real boundary files of Iraq, Yemen, Lebanon, Syria and Ukraine: adm1_srcid carries HAPI's code for all five. Main thread."""
+    wanted = set(codes)
+    layers = _polygon_layers(layer_name)
+    layer, field, hit = best_field_match(((lyr, name, values) for lyr, name, values in _candidate_fields(layers, only_field=code_field)), wanted)
+    if layer is None or hit * 2 < len(wanted):
+        layer, field, hit = best_field_match(((lyr, name, values) for lyr, name, values in _candidate_fields(layers, skip_field=code_field)), wanted)
+    if layer is None or hit * 2 < len(wanted):
+        return None, None, hit
+    return layer, field, hit
+
+
+def find_boundary_by_name(names, layer_name=None):
+    """(layer, field, matched) of the polygon layer whose text field holds the most of the area `names` (accent, case and punctuation ignored; at least half of them), or (None, None, 0).
+    The last resort after find_boundary found no code scheme in common. It refuses when two areas fold to one name, because a name join would then put a figure on the wrong polygon. Main thread."""
+    folded = [fold_name(n) for n in names]
+    if not folded or len(set(folded)) != len(folded):
+        return None, None, 0
+    layer, field, hit = best_field_match(_candidate_fields(_polygon_layers(layer_name)), names, fold=True)
+    if layer is None or hit * 2 < len(folded):
+        return None, None, hit
+    return layer, field, hit
 
 
 def _style(layer_name, field, theme):
@@ -443,12 +485,18 @@ def add_hapi_layer_main_thread_phase(fetch_result, layer_name=None, boundary_lay
         sample = next(iter(areas.values()))
         value_fields = [k for k, v in sample.items() if k != "name" and isinstance(v, (int, float))]
         boundary, field, matched = find_boundary(areas.keys(), boundary_layer, boundary_code_field)
+        by_name = False
+        if boundary is None:                       # no code scheme in common: join on the area NAME, and say so (never silently)
+            boundary, field, matched = find_boundary_by_name([v["name"] for v in areas.values() if v.get("name")], boundary_layer)
+            by_name = boundary is not None
+        code_of_name = {fold_name(v["name"]): code for code, v in areas.items() if v.get("name")} if by_name else {}
         schema = "&field=code:string(40)&field=name:string(120)" + "".join(f"&field={k}:double" for k in value_fields) + "&field=period_end:string(10)"
         if boundary is not None:
             layer = QgsVectorLayer(f"Polygon?crs={boundary.crs().authid()}{schema}", name, "memory")
             features = []
             for src in boundary.getFeatures():
-                code = str(src[field]) if src[field] is not None else None
+                raw = src[field]
+                code = code_of_name.get(fold_name(raw)) if by_name else (str(raw) if raw is not None else None)
                 if code not in areas:
                     continue
                 feat = QgsFeature(layer.fields())
@@ -456,7 +504,13 @@ def add_hapi_layer_main_thread_phase(fetch_result, layer_name=None, boundary_lay
                 feat.setAttributes([code, areas[code]["name"], *[areas[code].get(k) for k in value_fields], areas[code].get("as_of") or fetch_result.get("period_end")])
                 features.append(feat)
             layer.dataProvider().addFeatures(features)
-            out.update(joined_to=boundary.name(), join_field=field, areas_matched=matched, areas_in_data=len(areas), features=len(features))
+            out.update(joined_to=boundary.name(), join_field=field, join_method="area name" if by_name else "area code", areas_matched=matched, areas_in_data=len(areas), features=len(features))
+            if by_name:
+                out["join_note"] = (f"No field of '{boundary.name()}' holds HAPI's area codes, so the areas were matched by NAME on '{field}' ({matched} of {len(areas)}). Say that the match is by name, "
+                                    "not by P-code.")
+            elif boundary_code_field and field != boundary_code_field:
+                out["join_note"] = (f"'{boundary_code_field}' of '{boundary.name()}' does not hold HAPI's area codes (a different P-code scheme), so the join used '{field}' instead, which does "
+                                    f"({matched} of {len(areas)} matched). Say which field was used.")
             if matched < len(areas):
                 out["unmatched_note"] = f"{len(areas) - matched} of {len(areas)} areas in the data have no polygon in '{boundary.name()}' (different or older P-codes); they are not on the map."
         else:

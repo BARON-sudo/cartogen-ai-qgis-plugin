@@ -1632,6 +1632,7 @@ class CartogenAi:
             final_text, turn_tool_log, "\n".join(getattr(self, "_grounding_texts", [])))
         final_text = coordinate_provenance.apply_final_note(final_text, getattr(self, "_turn_unverified_points", 0))
         final_text = response_guard.apply_failed_checks_note(final_text, response_guard.failed_checks(getattr(self, "_turn_calls", None)))
+        final_text = response_guard.apply_osm_credit_note(final_text, response_guard.osm_credits(getattr(self, "_turn_calls", None)))
         if pending:
             # F14: the app shows its own confirmation card for a pending call; drop the model's look-alike.
             final_text = response_guard.strip_confirmation_prose(final_text)

@@ -2144,6 +2144,14 @@ def join_by_attribute(target_layer, join_layer, target_field=None, join_field=No
                 f"'{target_layer}' (1-to-many), not a clean 1-to-1 join."
             )
 
+    matched, total, target_sample, join_sample = _join_key_overlap(a, target_field, b, join_field)
+    if total and matched == 0:
+        # Haiku L4 run 2026-12-20: two joins on adm1_pcode ("IRQ.001") against HAPI's code ("IQG01") matched nothing, yet each reported success with a clean "18 features, geometry valid" check;
+        # the model then labelled every governorate "No data" before it noticed. A join that matches nothing is a wrong key, so it is refused with the values it would have compared.
+        return {"error": f"The join matches nothing: none of the {total} values of '{target_field}' on '{target_layer}' appear in '{join_field}' on '{join_layer}', so every joined value would be empty. "
+                         f"'{target_field}' holds e.g. {target_sample}; '{join_field}' holds e.g. {join_sample}. Pick fields that carry the same code (a different P-code scheme is the usual cause: look "
+                         "for another code field such as adm1_srcid) or join on the area name; nothing was added."}
+
     res = _run_and_add(
         "native:joinattributestable",
         {
@@ -2161,7 +2169,44 @@ def join_by_attribute(target_layer, join_layer, target_field=None, join_field=No
     )
     if isinstance(res, dict) and cardinality_warning:
         res["cardinality_warning"] = cardinality_warning
+    if isinstance(res, dict) and total:
+        res["features_matched"] = matched
+        if matched < total:
+            res["unmatched_warning"] = (f"{total - matched} of {total} features of '{target_layer}' found no partner in '{join_layer}' (their joined fields are empty). Say how many matched; "
+                                        f"e.g. '{target_field}' values without a partner: {_unmatched_sample(a, target_field, b, join_field)}.")
     return res
+
+
+_JOIN_SCAN_LIMIT = 200000
+
+
+def _join_key_overlap(target, target_field, joined, join_field, sample=3):
+    """(matched, total, target sample, join sample): how many target features carry a non-empty `target_field` value that exists in `join_field` of `joined`, compared as text the way the join does.
+    (0, 0, [], []) when it cannot be told (a provider that fails, or a layer over the scan limit): the join then runs as before. Never raises."""
+    try:
+        if target.featureCount() > _JOIN_SCAN_LIMIT or joined.featureCount() > _JOIN_SCAN_LIMIT:
+            return 0, 0, [], []
+        keys = {str(v) for v in joined.uniqueValues(joined.fields().indexOf(join_field)) if v not in (None, "") and not _is_null(v)}
+        values = [str(f[target_field]) for f in target.getFeatures() if f[target_field] not in (None, "") and not _is_null(f[target_field])]
+        return sum(1 for v in values if v in keys), len(values), sorted(set(values))[:sample], sorted(keys)[:sample]
+    except Exception as e:
+        log_event("swallowed_exception", tag="Tools", tool="join_key_overlap", error_class=type(e).__name__, error=True)
+        return 0, 0, [], []
+
+
+def _is_null(value):
+    """True for a QGIS NULL (a QVariant null that compares unequal to None), without importing Qt at module load."""
+    try:
+        from qgis.core import NULL
+        return value == NULL
+    except ImportError:
+        return False
+
+
+def _unmatched_sample(target, target_field, joined, join_field, sample=5):
+    keys = {str(v) for v in joined.uniqueValues(joined.fields().indexOf(join_field)) if v not in (None, "")}
+    missing = sorted({str(f[target_field]) for f in target.getFeatures() if f[target_field] not in (None, "") and str(f[target_field]) not in keys})
+    return ", ".join(missing[:sample])
 
 
 def _add_calculated_field(layer, field_name, expression_text=None, value_fn=None):

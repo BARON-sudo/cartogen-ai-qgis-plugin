@@ -24,3 +24,4 @@ Revert the pull request.
 
 ## Status log
 - 2026-12-19: package built from main 64cc84e; offline tests pass; first PC run still ahead.
+- 2026-12-20: first Haiku run on Windows (L4 and L5 PARTIAL, L1-L3 SKIP by the stall timer, L6 not run); what it showed and the fixes are in PLAN-105.

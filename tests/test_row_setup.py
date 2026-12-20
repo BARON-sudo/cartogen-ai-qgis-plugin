@@ -253,6 +253,57 @@ class TestTheDriver(unittest.TestCase):
         d.tick(self.watcher)
         self.assertEqual(len(sc.load_results(self.results)), 1)
 
+    def test_a_line_that_names_its_row_is_recorded_under_that_row_and_the_open_row_stays_open(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("B2-y | FAIL | step 2 failed | saw an error", encoding="utf-8")
+        d.tick(self.watcher)
+        got = sc.load_results(self.results)
+        self.assertEqual(list(got), ["B2-y"])
+        self.assertEqual((got["B2-y"]["status"], got["B2-y"]["evidence_error"]), ("FAIL", ""))
+        self.assertEqual(json.loads(Path(self.results, "ACTIVE_ROW.json").read_text())["row"], "A1-x")
+
+    def test_a_line_left_over_from_before_a_restart_that_names_no_row_is_set_aside_not_given_to_the_open_row(self):
+        # Haiku L5 run 2026-12-20: QGIS crashed with the verdict unread; the next QGIS took it for whatever row it had just set up.
+        d = self.driver()
+        d.tick(self.watcher)
+        path = Path(self.root, "RESULT.txt")
+        path.write_text("PARTIAL | old verdict | from the crashed session", encoding="utf-8")
+        os.utime(path, (100, 100))                                             # written long before the open row (set up at the fake clock's 1000)
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results), {})
+        self.assertFalse(path.exists())
+        self.assertTrue(Path(self.root, "RESULT.txt.stale").exists())
+        self.assertTrue(any("set aside" in line for line in self.log))
+
+    def test_a_left_over_line_that_names_the_open_row_is_kept_and_marked_as_written_before_the_restart(self):
+        d = self.driver()
+        d.tick(self.watcher)
+        path = Path(self.root, "RESULT.txt")
+        path.write_text("A1-x | PARTIAL | prompts 1 to 3 ran | saw the layers", encoding="utf-8")
+        os.utime(path, (100, 100))
+        d.tick(self.watcher)
+        got = sc.load_results(self.results)["A1-x"]
+        self.assertEqual((got["status"], got["evidence_error"], got["seconds"]), ("PARTIAL", "recorded_after_restart", "0.0"))
+        self.assertTrue(any("written before the restart" in line for line in self.log))
+
+    def test_a_line_naming_a_row_that_already_has_a_result_is_set_aside(self):
+        self.write_result("B2-y")
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("B2-y | PASS | again | x", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results)["B2-y"]["note"], "n")
+        self.assertTrue(Path(self.root, "RESULT.txt.other_row").exists())
+
+    def test_split_row_prefix(self):
+        ids = ["A1-x", "B2-y"]
+        self.assertEqual(rs.split_row_prefix("A1-x | PASS | n | o", ids), ("A1-x", "PASS | n | o"))
+        self.assertEqual(rs.split_row_prefix("B2 | FAIL | n", ids), ("B2-y", "FAIL | n"))                    # a short id is read as the card's real id
+        self.assertEqual(rs.split_row_prefix("PASS | n | o", ids), (None, "PASS | n | o"))                  # the old form
+        self.assertEqual(rs.split_row_prefix("Z9-none | PASS | n", ids), (None, "Z9-none | PASS | n"))     # an unknown row is not guessed
+        self.assertEqual(rs.split_row_prefix("", ids), (None, ""))
+
     def test_a_badly_written_result_file_is_left_for_the_tester_to_fix_and_logged(self):
         d = self.driver()
         d.tick(self.watcher)

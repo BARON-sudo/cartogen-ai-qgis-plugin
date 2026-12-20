@@ -546,6 +546,7 @@ def export_layers_to_spreadsheet(layer_names, output_path=None, confirmed=False)
 # never a string that could start with one of these characters, and quoting a negative number
 # (a very common case: longitude, elevation change, etc.) would wrongly turn it into text.
 _CSV_FORMULA_TRIGGER_CHARS = ("=", "+", "-", "@", "\t", "\r")
+_CSV_CELL_LIMIT = 2**31 - 1
 
 
 def _sanitize_csv_formula_injection(csv_path, string_field_names):
@@ -558,6 +559,11 @@ def _sanitize_csv_formula_injection(csv_path, string_field_names):
     alone unconditionally. Runs after the real export already succeeded -- a failure here is
     reported as its own error rather than silently leaving unsanitized output in place."""
     import csv
+    # 2026-12-20 Haiku L5 run: exporting the Lebanon admin 1 boundaries to CSV wrote the file but then failed with "field larger than field limit (131072)". The geometry column holds
+    # the whole polygon as WKT (a coastline-sized polygon is far over csv's default 128 KiB cell limit), so csv.reader refused to read the file back for the sanitising pass. The
+    # limit is raised for this read only (a C long on Windows caps at 2**31 - 1) and put back afterwards.
+    previous_limit = csv.field_size_limit()
+    csv.field_size_limit(_CSV_CELL_LIMIT)
     try:
         with open(csv_path, newline="", encoding="utf-8-sig") as f:
             rows = list(csv.reader(f))
@@ -579,6 +585,8 @@ def _sanitize_csv_formula_injection(csv_path, string_field_names):
         return None
     except Exception as e:
         return f"Export succeeded but CSV formula-injection sanitization failed: {e}"
+    finally:
+        csv.field_size_limit(previous_limit)
 
 
 def _ensure_utf8_bom(csv_path):

@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from smoke_cards import canonical_row_id
+import reply_checks
 
 
 def load_cards(path):
@@ -213,6 +214,9 @@ def build_report(results, cards, agent_rows=()):
               triage_section(not_passed),
               "## Computer-use rows\n", "| row | claim | written by | trust | seconds | tools called | reason |", "|---|---|---|---|---|---|---|", *table, "",
               "## Program-checked rows\n", "| row | status | covers hand row |", "|---|---|---|", *machine_lines, ""]
+    checks = reply_checks.section(results, [c["id"] for c in cards])          # the live crisis rows' replies, judged from the plugin's own records (tools/reply_checks.py)
+    if checks:
+        lines += [checks]
     slow = sorted((float(c.get("seconds") or 0), r) for r, c in gui.items())[-5:]
     lines += ["## Slowest rows\n", *[f"- {r}: {s:.0f} s" for s, r in reversed(slow)], ""]
     return "\n".join(lines) + "\n", counts, mc
