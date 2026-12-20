@@ -212,7 +212,8 @@
     "csv-export-sanitiser-reads-large-geometry-cells": "an internal read of a file the export just wrote; the offline test uses a 40,000-vertex cell",
     "osm-credit-always-in-the-reply": "depends on what the model writes; the L-row program check 'HOT credit' reads the reply from the plugin's own record",
     "continuation-after-confirm-styles-and-gives-the-figures": "depends on what the model writes; the L-row program check 'density figures per area' reads it from the plugin's own record",
-    "smoke-stall-by-activity-and-named-result-rows": "the test harness itself; checked offline and by reply_checks on a real run's files"
+    "smoke-stall-by-activity-and-named-result-rows": "the test harness itself; checked offline and by reply_checks on a real run's files",
+    "smoke-kit-pause-preflight-and-own-report": "the test harness itself; checked offline, and by the next Windows run of a rebuilt package"
  },
  "ci_tool_rows": {
   "C42-script-db-copy": "the script sandbox refusal is a tool result",

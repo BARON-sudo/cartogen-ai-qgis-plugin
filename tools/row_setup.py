@@ -439,7 +439,7 @@ def card_with_setup(card, package, problems, root=None):
     text = smoke_cards.fill(smoke_cards.card_text(card), package, root=root)
     if problems:
         text += "\nTHE SCRIPT COULD NOT DO: " + "; ".join(problems) + ". If a step of the card depends on that, write SKIP with these words instead of working around it.\n"
-    return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  ROW | STATUS | note | what you did and saw   (ROW is this row's id exactly as the card heading gives it; STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds.\n"
+    return text + "\nWhen you are done write ONE line into " + os.path.join(root or short_root(package), SHORT_RESULT) + " in the form:  ROW | STATUS | note | what you did and saw   (ROW is this row's id exactly as the card heading gives it; STATUS is PASS, PARTIAL, FAIL or SKIP). Then wait: the next card appears in " + os.path.join(root or short_root(package), SHORT_CARD) + " in about 30 seconds. If the model cannot answer (usage limit, quota, sign-in) or you must wait for the owner, write  ROW | PAUSE | the words on screen  instead, never a SKIP (PLAN-108).\n"
 
 
 def show_layout_pages(package, row_id, problems):

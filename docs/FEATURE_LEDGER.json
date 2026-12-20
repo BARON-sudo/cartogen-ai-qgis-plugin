@@ -5233,7 +5233,7 @@
  },
  {
   "id": "smoke-stall-by-activity-and-named-result-rows",
-  "feature": "the computer-use run's supervisor decides a stalled or over-long row by program (tools/stall_check.py): idle for 20 minutes or open for 50 writes PARTIAL when the plugin had received requests and SKIP when it had not, never while the row is still active; a result line names its row (ROW | STATUS | note | what you saw) and a leftover line from before a QGIS restart is never given to the row open now; REPORT.md carries reply checks made by program (tools/reply_checks.py: HOT credit wording, density figures per area, HAPI join with source and date)",
+  "feature": "the computer-use run's supervisor decides a stalled or over-long row by program (tools/stall_check.py): idle for 30 minutes or open for 50 (time paused not counted) writes PARTIAL when the plugin had received requests, and an idle row with no request PAUSES the run instead of being skipped (PLAN-108), never while the row is still active; a result line names its row (ROW | STATUS | note | what you saw) and a leftover line from before a QGIS restart is never given to the row open now; REPORT.md carries reply checks made by program (tools/reply_checks.py: HOT credit wording, density figures per area, HAPI join with source and date)",
   "issues": [],
   "since": "1.20.0",
   "sources": [
@@ -5251,12 +5251,40 @@
   "guards": [
    "tests/test_stall_check.py::TestStallCheck::test_an_active_row_is_left_alone_however_long_it_runs_under_the_row_limit",
    "tests/test_stall_check.py::TestStallCheck::test_an_idle_row_that_sent_requests_is_partial_not_skipped",
+   "tests/test_stall_check.py::TestStallCheck::test_an_idle_row_that_never_reached_the_plugin_pauses_the_run_instead_of_being_skipped",
    "tests/test_row_setup.py::TestTheDriver::test_a_line_left_over_from_before_a_restart_that_names_no_row_is_set_aside_not_given_to_the_open_row",
    "tests/test_reply_checks.py::TestReplyChecks::test_the_hot_reply_without_the_contributors_wording_fails_and_with_it_passes",
    "tests/test_scenarios_package.py::ScenarioPackageTests::test_supervisor_limits_are_wired_and_program_rows_left_out"
   ],
   "hand_verified": "Found in the Haiku L1-L6 run on Windows (2026-12-20). The decision logic and the reply checks are Python and are tested offline; reply_checks was also run on that run's real evidence files and reproduced every failure the tester missed. The PowerShell call in tools/supervisor.ps1 is NOT verified (no Windows in the cloud).",
   "hand_row": "none: needs a Windows run of the package"
+ },
+ {
+  "id": "smoke-kit-pause-preflight-and-own-report",
+  "feature": "The computer-use smoke kit never turns a wait into a SKIP: the tester writes 'ROW | PAUSE | why' (usage limit, waiting for the owner) and 'ROW | RESUME | what changed' into RESULT.txt, the row stays open with a PAUSED note on CARD.md and its timers stopped (tools/run_pause.py); RUN_EVERYTHING asks the plugin's model connection one tiny question before row 1 and stops with MODEL CHECK FAILED if it cannot answer (tools/model_preflight.py); every line of RESULT.txt is taken and kept; the tester answers the plugin's confirm panels and clarifying questions and lists the answers; a path a card's prompt gives may be typed; the supervisor writes REPORT.md as soon as every row has a result",
+  "issues": [],
+  "since": "1.20.0",
+  "sources": [
+   "tools/run_pause.py",
+   "tools/model_preflight.py",
+   "tools/row_driver.py",
+   "tools/stall_check.py",
+   "tools/supervisor.ps1",
+   "tools/build_computer_use.py",
+   "tools/smoke_cards.py",
+   "tools/row_setup.py",
+   "docs/plans/PLAN-108-test-kit-pauses-not-skips.md"
+  ],
+  "guards": [
+   "tests/test_model_preflight.py::TestDecide::test_a_usage_limit_fails_and_says_to_wait_or_switch",
+   "tests/test_model_preflight.py::TestFiles::test_a_failure_exits_3_and_puts_its_words_on_top_of_the_card",
+   "tests/test_stall_check.py::TestStallCheck::test_a_pause_the_tester_wrote_is_never_cut_short_and_its_time_does_not_count_against_the_row",
+   "tests/test_row_setup.py::TestTheDriver::test_several_lines_in_one_file_are_each_taken_and_none_is_swallowed",
+   "tests/test_row_setup.py::TestTheDriver::test_a_pause_line_keeps_the_row_open_shows_on_the_card_and_a_resume_takes_it_off",
+   "tests/test_scenarios_package.py::ScenarioPackageTests::test_the_kit_pauses_instead_of_skipping_checks_the_model_first_and_writes_the_report_itself"
+  ],
+  "hand_verified": "not hand-tested; offline tests only. The PowerShell changes, reading QGIS4.ini through QSettings and the real CLI call of the model check were not run (no Windows, PowerShell or CLI in the cloud session that wrote them).",
+  "hand_row": "none: this is test tooling; its proof is the next Windows run of a package rebuilt from this change (docs/plans/PLAN-108-test-kit-pauses-not-skips.md)"
  }
 ]
 }

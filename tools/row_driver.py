@@ -5,6 +5,7 @@ import os
 import time
 
 import row_setup
+import run_pause
 import smoke_cards as cards_mod
 
 
@@ -23,9 +24,12 @@ class RowDriver:
         self.active = None               # {'card', 'started'}
         self.last_seq = None
         self.said_done = False
+        self.card_text = ""              # the open row's card as row_setup wrote it, so a pause banner can be put above it and taken off again
+        self.banner = ""                 # the pause banner now shown above it ('' = none)
 
     def tick(self, watcher):
         self._ingest_short_result()
+        self._show_pause()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))
         if harness:
             request = row_setup.read_json(os.path.join(self.results, row_setup.SETUP_REQUEST))
@@ -50,7 +54,10 @@ class RowDriver:
         if card is None:
             if not self.said_done:
                 self.said_done = True
-                self._write_card("EVERY ROW HAS A RESULT. Nothing more to do on screen: run ANALYZE.bat (or wait for RUN_EVERYTHING to finish) and read results\\REPORT.md.\n")
+                # PLAN-108: the tester is no longer sent to ANALYZE.bat (the Claude app did not let it run a .bat from the shell in the rc22 re-check run, so REPORT.md never appeared);
+                # the supervisor writes the report itself as soon as every row has a result, while QGIS stays open.
+                self._write_card("EVERY ROW HAS A RESULT. Nothing more to do on screen. RUN_EVERYTHING writes results\\REPORT.md by itself within about 2 minutes; "
+                                 "do not run ANALYZE.bat. Read REPORT.md when it is there.\n")
                 self.log("row driver: every runnable row has a result")
             return
         self._open(card, skip_render=False)
@@ -61,10 +68,11 @@ class RowDriver:
         started = self.clock()
         out = self.apply(card, skip_render)
         self.active = {"card": card, "started": started}
+        self.card_text, self.banner = out.get("card", ""), run_pause.banner(run_pause.current(self.results))
         for problem in out.get("problems", []):
             self.log(f"row driver: {row}: could not: {problem}")
         row_setup.write_json(os.path.join(self.results, row_setup.ACTIVE_ROW), {"row": row, "started": started, "project": out.get("project", "")})
-        self._write_card(out.get("card", ""))
+        self._write_card(self.banner + self.card_text)
         if answer is not None:
             row_setup.write_json(os.path.join(self.results, row_setup.SETUP_DONE), {"seq": answer.get("seq"), "row": row, "ok": out.get("ok", False), "notes": out.get("notes", []),
                                                                                        "problems": out.get("problems", []), "images": out.get("images", []), "files": out.get("files", "")})
@@ -88,12 +96,24 @@ class RowDriver:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(text)
 
+    def _show_pause(self):
+        """Keeps the pause banner above the open row's card in step with results\\PAUSED.json (a pause may be started by the supervisor, outside QGIS). Pure apart from files."""
+        if self.active is None:
+            return
+        want = run_pause.banner(run_pause.current(self.results))
+        if want != self.banner:
+            self.banner = want
+            self._write_card(want + self.card_text)
+
     def _ingest_short_result(self):
-        """A tester that cannot write results/RESULTS_GUI.csv (a long path) writes one line into <short root>\\RESULT.txt; it becomes the row's result line, once.
-        The line is 'ROW | STATUS | note | observations' (the old 'STATUS | note | observations' still works). Which row it belongs to is never guessed from what is open now:
+        """A tester that cannot write results/RESULTS_GUI.csv (a long path) writes into <short root>\\RESULT.txt; each line becomes a row's result line, once.
+        A line is 'ROW | STATUS | note | observations' (the old 'STATUS | note | observations' still works), or a control line 'ROW | PAUSE | why' / 'ROW | RESUME | what changed'
+        (tools/run_pause.py). Which row a verdict belongs to is never guessed from what is open now:
           - a line that names a row is recorded under THAT row (when it has no result yet), whatever row is open;
           - a line that names none is taken only if the file was written after the open row was set up; an older one is a leftover from before a QGIS restart and is set aside as RESULT.txt.stale.
-        Why (Haiku L5 run, 2026-12-20): QGIS crashed with the L5 verdict written but unread; the next QGIS set L5 up again and took the line two seconds later, as 'L5 took 3.0 seconds'."""
+        Why (Haiku L5 run, 2026-12-20): QGIS crashed with the L5 verdict written but unread; the next QGIS set L5 up again and took the line two seconds later, as 'L5 took 3.0 seconds'.
+        Every line is read on its own (PLAN-108, rc22 re-check run 2026-12-20): the tester wrote eight lines into the file at once, and the old reader split the whole file on '|', so lines 2 to 8
+        became the 'observations' of the first row and were lost. The file is then appended to RESULT.txt.done (it used to replace it, so every row's line overwrote the one before)."""
         path = os.path.join(self.root, row_setup.SHORT_RESULT)
         if not os.path.isfile(path) or self.active is None:
             return
@@ -103,24 +123,54 @@ class RowDriver:
             written = os.path.getmtime(path)
         except OSError:
             return
-        card_ids = [c["id"] for c in self.cards]
-        named, body = row_setup.split_row_prefix(text, card_ids)
-        parsed = row_setup.parse_short_result(body)
-        if parsed is None:
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        outcomes = [self._take_line(line, written) for line in lines]
+        if not lines or all(o == "bad" for o in outcomes):
             if text.strip():
                 self.log(f"row driver: RESULT.txt is not in the form ROW | STATUS | note | observations: {text.strip()[:120]!r}")
             return
-        status, note, observations = parsed
+        taken = [o for o in outcomes if o in ("taken", "pause", "resume")]
+        suffix = ".done" if taken else "." + next(o for o in outcomes if o != "bad")
+        try:
+            with open(path + suffix, "a", encoding="utf-8") as fh:
+                fh.write(text if text.endswith("\n") else text + "\n")
+            os.remove(path)
+        except OSError:
+            pass
+
+    def _take_line(self, line, written):
+        """Handles one line of RESULT.txt. Returns 'taken', 'pause', 'resume', 'stale', 'duplicate', 'other_row' or 'bad'."""
+        card_ids = [c["id"] for c in self.cards]
+        named, body = row_setup.split_row_prefix(line, card_ids)
         active_row, started = self.active["card"]["id"], self.active["started"]
+        control = body.strip().partition("|")
+        word = control[0].strip().upper()
+        if word in ("PAUSE", "RESUME"):
+            why = control[2].strip()
+            if word == "PAUSE":
+                held = run_pause.pause(self.results, named or active_row, "tester", why or "the tester is waiting", self.clock())
+                self.log(f"row driver: run paused by the tester on {held.get('row')}: {held.get('reason', '')[:160]}")
+                return "pause"
+            done = run_pause.resume(self.results, self.clock(), why)
+            self.log(f"row driver: run resumed on {active_row}" + (f" after {done['seconds']} s" if done else " (it was not paused)"))
+            return "resume"
+        parsed = row_setup.parse_short_result(body)
+        if parsed is None:
+            self.log(f"row driver: a line of RESULT.txt is not in the form ROW | STATUS | note | observations: {line.strip()[:120]!r}")
+            return "bad"
+        status, note, observations = parsed
         row = named or active_row
         if named is None and written < started - 1:
-            self._set_aside(path, ".stale", f"RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
-            return
+            self.log(f"row driver: RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
+            return "stale"
         if row in cards_mod.finished_rows(self.results):
             # Haiku run 2026-12-20: the tester wrote E3's verdict twice, nine seconds apart. The second line passed the old test (it named the OPEN row, so `row != active_row` was false)
             # and RESULTS_GUI.csv held E3 twice. The first verdict stands for every row, open or not; the extra line is kept as RESULT.txt.duplicate for a person to read.
-            self._set_aside(path, ".duplicate" if row == active_row else ".other_row", f"RESULT.txt names {row}, which already has a result; set aside, the first line stands")
-            return
+            self.log(f"row driver: RESULT.txt names {row}, which already has a result; set aside, the first line stands")
+            return "duplicate" if row == active_row else "other_row"
+        held = run_pause.current(self.results)
+        if held and held.get("row") == row:
+            run_pause.resume(self.results, self.clock(), "the tester wrote the row's verdict")          # a verdict means the tester is back at work
         after_restart = row == active_row and written < started - 1
         folder = os.path.join(self.results, "evidence", row)
         os.makedirs(folder, exist_ok=True)
@@ -133,11 +183,6 @@ class RowDriver:
         began, ended = (started, self.clock()) if began is None else (began, ended)
         cards_mod.append_result(self.results, {"row": row, "status": status, "note": note, "started": round(began, 1), "finished": round(ended, 1), "seconds": round(ended - began, 1),
                                                "evidence_error": "recorded_after_restart" if after_restart else ""})
-        with contextlib.suppress(OSError):
-            os.replace(path, path + ".done")
         self.log(f"row driver: result for {row} taken from RESULT.txt: {status}" + (" (written before the restart; the screen evidence is of the restarted row)" if after_restart else ""))
+        return "taken"
 
-    def _set_aside(self, path, suffix, message):
-        with contextlib.suppress(OSError):
-            os.replace(path, path + suffix)
-        self.log(f"row driver: {message}")

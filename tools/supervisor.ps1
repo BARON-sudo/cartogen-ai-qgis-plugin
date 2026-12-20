@@ -5,14 +5,25 @@
 #   -StallMinutes if nothing under the open row's output folder (project, plugin evidence, exports) changed for this long, tools\stall_check.py writes the row's result line, so the run moves on
 #   -RowMaxMinutes a row still open after this long gets its line written the same way, however busy it is
 #                 (a row that sent requests to the plugin is PARTIAL, one that sent none is SKIP; the 2026-12-20 run lost three rows to a SKIP written while the plugin was still answering)
-#   -GiveUpAfter  stop the run (QGIS closed, report written) when this many rows in a row stalled with no request at all: the tester is gone. 0 = off. Default 2 (the 2026-12-20 run waited 5 x 20 minutes)
+#                 A row that stalled with NO request is not skipped any more (PLAN-108): the run is paused (results\PAUSED.json, a banner on CARD.md) and the row stays open, because in the
+#                 rc22 re-check run of 2026-12-20 L2, L3 and L4 were written SKIP while the tester was waiting for the owner's answer. The pause ends when the row's folder changes again.
+#   -GiveUpMinutes stop the run (QGIS closed, report written) when such a pause made by the supervisor has lasted this long: the tester is gone. 0 = off. A pause the TESTER wrote
+#                 ('ROW | PAUSE | why' in RESULT.txt: usage limit, waiting for the owner) is never ended by this; only -MaxMinutes ends it.
 #   -MaxStarts    how many times QGIS may be started (the default 40 is the old value)
-param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$RowMaxMinutes = 0, [int]$MaxStarts = 40, [int]$GiveUpAfter = 2)
+#   -SkipModelCheck do not run tools\model_preflight.py before QGIS starts (it asks the plugin's model connection one tiny question and stops here if it cannot answer, PLAN-108)
+param([Parameter(Mandatory = $true)][string]$Pkg, [int]$MaxMinutes = 0, [int]$StallMinutes = 0, [int]$RowMaxMinutes = 0, [int]$MaxStarts = 40, [int]$GiveUpMinutes = 40, [switch]$SkipModelCheck)
 $ErrorActionPreference = "Continue"
 $results = Join-Path $Pkg "results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 $log = Join-Path $results "supervisor.log"
 function Log($m) { $line = "$(Get-Date -Format s) $m"; Write-Host $line; Add-Content -Path $log -Value $line }
+
+# A new RUN_EVERYTHING carries on where the last one stopped (PLAN-108): a TESTER_GONE.txt or a pause the supervisor made belong to the run that ended, so they are moved aside
+# here; otherwise the first check below would stop this run at once. A pause the TESTER wrote is kept: it ends only when the tester writes 'ROW | RESUME | ...' (CARD.md says so).
+$gone = Join-Path $results "TESTER_GONE.txt"
+if (Test-Path $gone) { Move-Item -Force $gone (Join-Path $results ("TESTER_GONE_{0}.txt" -f (Get-Date -Format yyyyMMdd_HHmmss))); Log "an earlier run had stopped because the tester was gone: continuing" }
+$pausedFile = Join-Path $results "PAUSED.json"
+if ((Test-Path $pausedFile) -and ((Get-Content $pausedFile -Raw) -match '"by":\s*"supervisor"')) { Move-Item -Force $pausedFile (Join-Path $results ("PAUSED_{0}.json" -f (Get-Date -Format yyyyMMdd_HHmmss))); Log "cleared the supervisor's pause from the earlier run" }
 
 $qgis = @("C:\Program Files\QGIS 4.2.3") + @(Get-ChildItem "C:\Program Files" -Directory -Filter "QGIS*" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) |
     Where-Object { Test-Path (Join-Path $_ "bin\qgis-bin.exe") } | Select-Object -First 1
@@ -47,6 +58,22 @@ function Unfinished {
 $runStart = Get-Date
 function OverTime { return ($MaxMinutes -gt 0 -and ((Get-Date) - $runStart).TotalMinutes -ge $MaxMinutes) }
 
+# PLAN-108: the rc22 re-check run ran out of model quota after eight rows (Codex, then Antigravity) and every row after that was lost. Check the connection the plugin will use
+# BEFORE the first row: one tiny question through the plugin's own client, the same check as Check connection in Settings > Connections. If it cannot answer, stop here and say why
+# (the words also go on top of C:\rc21test\CARD.md, where the tester looks); nothing is skipped and nothing is started.
+if (-not $SkipModelCheck) {
+    Log "checking the model connection the plugin will use (one tiny question, up to 2 minutes)"
+    $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\model_preflight.py") $Pkg 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    foreach ($line in ($said -split "`n" | Where-Object { $_ -match "MODEL CHECK" })) { Log $line.Trim() }
+    if ($code -eq 3) {
+        Write-Host ""
+        Write-Host "MODEL CHECK FAILED: the plugin's model connection did not answer (see results\MODEL_CHECK.txt). Nothing was run and nothing was skipped."
+        Write-Host "Fix the connection (wait for the usage limit to reset, or pick a working one in Settings > Connections), then double-click RUN_EVERYTHING.bat again."
+        exit 3
+    }
+}
+
 if ((Test-Path (Join-Path $Pkg "docs\AGENT_RUN_ROWS.json")) -and -not (Test-Path (Join-Path $results "RESULTS.csv"))) {
     Log "running the program-checked rows"
     & (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\run_smoke_headless.py") --out $results --plugin-src (Join-Path $Pkg "plugin") --rows-file (Join-Path $Pkg "docs\AGENT_RUN_ROWS.json") *> (Join-Path $results "headless.log")
@@ -60,6 +87,14 @@ if (-not (Test-Path (Join-Path $results "crisis\RESULTS.csv"))) {
 }
 
 $env:CARTOGEN_SMOKE_DIR = $Pkg
+$reported = $false
+function WriteReport($why) {
+    Log "writing the report ($why)"
+    & (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\analyze_smoke_run.py") $results (Join-Path $Pkg "cards.json") *> (Join-Path $results "analyze.log")
+    # LR-24: tool calls, first tool and tokens per request, read from the plugin's own evidence folders (they exist only for a SAVED project).
+    & (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\request_costs.py") $results --out (Join-Path $results "request_costs.md") *> (Join-Path $results "request_costs.log")
+}
+
 for ($i = 1; $i -le $MaxStarts; $i++) {
     if (OverTime) { Log "time limit of $MaxMinutes minutes reached: stopping"; break }
     if (Test-Path (Join-Path $results "TESTER_GONE.txt")) { Log "the tester has stopped working: not starting QGIS again"; break }
@@ -79,8 +114,10 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
         if (($StallMinutes -gt 0 -or $RowMaxMinutes -gt 0) -and ($now - $lastCheck).TotalSeconds -ge 60) {
             $lastCheck = $now
             try {
-                $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\stall_check.py") $results --stall-minutes $StallMinutes --row-max-minutes $RowMaxMinutes --give-up-after $GiveUpAfter 2>&1 | Out-String)
-                if ($said -match "WROTE") { Log ("STALL CHECK: " + (($said -split "`n" | Where-Object { $_ -match "WROTE" } | Select-Object -First 1).Trim())) }
+                $said = (& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\stall_check.py") $results --stall-minutes $StallMinutes --row-max-minutes $RowMaxMinutes --give-up-minutes $GiveUpMinutes 2>&1 | Out-String)
+                foreach ($word in @("WROTE", "PAUSED", "RESUMED")) {
+                    if ($said -match $word) { Log ("STALL CHECK: " + (($said -split "`n" | Where-Object { $_ -match $word } | Select-Object -First 1).Trim())) }
+                }
                 if ($said -match "TESTER GONE") { Log "the tester has stopped working (see results\\TESTER_GONE.txt): closing QGIS and writing the report"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; break }
             } catch { Log "stall check failed: $($_.Exception.Message)" }
         }
@@ -90,7 +127,11 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
             if (@($fresh | Where-Object { $_ -like "*watcher running*" }).Count -eq 0) { Log "WARNING: QGIS has run 90 s but the evidence watcher did not report that it was running; read results\watcher.log and results\dock_errors.txt" } else { Log "the card dock reported that it was shown" }
         }
         $now2 = ResultLines
-        if ($now2 -ne $lines) { $lines = $now2; $lastShot = $now; Capture "row_change" }
+        if ($now2 -ne $lines) {
+            $lines = $now2; $lastShot = $now; Capture "row_change"
+            # PLAN-108: the watcher never closes QGIS, so the report used to be written only after someone closed it, and the tester (not allowed to run ANALYZE.bat) never saw it.
+            if (-not $reported -and (Unfinished).Count -eq 0) { $reported = $true; WriteReport "every runnable row has a result; QGIS stays open" ; Log "REPORT READY: results\REPORT.md (close QGIS when you are done; this window then finishes)" }
+        }
         elseif (($now - $lastShot).TotalSeconds -ge 60) { $lastShot = $now; Capture "timer" }
     }
     Log "QGIS exited, code $($p.ExitCode)"
@@ -98,8 +139,5 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
     Start-Sleep -Seconds 5
 }
 
-Log "writing the report"
-& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\analyze_smoke_run.py") $results (Join-Path $Pkg "cards.json") *> (Join-Path $results "analyze.log")
-# LR-24: tool calls, first tool and tokens per request, read from the plugin's own evidence folders (they exist only for a SAVED project).
-& (Join-Path $qgis "bin\python-qgis.bat") (Join-Path $Pkg "tools\request_costs.py") $results --out (Join-Path $results "request_costs.md") *> (Join-Path $results "request_costs.log")
+WriteReport "the run is over"
 Log "done: open results\REPORT.md (and results\request_costs.md for tool calls and tokens per request)"
