@@ -379,6 +379,31 @@ def _layer_geometry_kind(layer):
     return "unknown"
 
 
+def _no_symbol_error(layer, layer_name):
+    """Error dict when the layer cannot carry a symbol (a table), else None.
+
+    Real crash 2026-12-19 (QGIS 4.2.3, access violation in QgsSymbol::setColor): QgsSymbol.defaultSymbol() returns
+    None for a layer with no drawable geometry, and handing that None to a native renderer/range constructor
+    dereferences it inside QGIS -- a process crash Python cannot catch. Every styling tool that builds symbols checks
+    here first."""
+    if QgsSymbol is not None and QgsSymbol.defaultSymbol(layer.geometryType()) is None:
+        return {"error": f"'{layer_name}' has no drawable geometry (it is a table), so it cannot be colour-styled."}
+    return None
+
+
+def _apply_ramp_colours(renderer, ramp):
+    """Colour a graduated renderer's ranges from `ramp` in Python (ramp sampled at i/(n-1)) instead of the native
+    updateColorRamp loop that crashed on a null symbol."""
+    last = max(len(renderer.ranges()) - 1, 1)
+    for i in range(len(renderer.ranges())):
+        symbol = renderer.ranges()[i].symbol()
+        if symbol is None:
+            continue
+        symbol = symbol.clone()
+        symbol.setColor(ramp.color(i / last))
+        renderer.updateRangeSymbol(i, symbol)
+
+
 def _default_opacity_for_geometry(geometry_type):
     """Polygon fills are the primary culprit for burying whatever's underneath
     them -- default those to a semi-transparent value. Point/line symbols
@@ -504,7 +529,7 @@ def apply_categorized_style(layer_name, field, opacity=None, palette=None):
         # geometry (attribute table, NoGeometry/Unknown), the old code then built categories around a null symbol and
         # updateColorRamp dereferenced it natively -- a hard process crash Python cannot catch. Refuse up front.
         if default_symbol is None:
-            return {"error": f"'{layer_name}' has no drawable geometry (it is a table), so it cannot be colour-styled."}
+            return _no_symbol_error(layer, layer_name)
 
         for val in unique_values:
             sym = default_symbol.clone()
@@ -689,6 +714,9 @@ def apply_graduated_style(layer_name, field, mode="auto", opacity=None, cluster=
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
+    no_symbol = _no_symbol_error(layer, layer_name)
+    if no_symbol:
+        return no_symbol
     if field not in [f.name() for f in layer.fields()]:
         return {"error": f"Field '{field}' not found in '{layer_name}'"}
 
@@ -741,7 +769,7 @@ def apply_graduated_style(layer_name, field, mode="auto", opacity=None, cluster=
                 ranges.append(QgsRendererRange(lower, upper, symbol, label))
             renderer = QgsGraduatedSymbolRenderer(field, ranges) if QgsGraduatedSymbolRenderer else None
             if renderer and color_ramp:
-                renderer.updateColorRamp(color_ramp)
+                _apply_ramp_colours(renderer, color_ramp)
             classes = len(ranges)
             method_label = "Manual (defined breaks)"
         else:
@@ -824,6 +852,9 @@ def apply_graduated_symbol_style(layer_name, field, min_size=4, max_size=24, mod
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
+    no_symbol = _no_symbol_error(layer, layer_name)
+    if no_symbol:
+        return no_symbol
     if field not in [f.name() for f in layer.fields()]:
         return {"error": f"Field '{field}' not found in '{layer_name}'"}
     if layer.geometryType() != QgsWkbTypes.GeometryType.PointGeometry:
@@ -932,6 +963,9 @@ def apply_rule_based_style(layer_name, field, rules):
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
+    no_symbol = _no_symbol_error(layer, layer_name)
+    if no_symbol:
+        return no_symbol
     if field not in [f.name() for f in layer.fields()]:
         return {"error": f"Field '{field}' not found in '{layer_name}'"}
 
@@ -1158,6 +1192,9 @@ def change_layer_color(layer_name, color_hex, opacity=None):
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
+    no_symbol = _no_symbol_error(layer, layer_name)
+    if no_symbol:
+        return no_symbol
     # "dark red" / "pale yellow" are what people say; QColor only parses "darkred" and hex.
     color = QColor(resolve_colour(color_hex) or color_hex)
     if not color.isValid():

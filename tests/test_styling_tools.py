@@ -248,6 +248,7 @@ class TestApplyGraduatedStyleWithBreaks(unittest.TestCase):
         layer.geometryType.return_value = "polygon-sentinel"
         mock_find.return_value = layer
         mock_renderer_instance = MagicMock()
+        mock_renderer_instance.ranges.return_value = [MagicMock() for _ in range(5)]
         mock_renderer_cls.return_value = mock_renderer_instance
 
         res = apply_graduated_style("districts", "pop_affected", breaks=[10000, 25000, 50000, 100000])
@@ -263,7 +264,9 @@ class TestApplyGraduatedStyleWithBreaks(unittest.TestCase):
         last_call_args = mock_range.call_args_list[-1][0]
         self.assertEqual(last_call_args[0], 100000)
         self.assertEqual(last_call_args[1], 120000.0)
-        mock_renderer_instance.updateColorRamp.assert_called_once()
+        # Coloured range by range in Python: the native updateColorRamp loop crashed QGIS on a null symbol (2026-12-19).
+        mock_renderer_instance.updateColorRamp.assert_not_called()
+        self.assertEqual(mock_renderer_instance.updateRangeSymbol.call_count, 5)
         layer.setRenderer.assert_called_once_with(mock_renderer_instance)
 
     @patch("cartogen_ai.core.agent.tools.styling_tools.QGIS_AVAILABLE", True)
