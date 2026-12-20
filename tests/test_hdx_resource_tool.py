@@ -24,6 +24,16 @@ class TestChoosing(unittest.TestCase):
         self.assertEqual(chosen["id"], "b")
         self.assertEqual([o["id"] for o in others], ["d", "a"])          # the PDF is not offered at all
 
+    def test_a_points_file_is_chosen_only_when_nothing_else_opens_or_it_is_named(self):
+        # Haiku run 2026-12-20, C30: 'GeoJSON boundaries for Yemen' loaded yem_adminpoints.geojson (358 points) because HDX listed it first.
+        pts = res("p", "yem_adminpoints.geojson", "GeoJSON", url="https://data.humdata.org/dataset/x/resource/p/download/yem_adminpoints.geojson")
+        poly = res("q", "yem_admin_boundaries.geojson.zip", "ZIP", url="https://data.humdata.org/dataset/x/resource/q/download/yem_admin_boundaries.geojson.zip")
+        chosen, others, _problem = hr.choose_resource([pts, poly])
+        self.assertEqual(chosen["id"], "q")
+        self.assertEqual([o["id"] for o in others], ["p"])                 # still offered
+        self.assertEqual(hr.choose_resource([pts])[0]["id"], "p")
+        self.assertEqual(hr.choose_resource([pts, poly], "adminpoints")[0]["id"], "p")
+
     def test_a_resource_is_found_by_id_or_by_part_of_its_name(self):
         rows = [res("a", "Admin 1 boundaries.geojson", "GeoJSON"), res("b", "Admin 2 boundaries.geojson", "GeoJSON")]
         self.assertEqual(hr.choose_resource(rows, "b")[0]["id"], "b")

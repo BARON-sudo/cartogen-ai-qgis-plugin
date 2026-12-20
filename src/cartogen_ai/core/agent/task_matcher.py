@@ -420,8 +420,11 @@ _SLOT_EVIDENCE = {
     "admin_level":    r"admin\s*[0-3]|district|province|governorate|country level|admin level",
     "time_range":     r"\b(19|20)\d{2}\b|last \w+ (day|week|month|year)|since |between .* and |"
                       r"q[1-4]\b|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec",
+    # A request for the hazard picture as a whole ("an interactive hazard dashboard", "multi-hazard watch", "all hazards") has answered "which hazard": it wants every hazard layer in the area. Haiku run
+    # 2026-12-20, L6: after the earthquake and GDACS answers the dashboard request was met with "Which hazard specifically?" and no dashboard was made. A bare "hazard map" still asks.
     "hazard_type":    r"flood|drought|earthquake|cyclone|landslide|wildfire|tsunami|volcan|storm|"
-                      r"conflict|heat|avalanche",
+                      r"conflict|heat|avalanche|"
+                      r"multi[\s-]?hazard|\b(?:all|any|every|each)\s+(?:the\s+)?hazards?\b|\bhazards?\s+(?:dashboard|watch|monitor\w*|overview|summary|situation|alerts?)\b",
     "imagery":        r"sentinel|landsat|planet|maxar|drone|orthomos|radar|sar\b|ndvi|imagery from|\bloaded raster\b|\braster\b|\.tiff?\b|"
                       r"\bimage layer\b",
     "population_src": r"worldpop|hdx|census|gridded|facebook|meta population|our own|existing layer",

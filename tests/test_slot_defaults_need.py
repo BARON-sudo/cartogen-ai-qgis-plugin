@@ -41,5 +41,21 @@ class TestAreaOnAnEmptyProject(unittest.TestCase):
         self.assertIn("aoi", tm.defaults(["aoi"], entry, layer_names=["roads"]))
 
 
+class TestGenericHazardRequestIsNotAskedWhichHazard(unittest.TestCase):
+    """Haiku run 2026-12-20, L6: 'Make an interactive hazard dashboard for that area with no basemap' matched task 26.07 and the agent asked 'Which hazard specifically?'."""
+
+    def _missing(self, query):
+        entry = tm.match("Make an interactive hazard dashboard for that area with no basemap")[0][0]
+        self.assertEqual(entry["id"], "26.07")                      # 'Produce hazard maps', slots aoi + hazard_type
+        return tm.missing_slots(entry, query, context={"aoi": "canvas"})
+
+    def test_a_hazard_dashboard_or_watch_needs_no_hazard_named(self):
+        for q in ("Make an interactive hazard dashboard for that area with no basemap", "Show a multi-hazard overview", "Produce hazard maps for all hazards"):
+            self.assertNotIn("hazard_type", self._missing(q), q)
+
+    def test_a_bare_hazard_map_still_asks_which_hazard(self):
+        self.assertIn("hazard_type", self._missing("Produce hazard maps"))
+
+
 if __name__ == "__main__":
     unittest.main()
