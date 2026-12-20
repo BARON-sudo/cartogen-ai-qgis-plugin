@@ -14,6 +14,7 @@ written without a local QGIS).
 """
 import json
 import math
+import os
 import tempfile
 
 from ... import _chunked as _ck
@@ -322,8 +323,13 @@ def _export_geojson(result, export_geojson_path, geojson, output_layer_name):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(to_geojson(geojson))
         result["geojson_path"] = path
+        # Haiku run 2026-12-20, D5: the reply said only "a temporary file, District_1_tasks_1km.geojson"; the person could not find it. The folder is now a field of its own and the note tells the model to say it.
+        folder = os.path.dirname(os.path.abspath(path))
+        result["geojson_folder"] = folder
+        in_temp = os.path.normcase(folder) == os.path.normcase(os.path.abspath(tempfile.gettempdir()))
         result["geojson_note"] = ("Plain GeoJSON polygons in EPSG:4326; not checked against a specific Tasking Manager "
-                                  "instance's import rules.")
+                                  "instance's import rules. Tell the person the full path " + path
+                                  + (" and that it is in the system temp folder, which a cleanup can empty: copy it somewhere permanent." if in_temp else "."))
     except OSError as e:
         result["warning"] = (result.get("warning", "") + f" GeoJSON could not be written: {e}").strip()
 

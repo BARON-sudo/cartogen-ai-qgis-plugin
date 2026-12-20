@@ -72,6 +72,18 @@ def hdx_hosted(resource):
     return _host_of(resource) in (HDX_FILE_HOST, HOT_EXPORT_HOST)
 
 
+# A boundaries dataset lists its point companion (OCHA's COD-AB: "yem_adminpoints.geojson", one point per admin place) beside the polygon files. Haiku run 2026-12-20, C30: 'GeoJSON boundaries for Yemen'
+# loaded those 358 points as "Yemen Administrative Boundaries" because GeoJSON ranks first and HDX listed the points file first. A file whose name says it holds points goes after every other file of the
+# dataset; it is still chosen when it is the only one, or when the model names it (`wanted`).
+_POINT_FILE = re.compile(r"point|[_\-.]pts?[_\-.]|[_\-.]poi[_\-.]")
+
+
+def _is_point_file(resource):
+    name = str((resource or {}).get("name") or "").lower()
+    base = os.path.basename(urlparse(str((resource or {}).get("url") or "")).path).lower()
+    return bool(_POINT_FILE.search(name) or _POINT_FILE.search(base))
+
+
 def loadable_resources(resources):
     """The resources this tool can open, best first, as small plain records. Ties keep HDX's own order. Pure."""
     rows = []
@@ -81,9 +93,9 @@ def loadable_resources(resources):
         fmt = resource_format(r)
         if fmt not in FORMAT_RANK:
             continue
-        rows.append((-FORMAT_RANK[fmt], position, {"id": r.get("id"), "name": r.get("name"), "format": fmt.upper() if fmt else "", "size_bytes": r.get("size"),
+        rows.append((_is_point_file(r), -FORMAT_RANK[fmt], position, {"id": r.get("id"), "name": r.get("name"), "format": fmt.upper() if fmt else "", "size_bytes": r.get("size"),
                                                     "last_modified": r.get("last_modified"), "hdx_hosted": hdx_hosted(r), "osm_export": hot_export(r), "url": r.get("url")}))
-    return [row[2] for row in sorted(rows, key=lambda t: (t[0], t[1]))]
+    return [row[3] for row in sorted(rows, key=lambda t: (t[0], t[1], t[2]))]
 
 
 def choose_resource(resources, wanted=None):

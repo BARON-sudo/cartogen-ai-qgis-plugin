@@ -87,5 +87,30 @@ class TestWiring(unittest.TestCase):
         self.assertIn("error", g.generate_mapping_task_grid("aoi", cell_size_m=10))
 
 
+class TestGeojsonExportNamesItsFolder(unittest.TestCase):
+    """Haiku run 2026-12-20, D5: the reply said only 'a temporary file'; the person could not find the GeoJSON."""
+
+    def test_auto_names_the_system_temp_folder_and_the_full_path(self):
+        import os
+        import tempfile
+        result = {}
+        g._export_geojson(result, "auto", [], "District 1 tasks")
+        self.addCleanup(os.remove, result["geojson_path"])
+        self.assertEqual(os.path.normcase(result["geojson_folder"]), os.path.normcase(os.path.abspath(tempfile.gettempdir())))
+        self.assertIn(result["geojson_path"], result["geojson_note"])
+        self.assertIn("system temp folder", result["geojson_note"])
+
+    def test_a_path_the_person_chose_is_not_called_temporary(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = os.path.join(tmp, "out")
+            os.makedirs(sub)
+            result = {}
+            g._export_geojson(result, os.path.join(sub, "t.geojson"), [], "x")
+            self.assertEqual(os.path.normcase(result["geojson_folder"]), os.path.normcase(sub))
+            self.assertNotIn("system temp folder", result["geojson_note"])
+
+
 if __name__ == "__main__":
     unittest.main()
