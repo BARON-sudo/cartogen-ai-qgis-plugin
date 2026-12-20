@@ -404,6 +404,17 @@ class TestTheDriver(unittest.TestCase):
         d.tick(self.watcher)
         self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PASS")
 
+    def test_with_no_settle_time_a_file_whose_time_reads_ahead_of_the_clock_is_still_taken(self):
+        # Windows CI on PR 883: the file's time read a few milliseconds ahead of time.time(), so two driver tests found nothing to take.
+        d = self.driver()
+        d.tick(self.watcher)
+        path = Path(self.root, "RESULT.txt")
+        path.write_text("A1-x | PASS | done | saw it", encoding="utf-8")
+        ahead = time.time() + 1
+        os.utime(path, (ahead, ahead))
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PASS")
+
     def test_the_connection_saved_before_a2_is_written_back_after_it(self):
         # PLAN-109 F1 (audit row 10): A2 can leave OpenRouter (no credits) in use for every later model row.
         self.assertEqual(rs.spec_for("A2-settings-connections")["reset"], ["save_connection"])

@@ -130,7 +130,8 @@ class RowDriver:
             written = os.path.getmtime(path)
         except OSError:
             return
-        if self.wall() - written < self.result_settle_s:
+        # Windows CI (PR 883): a file's time can read a few milliseconds AHEAD of time.time(), so with no settle time asked for the file is taken as it is.
+        if self.result_settle_s > 0 and self.wall() - written < self.result_settle_s:
             return                                                   # possibly still being written: a half line would be recorded with a cut note
         lines = [ln for ln in text.splitlines() if ln.strip()]
         outcomes = [self._take_line(line, written) for line in lines]
