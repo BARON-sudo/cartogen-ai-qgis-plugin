@@ -101,7 +101,7 @@ CREDIT = "Contains data from OpenStreetMap contributors, licensed under the Open
 
 HDX_FILE = {"id": "a", "name": "yem_admin_boundaries.geojson.zip", "format": "GeoJSON", "url": "https://data.humdata.org/dataset/x/resource/a/download/y.zip"}
 OTHER_FILE = {"id": "b", "name": "Portal page", "format": "Web", "url": "https://example.org/yemen"}
-KEY_FIGURES = {"layer_name": "Yemen ADM1 Food Insecurity — HAPI", "label_field": "name", "value_field": "share_ipc3plus_pct", "top_n": 3}
+SITREP_FIGURES = {"layer_name": "Yemen ADM1 Food Insecurity — HAPI", "label_field": "name", "value_field": "share_ipc3plus_pct", "top_n": 3}
 
 
 class TestALinkIsNotAClaim(unittest.TestCase):
@@ -158,11 +158,11 @@ class TestAReportMapDrawsItsOwnLayers(unittest.TestCase):
     """L1 request 6: a food-insecurity sitrep drew every ticked layer, so unrelated layers showed and a legend entry was dropped to fit."""
 
     def test_a_sitrep_with_key_figures_draws_that_layer_and_the_zoom_layer(self):
-        names, _ = lt.map_layer_names(None, "sitrep", KEY_FIGURES, "YEM_ADM1_boundary_hdx")
+        names, _ = lt.map_layer_names(None, "sitrep", SITREP_FIGURES, "YEM_ADM1_boundary_hdx")
         self.assertEqual(names, ["Yemen ADM1 Food Insecurity — HAPI", "YEM_ADM1_boundary_hdx"])
 
     def test_explicit_layers_win_and_a_standard_layout_keeps_every_ticked_layer(self):
-        self.assertEqual(lt.map_layer_names(["a", "b", "a"], "sitrep", KEY_FIGURES, "z")[0], ["a", "b"])
+        self.assertEqual(lt.map_layer_names(["a", "b", "a"], "sitrep", SITREP_FIGURES, "z")[0], ["a", "b"])
         self.assertEqual(lt.map_layer_names(None, "standard", None, "z")[0], [])
         self.assertEqual(lt.map_layer_names(None, "sitrep", None, "z")[0], [])
 
@@ -171,7 +171,7 @@ class TestAReportMapDrawsItsOwnLayers(unittest.TestCase):
             layers, error = lt.choose_map_layers(["Nope"], "standard", None, "")
             self.assertEqual(layers, [])
             self.assertIn("Nope", error["error"])
-            self.assertEqual(lt.choose_map_layers(None, "sitrep", KEY_FIGURES, ""), ([], None))
+            self.assertEqual(lt.choose_map_layers(None, "sitrep", SITREP_FIGURES, ""), ([], None))
 
     def test_the_schema_offers_layers(self):
         from cartogen_ai.core.agent.prompts import TOOLS_SCHEMA
