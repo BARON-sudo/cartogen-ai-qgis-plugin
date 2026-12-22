@@ -574,6 +574,18 @@ def _alert_in_last_days(from_date, to_date, days, now=None):
     return True
 
 
+
+def gdacs_event_name(props):
+    """The event's name: GDACS's eventname, else its name, else its description, else ''. Pure.
+
+    rc24 four-row rerun (2026-12-23, row L6, request t9): the Turkey earthquake came back with "name": "" although GDACS gave "Earthquake in Turkey". GDACS
+    sends eventname as an EMPTY string for earthquakes, and props.get("eventname", fallback) only falls back when the key is missing."""
+    for key in ("eventname", "name", "description"):
+        value = str(props.get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
 def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange", country=None, days=None):
     """Pure network phase: queries GDACS's public event-list API for UN-coordinated disaster
     alerts (earthquakes, floods, tropical cyclones, volcanoes, wildfires, droughts), each with a
@@ -648,7 +660,7 @@ def fetch_gdacs_disaster_alerts_network_phase(bbox=None, min_alert_level="Orange
             "unit": eventid,
             "lat": lat, "lon": lon,
             "event_type": props.get("eventtype", ""),
-            "name": props.get("eventname", props.get("name", "")),
+            "name": gdacs_event_name(props),
             "description": props.get("description", ""),
             "alert_level": alert_level,
             "country": country_value,

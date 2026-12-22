@@ -261,7 +261,7 @@ def _scrub_file_address(value, url):
 _write_layer_metadata = hdx_layer_record.write_layer_metadata
 
 
-def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
+def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None, file_in_archive=None):
     """Main-thread phase: loads the downloaded file through add_layer_from_path (local disk only) and adds the dataset's source facts to its result."""
     if not isinstance(fetch_result, dict) or "error" in fetch_result or fetch_result.get("status") == "PREVIEW_REQUIRED" or fetch_result.get("nothing_loaded"):
         return fetch_result
@@ -272,7 +272,7 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
     resource = fetch_result["resource"]
     label = layer_name or (str(resource.get("name") or facts.get("name") or "hdx_resource").rsplit(".", 1)[0])
     source_url = fetch_result.get("source_url")
-    result = add_layer_from_path(local_path, label, _hosted_label(facts.get("name") or "hdx", source_url) if source_url else None, None)
+    result = add_layer_from_path(local_path, label, _hosted_label(facts.get("name") or "hdx", source_url) if source_url else None, file_in_archive or None)
     result = _scrub_file_address(result, source_url)
     if not isinstance(result, dict) or "error" in result:
         return result
@@ -304,6 +304,8 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
             "dataset": {"type": "string", "description": "The HDX dataset name (the 'name' field from search_hdx_datasets), e.g. 'cod-ab-yem'."},
             "resource": {"type": "string", "description": "Optional: a resource id, or part of a resource name, from the search result. Omit to take the best openable format."},
             "layer_name": {"type": "string", "description": "Optional name for the new layer."},
+            "file_in_archive": {"type": "string", "description": "Optional: when the file is a zip of several data files (the reply's sublayer_note lists them), the one to open, e.g. 'yem_admin2' for the "
+                                                                "admin 2 boundaries of a COD-AB archive. Omit to open the default (admin 1 polygons for a COD-AB archive)."},
             "elsewhere_only": {"type": "boolean", "description": "Set true when the person asks for a file of the dataset that is NOT hosted by HDX (or asks whether there is one): nothing is "
                                                                  "loaded; the answer lists such files as links, or says there are none. Never load a file just to see what a dataset holds."},
         },
@@ -311,11 +313,12 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
     },
     keywords=["load hdx", "hdx resource", "hdx dataset file", "download from hdx", "open the hdx file", "add the hdx data", "load the dataset from hdx", "humanitarian data exchange file"],
 )
-def load_hdx_resource(dataset: str, resource: str | None = None, layer_name: str | None = None, confirmed: bool = False, elsewhere_only: bool = False):
+def load_hdx_resource(dataset: str, resource: str | None = None, layer_name: str | None = None, confirmed: bool = False, elsewhere_only: bool = False,
+                      file_in_archive: str | None = None):
     """Both phases inline for direct callers; the agent's two-phase dispatch calls the phase functions separately to keep the download off the GUI thread."""
     fetched = load_hdx_resource_network_phase(dataset, resource, confirmed, bool(elsewhere_only))
     try:
-        return add_hdx_resource_layer_main_thread_phase(fetched, layer_name)
+        return add_hdx_resource_layer_main_thread_phase(fetched, layer_name, file_in_archive)
     finally:
         local_path = fetched.get("local_path") if isinstance(fetched, dict) else None
         if local_path:

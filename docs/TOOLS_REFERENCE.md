@@ -1229,7 +1229,7 @@ Load vector or raster file from a local path or remote URL (e.g. a GeoJSON downl
 |---|---|---|---|
 | `file_path` | string | yes |  |
 | `layer_name` | string | no |  |
-| `sublayer` | string | no | name of ONE layer/table inside a multi-layer file (GeoPackage, FileGDB, KML, GPX, SpatiaLite); omit to open the first and be told what else the file holds |
+| `sublayer` | string | no | name of ONE layer/table inside a multi-layer file (GeoPackage, FileGDB, KML, GPX, SpatiaLite), or of one data file inside a .zip (e.g. yem_admin2); omit to open the first and be told what else the file holds |
 
 ### `apply_labels`
 
@@ -2462,6 +2462,7 @@ Load one file of a Humanitarian Data Exchange (HDX) dataset onto the map. Use it
 | `dataset` | string | yes | The HDX dataset name (the 'name' field from search_hdx_datasets), e.g. 'cod-ab-yem'. |
 | `resource` | string | no | Optional: a resource id, or part of a resource name, from the search result. Omit to take the best openable format. |
 | `layer_name` | string | no | Optional name for the new layer. |
+| `file_in_archive` | string | no | Optional: when the file is a zip of several data files (the reply's sublayer_note lists them), the one to open, e.g. 'yem_admin2' for the admin 2 boundaries of a COD-AB archive. Omit to open the default (admin 1 polygons for a COD-AB archive). |
 | `elsewhere_only` | boolean | no | Set true when the person asks for a file of the dataset that is NOT hosted by HDX (or asks whether there is one): nothing is loaded; the answer lists such files as links, or says there are none. Never load a file just to see what a dataset holds. |
 
 ## hdx_security_finder

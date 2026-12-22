@@ -91,7 +91,9 @@ class TestReplyChecks(unittest.TestCase):
         self.assertEqual(self.statuses("L4-x")["HAPI join, source and date"], rc.PASS)
 
     def test_other_rows_get_no_checks_and_the_section_is_empty_without_live_rows(self):
-        self.assertEqual(rc.run_row(str(self.results), "L6-middle-east-hazard-watch"), [])
+        self.assertEqual(rc.run_row(str(self.results), "C1-x"), [])
+        # since the rc24 rerun (PLAN-113) L6 has a GDACS check; with no request recorded it is NOT RUN, not a failure
+        self.assertEqual([(n, st) for n, st, _d in rc.run_row(str(self.results), "L6-middle-east-hazard-watch")], [("GDACS alerts named", rc.NOT_RUN)])
         self.assertEqual(rc.section(str(self.results), ["C1-x"]), "")
         self.add("L5-x", HOT_LOAD, BAD_HOT_REPLY)
         self.assertIn("| L5-x | HOT credit | FAIL |", rc.section(str(self.results), ["L5-x"]))

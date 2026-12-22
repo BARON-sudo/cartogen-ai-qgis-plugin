@@ -50,7 +50,9 @@ class TestGenericHazardRequestIsNotAskedWhichHazard(unittest.TestCase):
         return tm.missing_slots(entry, query, context={"aoi": "canvas"})
 
     def test_a_hazard_dashboard_or_watch_needs_no_hazard_named(self):
-        for q in ("Make an interactive hazard dashboard for that area with no basemap", "Show a multi-hazard overview", "Produce hazard maps for all hazards"):
+        for q in ("Make an interactive hazard dashboard for that area with no basemap", "Show a multi-hazard overview", "Produce hazard maps for all hazards",
+                  # the L6 card's step 3 since the rc24 rerun (PLAN-113) names its box
+                  "Make an interactive hazard dashboard for the same box (longitude 34 to 60, latitude 12 to 42) with no basemap."):
             self.assertNotIn("hazard_type", self._missing(q), q)
 
     def test_a_bare_hazard_map_still_asks_which_hazard(self):

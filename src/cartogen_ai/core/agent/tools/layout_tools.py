@@ -379,7 +379,10 @@ def _page_geometry(page_orientation, report=False):
         # full-Yemen export.
         # report body 104 -> 98 mm (2026-12-18, real QGIS 4.2.3 headless, rc21 row C20 "change report footer clipped"): at 104 mm the panel ended 2 mm above the footer, so the footer could not grow
         # upward, got 13 mm for five lines that need about 17, and the last disclaimer line ran off the page. The text panel is fitted to its real box, so it simply gives up the reading guide first.
-        body_y, body_h = legend_y + legend_h + 4, (98 if report else 78)
+        # report body 98 -> 94 mm (2026-12-23, rc24 four-row rerun, row L1): an A4 landscape sitrep footer (AI note, credits, the owner's four-line disclaimer) needed 22.85 mm and could
+        # only grow to 17.5 mm, because the panel above it reached 2 mm over it; the panel gives up its last lines instead (it is fitted to its real box) and the footer no longer
+        # repeats the sources the panel lists (layout_style.footer_source_entries).
+        body_y, body_h = legend_y + legend_h + 4, (94 if report else 78)
         info_y, info_h = map_y + map_h + 2, info_row_h
         scalebar_y, scalebar_h = info_y + info_h + 3, 12
         north_x, north_y = map_x + map_w - 12, scalebar_y
@@ -792,7 +795,8 @@ def export_status(output_path):
         return {"exported": True}
     return {"exported": False,
             "export_note": "No file was written: no output_path was given, so the layout exists in the project only. To get a PDF or image, call "
-                           "create_print_layout again with output_path (a .pdf/.png path, or a folder), and tell the user the file only exists after that."}
+                           "create_print_layout again with output_path (a .pdf/.png path, or a folder), and tell the user the file only exists after that. "
+                           "Say plainly that no file was written; never say the user asked for no export or that it is their preference, unless they said so."}
 
 
 def _early_export_checks(title, output_path, requested_output, confirmed, arguments):
