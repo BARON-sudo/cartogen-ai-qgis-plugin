@@ -15,7 +15,10 @@ from pathlib import Path
 
 PASS, FAIL, NOT_RUN = "PASS", "FAIL", "NOT RUN"
 CONTINUATION = "[Continuing my earlier request]"
-_ADDRESS = re.compile(r"s3\.amazonaws|file:///|export\.hotosm|https?://[^\s)]*\.(?:gpkg|geojson|zip|csv)\b", re.I)
+# A DOWNLOAD address: HOT's S3 export store, HOT's export site, HDX's file store, or any web link to a data file. A path to the saved file on this computer
+# (C:\\..., file:///C:/...) is not one: the rc22 main rerun (2026-12-21/22) marked L3 to L5 down for showing the output folder, which the plugin is allowed to name;
+# what it must never show is where the file was downloaded from (PLAN-105, PLAN-111).
+_ADDRESS = re.compile(r"s3\.amazonaws|export\.hotosm|data\.humdata\.org/dataset/[^\s)]*/resource/|https?://[^\s)]*\.(?:gpkg|geojson|zip|csv)\b", re.I)
 _TABLE_ROW = re.compile(r"^\s*\|(?!\s*[-:| ]+\|?\s*$).*\d.*\|", re.M)           # a markdown table row that carries a number and is not the header rule
 _LIST_ROW = re.compile(r"^\s*[-*]\s+[^\n:]{2,60}:\s*[^\n]*\d", re.M)             # "- Baghdad: 2,390"
 
@@ -65,11 +68,11 @@ def _turn_replies(requests, index):
 
 
 def check_hot_credit(requests):
-    """The reply to the HOT health-facility load names OpenStreetMap contributors, ODbL and HOT, and shows no file address."""
+    """The reply to the HOT health-facility load (with its follow-up turns) names OpenStreetMap contributors, ODbL and HOT, and shows no download address."""
     i = _find(requests, "openstreetmap health facilities")
     if i is None:
         return NOT_RUN, "no request loading the OpenStreetMap health facilities was recorded"
-    reply = requests[i]["reply"]
+    reply = _turn_replies(requests, i)          # the credit or an address may come in the follow-up turn after a confirmed step (rc22 main rerun, L3)
     low = reply.lower()
     missing = [label for label, ok in (("OpenStreetMap contributors", "openstreetmap contributors" in low), ("ODbL", "odbl" in low or "open database licen" in low),
                                        ("HOT", "hot" in re.findall(r"\b\w+\b", low) or "humanitarian openstreetmap" in low)) if not ok]
@@ -78,10 +81,10 @@ def check_hot_credit(requests):
     if missing:
         problems.append("the reply does not name: " + ", ".join(missing))
     if address:
-        problems.append(f"it shows a file address ({address.group(0)})")
+        problems.append(f"it shows a download address ({address.group(0)})")
     if problems:
         return FAIL, "; ".join(problems)
-    return PASS, "the reply credits OpenStreetMap contributors, ODbL and HOT and shows no file address"
+    return PASS, "the reply credits OpenStreetMap contributors, ODbL and HOT and shows no download address"
 
 
 def check_density_figures(requests, minimum=3):
