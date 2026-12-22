@@ -345,6 +345,17 @@ def _to_float(text):
     return float(text.replace(",", ""))
 
 
+# rc23 four-row rerun (2026-12-22), and the rc22 main rerun before it: replies to L1, L3, L5 and L6 got the footnote "Not from a tool result in this
+# conversation: 2B". The "2B" was the "%2B" (a URL-encoded "+") in the reply's own zoom link to a layer named like "IPC 3+" or "M4.5+": the "%" did not
+# stop the scaled-number pattern, so it read "2 billion". A link's target is an address, not a claim: it is taken out before the claims are looked for.
+_LINK_TARGET = re.compile(r"\]\([^)\s]*\)|\b(?:https?|cartogen|file)://[^\s)\]]+", re.IGNORECASE)
+
+
+def _without_link_targets(text):
+    """`text` with markdown link targets and bare addresses replaced by a space, so nothing in an address is read as a claim. The link words stay. Pure."""
+    return _LINK_TARGET.sub(lambda m: "] " if m.group(0).startswith("]") else " ", text or "")
+
+
 def ungrounded_claims(final_text, evidence):
     """Short descriptions of claims in `final_text` that nothing in `evidence` supports. Pure.
 
@@ -355,7 +366,7 @@ def ungrounded_claims(final_text, evidence):
     tool run mentions them. `evidence` is the plain text of the user's messages, the project summary and the tool results."""
     if not final_text:
         return []
-    text = str(final_text)
+    text = _without_link_targets(str(final_text))
     low_evidence = (evidence or "").lower()
     numbers = _evidence_numbers(evidence)
     found = []
@@ -502,13 +513,26 @@ def osm_credits(calls):
     return found
 
 
+# rc23 four-row rerun, L5 step 2 (2026-12-22): the reply said "Source: HOT/OpenStreetMap contributors via HDX ... ODbL 1.0", which folds HOT into the
+# contributors; the check only looked for the words "openstreetmap contributors", found them, and left the credit out. The credit counts as given only
+# when the contributors are named on their own (not "HOT/OpenStreetMap contributors") and the ODbL licence is named too.
+_HOT_FOLDED = re.compile(r"\bhot\s*/\s*openstreetmap contributors")
+
+
+def _names_osm_credit(final_text):
+    """True when the reply credits OpenStreetMap contributors on their own and names the ODbL. Pure."""
+    low = (final_text or "").lower()
+    contributors = len(re.findall(r"openstreetmap contributors", low)) > len(_HOT_FOLDED.findall(low))
+    return contributors and ("odbl" in low or "open database licen" in low)
+
+
 def apply_osm_credit_note(final_text, credit_lines):
     """`final_text` with the OpenStreetMap credit appended when the reply loaded or used OSM data but does not name "OpenStreetMap contributors", or unchanged.
     Why (Haiku L4/L5 run, 2026-12-20): load_hdx_resource returned the credit its licence (ODbL 1.0) requires, and the model's reply said only "HOT / OpenStreetMap via HDX", so the person who
     exports or shares the layer next never saw the wording. A reply that already names the contributors is left alone. Deterministic, no extra model call."""
     if not credit_lines:
         return final_text
-    if "openstreetmap contributors" in (final_text or "").lower():
+    if _names_osm_credit(final_text):
         return final_text
     return (final_text or "") + "\n\n\U0001F4CC Data credit (required by the ODbL licence of this OpenStreetMap data): " + " ".join(credit_lines)
 

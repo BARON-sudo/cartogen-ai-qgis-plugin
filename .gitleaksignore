@@ -13,3 +13,6 @@ e8e909cb427ad2f00c9af2a71b8089fc26ddcd15:docs/FEATURE_LEDGER.json:generic-api-ke
 df22faff6082f94417eb59c671ddcdc035fc143e:.gitleaksignore:generic-api-key:10
 # tests/test_ci_live_evidence.py line 18 (PR 833): a list of smoke row ids, one of them ending in "hapi" (an OCHA service), read as a generic key; the file holds no secret and the line was removed in the next commit (2026-12-16)
 6844f9c5fe330a89e89aeab56eb99e5cb1d05abc:tests/test_ci_live_evidence.py:generic-api-key:18
+# tests/test_rc23_rerun_fixes.py lines 161-162 (PR 887): the test variable KEY_FIGURES next to the layer name 'YEM_ADM1_boundary_hdx' read as a generic key; no secret (2026-12-22). The variable was renamed in the next commit.
+6419e111798da2ecefedfadd5845e8f5a3ff80f2:tests/test_rc23_rerun_fixes.py:generic-api-key:161
+6419e111798da2ecefedfadd5845e8f5a3ff80f2:tests/test_rc23_rerun_fixes.py:generic-api-key:162

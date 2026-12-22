@@ -63,8 +63,9 @@ def _load_hdx_resource(agent, name, filtered_args):
     always False here: a large file gets an Apply card and only the person's Apply reaches the registered function with confirmed=True (same rule as the boundary fetches)."""
     from .tools import hdx_resource_tool as hr
     dataset, resource, layer_name = filtered_args.get("dataset", ""), filtered_args.get("resource"), filtered_args.get("layer_name")
-    args = {"dataset": dataset, "resource": resource, "layer_name": layer_name}
-    fetch_result = hr.load_hdx_resource_network_phase(dataset, resource, False)
+    elsewhere_only = bool(filtered_args.get("elsewhere_only"))
+    args = {"dataset": dataset, "resource": resource, "layer_name": layer_name, "elsewhere_only": elsewhere_only}
+    fetch_result = hr.load_hdx_resource_network_phase(dataset, resource, False, elsewhere_only)
     try:
         res = agent._run_current_turn_on_main_thread(lambda r: hr.add_hdx_resource_layer_main_thread_phase(r, layer_name), fetch_result)
     finally:

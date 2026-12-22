@@ -52,6 +52,11 @@ def _magnitude_band(mag):
     return "below M3"
 
 
+# rc23 four-row rerun, row L6 (2026-12-22): USGS gives no PAGER alert for most M4.5 to M6 events, and the tool passed that on as an empty string. The
+# model filled the gap with an alert level of its own (the plugin's claim check flagged it as general knowledge). An explicit value says what USGS said.
+NO_PAGER_ALERT = "none"          # fits the layer field alert:string(10); USGS issued no PAGER alert
+
+
 def parse_usgs_features(data, bbox=None):
     """Pure: USGS GeoJSON FeatureCollection -> list of event dicts. Skips features without a usable point."""
     events = []
@@ -71,7 +76,7 @@ def parse_usgs_features(data, bbox=None):
             "title": props.get("place") or "", "magnitude": float(mag) if isinstance(mag, (int, float)) else None,
             "category": _magnitude_band(float(mag) if isinstance(mag, (int, float)) else None),
             "depth_km": float(coords[2]) if len(coords) > 2 and coords[2] is not None else None,
-            "time": when, "alert": props.get("alert") or "", "tsunami": int(props.get("tsunami") or 0),
+            "time": when, "alert": props.get("alert") or NO_PAGER_ALERT, "tsunami": int(props.get("tsunami") or 0),
             "link": props.get("url") or "",
         })
     return events

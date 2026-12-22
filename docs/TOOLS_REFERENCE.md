@@ -562,6 +562,7 @@ Create a map print layout composition with title, legend, scalebar, north arrow,
 | `title_block` | object | no | For template 'engineering_sheet': {project, datum, units, revision, drawn_by, sheet}; each a short text. Missing fields print as 'not stated'. |
 | `sources` | array[string] | no | For template 'sitrep', 'field_report', 'change_report' or 'epi_bulletin': the data sources behind the figures, e.g. ['OCHA COD-AB 2024', 'WorldPop 2020']. |
 | `include_inset_map` | boolean | no | Add a small locator/inset map (zoomed out ~6x from the main map, same center) showing the main map's location within its wider region. Defaults to true. |
+| `layers` | array[string] | no | Optional: the layers the main map draws and the legend lists, by name (for a report about one theme, that layer and the boundaries). Omit to draw every layer ticked in the project; with template 'sitrep' and key_figures_from, the map then draws only that layer and zoom_to_layer. |
 
 ### `export_layout_atlas`
 
@@ -2461,6 +2462,7 @@ Load one file of a Humanitarian Data Exchange (HDX) dataset onto the map. Use it
 | `dataset` | string | yes | The HDX dataset name (the 'name' field from search_hdx_datasets), e.g. 'cod-ab-yem'. |
 | `resource` | string | no | Optional: a resource id, or part of a resource name, from the search result. Omit to take the best openable format. |
 | `layer_name` | string | no | Optional name for the new layer. |
+| `elsewhere_only` | boolean | no | Set true when the person asks for a file of the dataset that is NOT hosted by HDX (or asks whether there is one): nothing is loaded; the answer lists such files as links, or says there are none. Never load a file just to see what a dataset holds. |
 
 ## hdx_security_finder
 

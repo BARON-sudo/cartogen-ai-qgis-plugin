@@ -150,8 +150,34 @@ def incident_data_card(facts, chosen, args):
     return card
 
 
-def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download=False):
-    """Background-thread phase: asks HDX for the dataset, chooses and checks the file, downloads it to a temp file. No QGIS object is touched."""
+def files_hosted_elsewhere(package):
+    """The answer to "does this dataset have a file hosted somewhere other than HDX?" without loading anything. Pure.
+
+    rc23 four-row rerun, C30 step 5 (2026-12-22): asked to "load a file from cod-ab-yem that is not hosted by HDX", the model called load_hdx_resource with only
+    the dataset name to see what it held; with no resource named the tool loads the best HDX-hosted file, so an unwanted yem_admin_boundaries.geojson layer
+    was added before the reply said that no such file exists. A file outside HDX is never downloaded by this tool anyway; this lists them, or says none."""
+    facts = dataset_facts(package)
+    elsewhere, hosted = [], []
+    for r in package.get("resources") or []:
+        if not isinstance(r, dict) or not r.get("url"):
+            continue
+        entry = {"name": r.get("name"), "format": (resource_format(r) or "").upper()}
+        if hdx_hosted(r):
+            hosted.append(entry)
+        else:
+            elsewhere.append({**entry, "link": r.get("url")})
+    if not elsewhere:
+        message = (f"Every file of '{facts.get('title') or facts.get('name')}' is hosted by HDX itself ({len(hosted)} file(s)); none is hosted elsewhere, so there is "
+                   "nothing to load for this request. Nothing was loaded.")
+    else:
+        message = (f"{len(elsewhere)} file(s) of this dataset are links to other websites. They were not downloaded: give the person the links, and load one only "
+                   "if they choose to, with add_layer_from_path. Nothing was loaded.")
+    return {"success": True, "nothing_loaded": True, "dataset": facts, "hosted_elsewhere": elsewhere, "hosted_by_hdx": hosted, "message": message}
+
+
+def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download=False, elsewhere_only=False):
+    """Background-thread phase: asks HDX for the dataset, chooses and checks the file, downloads it to a temp file. No QGIS object is touched.
+    With `elsewhere_only`, nothing is downloaded: the answer lists the files hosted outside HDX (as links), or says there are none."""
     name = str(dataset or "").strip().lower()
     if not _DATASET_NAME.match(name):
         return {"error": "dataset must be the HDX dataset name, the 'name' field from search_hdx_datasets (for example 'cod-ab-yem'), not a title or a link."}
@@ -170,6 +196,8 @@ def load_hdx_resource_network_phase(dataset, resource=None, allow_large_download
         return {"error": "HDX returned an unexpected answer for that dataset, so nothing was loaded."}
     if package.get("is_requestdata_type"):
         return {"error": f"'{name}' is on HDX by request only: the owner must approve access, so there is no file to download. Open https://data.humdata.org/dataset/{name} to request it."}
+    if elsewhere_only:
+        return files_hosted_elsewhere(package)
     chosen, others, problem = choose_resource(package.get("resources"), resource)
     if problem:
         return {"error": problem, "dataset": dataset_facts(package), "other_resources": [_public(o) for o in others]}
@@ -235,7 +263,7 @@ _write_layer_metadata = hdx_layer_record.write_layer_metadata
 
 def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
     """Main-thread phase: loads the downloaded file through add_layer_from_path (local disk only) and adds the dataset's source facts to its result."""
-    if not isinstance(fetch_result, dict) or "error" in fetch_result or fetch_result.get("status") == "PREVIEW_REQUIRED":
+    if not isinstance(fetch_result, dict) or "error" in fetch_result or fetch_result.get("status") == "PREVIEW_REQUIRED" or fetch_result.get("nothing_loaded"):
         return fetch_result
     local_path = fetch_result.get("local_path")
     if not local_path:
@@ -276,14 +304,16 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None):
             "dataset": {"type": "string", "description": "The HDX dataset name (the 'name' field from search_hdx_datasets), e.g. 'cod-ab-yem'."},
             "resource": {"type": "string", "description": "Optional: a resource id, or part of a resource name, from the search result. Omit to take the best openable format."},
             "layer_name": {"type": "string", "description": "Optional name for the new layer."},
+            "elsewhere_only": {"type": "boolean", "description": "Set true when the person asks for a file of the dataset that is NOT hosted by HDX (or asks whether there is one): nothing is "
+                                                                 "loaded; the answer lists such files as links, or says there are none. Never load a file just to see what a dataset holds."},
         },
         "required": ["dataset"],
     },
     keywords=["load hdx", "hdx resource", "hdx dataset file", "download from hdx", "open the hdx file", "add the hdx data", "load the dataset from hdx", "humanitarian data exchange file"],
 )
-def load_hdx_resource(dataset: str, resource: str | None = None, layer_name: str | None = None, confirmed: bool = False):
+def load_hdx_resource(dataset: str, resource: str | None = None, layer_name: str | None = None, confirmed: bool = False, elsewhere_only: bool = False):
     """Both phases inline for direct callers; the agent's two-phase dispatch calls the phase functions separately to keep the download off the GUI thread."""
-    fetched = load_hdx_resource_network_phase(dataset, resource, confirmed)
+    fetched = load_hdx_resource_network_phase(dataset, resource, confirmed, bool(elsewhere_only))
     try:
         return add_hdx_resource_layer_main_thread_phase(fetched, layer_name)
     finally:

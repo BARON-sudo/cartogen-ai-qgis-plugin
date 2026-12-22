@@ -28,7 +28,7 @@ PROVIDERS = "cartogen_ai.infrastructure.providers"
 DELIBERATELY_NOT_FORWARDED: dict = {}
 
 # A handler may turn a flag into a bool before the call, so its marker cannot arrive; the bool must.
-FLAGS = {"fetch_worldpop_population": {"allow_whole_country"}}
+FLAGS = {"fetch_worldpop_population": {"allow_whole_country"}, "load_hdx_resource": {"elsewhere_only"}}
 
 # A handler that only uses one property when another is absent needs a second run without that other property.
 WITHOUT_ALSO = {"fetch_worldpop_population": "bbox"}
