@@ -49,3 +49,14 @@ class TestInputsAreCheckedAndNeverPastedIntoTheShell(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestChecksumFileMatchesWhereItIsChecked(unittest.TestCase):
+    """rc23 dispatch, 2026-12-22: the build job wrote 'HASH  dist/cartogen_ai_v1.20.0.zip' and the publish job ran `cd dist && sha256sum -c`,
+    which looked for dist/dist/... and failed, so no release was created. The line must name the bare file, written from inside dist/."""
+
+    def test_sha256_txt_is_written_from_inside_dist_and_checked_there(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('(cd dist && sha256sum "$(basename "$ZIP")") | tee dist/SHA256.txt', text)
+        self.assertNotIn('sha256sum "$ZIP" | tee dist/SHA256.txt', text)
+        self.assertIn("(cd dist && sha256sum -c SHA256.txt)", text)
