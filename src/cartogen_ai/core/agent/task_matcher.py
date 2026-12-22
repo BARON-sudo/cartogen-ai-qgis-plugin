@@ -276,6 +276,21 @@ _WRITES_METADATA = re.compile(r"\b(creat\w*|writ\w*|produc\w*|generat\w*|export\
 _ASKS_FOR_DASHBOARD = re.compile(r"\bdashboards?\b")
 
 
+# rc22 main rerun, rows L1 and L5 request 4 (2026-12-21/22): "Show food insecurity (IPC phase 3 or worse) for Yemen by governorate from HAPI." matched
+# task 9.20 "Estimate populations facing food insecurity" (0.38, confident), whose tools build an ESTIMATE from WorldPop. The model followed it and
+# put WorldPop population counts on a layer named "Yemen - Food Insecurity". A request that names a published source (HAPI, or IPC phases, which
+# HAPI serves) must be answered by that source's tool; a task that does not carry it would steer the model to a substitute, so no directive then.
+_NAMED_SOURCE_TOOLS = (
+    (re.compile(r"\bhapi\b|\bhumanitarian\s+api\b|\bipc\b|\bipc[\s-]*phases?\b|\bphase\s*3\s*(?:\+|or\s+(?:worse|above|higher))"), "fetch_hapi_data"),
+)
+
+
+def _names_a_source_the_task_lacks(lowered, best):
+    """True when the request names a published source whose own tool the best task does not use. Pure."""
+    tools = best.get("tools") or ()
+    return any(pattern.search(lowered) and tool not in tools for pattern, tool in _NAMED_SOURCE_TOOLS)
+
+
 def _is_weak_match(query, best, top):
     """True when the best task must not steer the model, i.e. the verdict is "below confidence floor": no directive, the message goes as typed.
 
@@ -289,6 +304,8 @@ def _is_weak_match(query, best, top):
     if _ACCESS_TIME_LANGUAGE.search(lowered) and (best.get("tools") or [None])[0] != "calculate_service_area":
         return True
     if top < CONFIDENT_SCORE:
+        return True
+    if _names_a_source_the_task_lacks(lowered, best):
         return True
     # "Calculate soil erosion risk" matched "Map erosion" (tools: load a file, style it) and "Create thiessen polygons around the health
     # facilities" matched "Map health facilities": a task that can only show data cannot do a computation an approved Processing

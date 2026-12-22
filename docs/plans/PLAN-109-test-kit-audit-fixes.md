@@ -1,6 +1,6 @@
 # PLAN-109: the thirteen fixes from the self-audit of the rc22 rerun package
 
-Status: in progress
+Status: done
 
 ## Goal
 A self-audit of the rc22 rerun package (kit 4a9523b with the plugin of the rc22 re-check build 5c39273, 2026-12-20) found 23 ways a row could still end badly for a reason that is not the plugin. After this plan the kit has a recovery for all but one of them (the Claude app refusing an action, which only the app can change). Owner decision on 2026-12-20: "make all 13 fixes in one PR". The audit is the Claude Doc "Cartogen AI rc22 rerun package: self-audit".
@@ -44,3 +44,4 @@ Revert the pull request. Without a revert: `-MinutesPerPrompt 0` and `-MaxMinute
 
 ## Status log
 - 2026-12-20: the 13 fixes and their offline tests written on branch claude/test-kit-audit-fixes; offline kit tests and ruff pass. Nothing run on Windows yet. F10 reads the plugin's summary.md; whether the plugin writes one for a request that ends in a model error has not been seen.
+- 2026-12-22: merged as PR 883 (be5c64e) at 02:47 UTC. The rerun package built from it ran on Windows on 2026-12-21/22 (13 rows, no row skipped for a kit reason); its plugin findings are PLAN-110.

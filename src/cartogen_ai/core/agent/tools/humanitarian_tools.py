@@ -1270,9 +1270,36 @@ def fetch_hdx_admin_boundaries_network_phase(iso3: str, admin_level: str = "ADM1
         "success": True, "iso3": iso3, "admin_level": f"ADM{level_num}",
         "dataset_title": result_data.get("title"), "source_url": zip_url,
         "local_path": tmp_path, "pcode_field": pcode_field,
+        # rc22 main rerun, row C30 step 4 (2026-12-21): a COD-AB layer loaded here had empty licence and source fields in Layer Properties; only
+        # load_hdx_resource wrote them. The dataset's own HDX record travels with the file so the main-thread phase can write the same metadata.
+        "hdx_facts": _hdx_dataset_facts(result_data), "file_name": member_name,
     }
     _LOOKUP_CACHE.set(cache_key, result)
     return result
+
+
+def _hdx_dataset_facts(package):
+    """The HDX dataset facts that load_hdx_resource keeps (title, publisher, licence as HDX lists it, dates, page). Never raises: an empty dict when
+    the facts cannot be read."""
+    try:
+        from .hdx_layer_record import dataset_facts
+        return dataset_facts(package)
+    except Exception as e:
+        log_event("swallowed_exception", tag="Tools", tool="hdx_boundary_dataset_facts", error_class=type(e).__name__, error=True)
+        return {}
+
+
+def _record_hdx_licence_on_layer(layer_name, facts, file_name):
+    """Writes the COD-AB dataset's licence, publisher and dates into the layer's own QGIS metadata, the same record load_hdx_resource writes.
+    MAIN THREAD. True when written; False (never an exception) when there are no facts or the write fails."""
+    if not facts:
+        return False
+    try:
+        from .hdx_layer_record import write_layer_metadata
+        return write_layer_metadata(layer_name, facts, {"name": file_name or "COD-AB boundaries", "format": "GeoJSON"}, date.today().isoformat())
+    except Exception as e:
+        log_event("swallowed_exception", tag="Tools", tool="hdx_boundary_layer_metadata", error_class=type(e).__name__, error=True)
+        return False
 
 
 def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict:
@@ -1296,12 +1323,15 @@ def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict
             project.removeMapLayer(stale.id())
         project.addMapLayer(layer)
         _auto_label_admin(layer)
+        facts = fetch_result.get("hdx_facts") or {}
         return {
             "success": True,
             "layer_name": layer_name,
             "dataset_title": fetch_result.get("dataset_title"),
             "source_url": fetch_result.get("source_url"),
             "pcode_field": fetch_result.get("pcode_field"),
+            "licence": facts.get("licence") or "not stated on HDX",
+            "licence_recorded_on_layer": _record_hdx_licence_on_layer(layer_name, facts, fetch_result.get("file_name")),
         }
 
     return {"error": (f"The {fetch_result.get('iso3')} {fetch_result.get('admin_level')} COD-AB boundary file was extracted but QGIS could not open it as a layer, so nothing was added to the project."
