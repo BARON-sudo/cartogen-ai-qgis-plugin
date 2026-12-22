@@ -809,16 +809,56 @@ def zip_geodata_members(local_path):
             names = [i.filename for i in z.infolist() if not i.is_dir() and not i.filename.startswith("__MACOSX")]
     except (OSError, zipfile.BadZipFile):
         return []
-    found = []
+    candidates = []
     for n in names:
         base = n.lower().rsplit("/", 1)[-1]
         rank = _ZIP_MEMBER_RANK.get("." + base.rsplit(".", 1)[-1]) if "." in base else None
         if rank and not any(k in base for k in _ZIP_MEMBER_SKIP):
-            found.append((-rank, 0 if "point" in base else 1, n))
-    return [n for _r, _p, n in sorted(found)]
+            candidates.append((rank, base, n))
+    admin = sum(1 for _r, base, _n in candidates if _ADMIN_LEVEL_MEMBER.search(base)) >= 2
+    return [n for _k, n in sorted(((-rank, _admin_member_order(base) if admin else (0 if "point" in base else 1)), n) for rank, base, n in candidates)]
 
 
-def archive_source(local_path, ext):
+# An OCHA COD-AB archive (HDX 'cod-ab-<iso>', e.g. yem_admin_boundaries.geojson.zip) holds one polygon file per admin level next to a points file (one point per unit of every
+# level) and a lines file. rc24 four-row rerun (2026-12-23, row C30, request t3): "points beat other geometries" opened the points file for a request for the Yemen boundaries,
+# so the 'boundaries' layer was 358 points of levels 0 to 2. In such an archive the polygon files come first, admin 1 before admin 2, 0 and the deeper levels.
+_ADMIN_LEVEL_MEMBER = re.compile(r"adm(?:in)?[ _-]?(\d)(?!\d)")
+_ADMIN_LEVEL_ORDER = {1: 0, 2: 1, 0: 2}
+
+
+def _admin_member_order(base):
+    """Sort key of a member of an admin-boundary archive: the admin polygon files by level (1, 2, 0, then deeper), the points and lines files last. Pure."""
+    if re.search(r"point|line", base):
+        return 9
+    level = _ADMIN_LEVEL_MEMBER.search(base)
+    return _ADMIN_LEVEL_ORDER.get(int(level.group(1)), 3) if level else 5
+
+
+def zip_member_named(local_path, wanted):
+    """The member of a .zip whose file name, with or without its extension, is `wanted` (case-insensitive), or None. Lets the caller open another data file of
+    an archive than the one chosen by default (sublayer=...). Pure file read."""
+    want = str(wanted or "").strip().lower()
+    if not want:
+        return None
+    for member in zip_geodata_members(local_path):
+        base = member.lower().rsplit("/", 1)[-1]
+        if want in (base, base.rsplit(".", 1)[0]):
+            return member
+    return None
+
+
+def zip_archive_note(local_path, opened_member):
+    """'This zip holds N data files (...); 'x' was opened ...' when an archive holds more than one data file, else None. Pure file read."""
+    members = zip_geodata_members(local_path)
+    if len(members) < 2:
+        return None
+    short = [m.rsplit("/", 1)[-1] for m in members]
+    opened = str(opened_member or members[0]).rsplit("/", 1)[-1]
+    return (f"This zip holds {len(short)} data files ({', '.join(short[:12])}{', ...' if len(short) > 12 else ''}); '{opened}' was opened. "
+            "If the person wanted another one (another admin level, the points or the lines), load it again with that file's name as sublayer (load_hdx_resource: file_in_archive).")
+
+
+def archive_source(local_path, ext, member=None):
     """OGR source string for a file: a .zip is read in place through GDAL's /vsizip/ (a zipped shapefile or GeoPackage opens without
     unzipping to disk, read-only, so a hostile archive cannot write anywhere); a .kmz is tried as itself first because the KML
     drivers read it directly. Everything else is the path unchanged. Added rc42 (coverage audit 2026-10-14, 'open a zipped
@@ -826,6 +866,8 @@ def archive_source(local_path, ext):
     best geodata file is named inside the archive (zip_geodata_members); a zip with one member, or none this can pick, is opened as before."""
     if ext == ".zip" and not str(local_path).startswith("/vsi"):
         base = "/vsizip/" + str(local_path).replace("\\", "/")
+        if member:
+            return f"{base}/{member}"
         members = zip_geodata_members(local_path)
         return f"{base}/{members[0]}" if members else base
     return local_path
@@ -873,7 +915,7 @@ def _other_sublayers_note(layer):
             f"the first was opened. Ask for another by name (sublayer=...) if you meant a different one.")
 
 
-@register_tool("add_layer_from_path", "Load vector or raster file from a local path or remote URL (e.g. a GeoJSON download link).", {"type": "object", "properties": {"file_path": {"type": "string"}, "layer_name": {"type": "string"}, "sublayer": {"type": "string", "description": "name of ONE layer/table inside a multi-layer file (GeoPackage, FileGDB, KML, GPX, SpatiaLite); omit to open the first and be told what else the file holds"}}, "required": ["file_path"]},
+@register_tool("add_layer_from_path", "Load vector or raster file from a local path or remote URL (e.g. a GeoJSON download link).", {"type": "object", "properties": {"file_path": {"type": "string"}, "layer_name": {"type": "string"}, "sublayer": {"type": "string", "description": "name of ONE layer/table inside a multi-layer file (GeoPackage, FileGDB, KML, GPX, SpatiaLite), or of one data file inside a .zip (e.g. yem_admin2); omit to open the first and be told what else the file holds"}}, "required": ["file_path"]},
     # QGIS-vocabulary audit 2026-10-14 (docs/QGIS_COVERAGE_GAP_ANALYSIS_2026-10-14.md): the foundation tools had NO alias at all and were found
     # only through accidental word overlap with their names and descriptions, which is what broke in rc23. Plain phrases, as people say them.
     keywords=[
@@ -925,15 +967,18 @@ def add_layer_from_path(file_path, layer_name=None, source_label=None, sublayer=
                 if mesh.isValid() or layer is None:
                     layer = mesh
         else:
-            source = archive_source(local_path, ext)
+            member = zip_member_named(local_path, sublayer) if ext == ".zip" and sublayer else None      # sublayer names a FILE inside the zip (PLAN-113)
+            source = archive_source(local_path, ext, member)
+            if ext == ".zip" and source.startswith("/vsizip/"):
+                sublayer_note = zip_archive_note(local_path, source.rsplit("/", 1)[-1])
             if downloaded and ext == ".zip" and source.startswith("/vsizip/"):
                 source = _keep_downloaded_archive(local_path, source)
             layer = QgsVectorLayer(source, name, "ogr")
             if layer_name is None and source != local_path and layer.isValid():
                 layer.setName(os.path.splitext(os.path.basename(clean_path.rstrip("/")))[0] or "layer")
-            if sublayer:
+            if sublayer and not member:
                 layer = QgsVectorLayer(f"{source}|layername={sublayer}", layer_name or str(sublayer), "ogr")
-            else:
+            elif not sublayer_note:
                 sublayer_note = _other_sublayers_note(layer)
             if ext == ".shp":
                 encoding_note = _ensure_shapefile_encoding(layer, local_path)
@@ -2287,6 +2332,47 @@ def _si_measure_fn(layer, kind):
     return area if kind == "area" else length
 
 
+def measures_already_written(pairs, rel_tol=1e-6):
+    """True when every (stored value, measured value) pair agrees, so writing the field again would change nothing. Pure. False for no pairs or for a
+    missing value on either side (an empty field is not yet written)."""
+    pairs = list(pairs)
+    if not pairs:
+        return False
+    for stored, measured in pairs:
+        try:
+            stored_f, measured_f = float(stored), float(measured)
+        except (TypeError, ValueError):
+            return False
+        if abs(stored_f - measured_f) > max(rel_tol * max(abs(stored_f), abs(measured_f)), 1e-6):
+            return False
+    return True
+
+
+def _already_measured(layer_name, field_name, kind):
+    """The result for a calculate_area / calculate_length call that would change nothing: the field is there and already holds every feature's measure.
+    None when the layer or field is missing or any value differs, so the call asks for confirmation as before.
+
+    rc24 four-row rerun (2026-12-23, row L1, requests t10 to t12): the person confirmed calculate_area ('features updated: 22'), then the model called it again in
+    each of the next two turns, each call asked for confirmation again, and the density figures were never given. A write that would change nothing is
+    not a mutation, so it needs no confirmation: the model is told the field is ready and to read it."""
+    if not QGIS_AVAILABLE:
+        return None
+    try:
+        layer = _find_layer_by_name(layer_name)
+        if layer is None or layer.fields().indexOf(field_name) < 0:
+            return None
+        measure = _si_measure_fn(layer, kind)
+        pairs = [(feature[field_name], measure(feature)) for feature in layer.getFeatures()]
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="_already_measured", error_class=type(_exc).__name__, error=True)
+        return None
+    if not measures_already_written(pairs):
+        return None
+    return {"success": True, "layer_name": layer.name(), "field": field_name, "already_done": True, "features_checked": len(pairs),
+            "message": (f"'{field_name}' on '{layer.name()}' already holds the {kind} of all {len(pairs)} features, so nothing was changed and no confirmation "
+                        "is needed. Do not call this again: read the values (get_attributes) and use them.")}
+
+
 @register_tool("calculate_area", "Calculate polygon area in square meters and write it into a new "
     "'area_sqm' field on the layer. Destructive action requiring UI confirmation -- same underlying "
     "operation as field_calculator (in-place attribute mutation on the live layer).",
@@ -2299,6 +2385,9 @@ def calculate_area(layer_name, confirmed: bool = False):
     # this must too for the two to be consistent, per prompts.py rule 9's own
     # stated invariant ("attribute mutations ... require user confirmation").
     if not confirmed:
+        done = _already_measured(layer_name, "area_sqm", "area")
+        if done is not None:
+            return done
         return {
             "status": "PREVIEW_REQUIRED",
             "requires_confirmation": True,
@@ -2326,6 +2415,9 @@ def calculate_area(layer_name, confirmed: bool = False):
 )
 def calculate_length(layer_name, confirmed: bool = False):
     if not confirmed:
+        done = _already_measured(layer_name, "length_m", "length")
+        if done is not None:
+            return done
         return {
             "status": "PREVIEW_REQUIRED",
             "requires_confirmation": True,

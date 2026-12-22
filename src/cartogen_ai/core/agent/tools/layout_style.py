@@ -855,6 +855,19 @@ def apply_layout_style(layout, layout_mm, project=None, today=None, template="st
     return report
 
 
+def footer_source_entries(template, sources, drawn_layers):
+    """The entries of the footer's 'Sources:' line. A report template (sitrep, field_report, change_report, epi_bulletin) that was given `sources` prints them
+    in full in its own SOURCES section, which is never cut (sitrep_body), so the footer does not repeat them.
+
+    rc24 four-row rerun (2026-12-23, row L1, request t1 of the resumed row): the A4 landscape sitrep footer needed 22.85 mm in a 17.5 mm box (footer_check
+    fits false) because it repeated both long source lines of the panel above it, on top of the credits and the disclaimer."""
+    if sources and template in REPORT_TEMPLATES:
+        return []
+    if sources:
+        return [str(x) for x in sources]
+    return [layer_source_entry(layer) for layer in drawn_layers]
+
+
 def _apply_layout_style(layout, layout_mm, project, today, template, sources, branding, view_known=True, drop_look_sources=False):
     warnings = []
     if not QGIS_AVAILABLE:
@@ -888,7 +901,7 @@ def _apply_layout_style(layout, layout_mm, project, today, template, sources, br
 
     chosen = {"ids": ids}      # the layers the legend really lists (legend() may drop those that lie off the map)
     drawn = [by_id[i] for i in ids if i in by_id]
-    source_entries = [str(x) for x in sources] if sources else [layer_source_entry(layer) for layer in drawn]
+    source_entries = footer_source_entries(template, sources, drawn)
     footer_warnings = []
     footer_metrics, legend_report = {}, {}
     credit_text = ""

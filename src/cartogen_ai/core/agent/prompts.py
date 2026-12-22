@@ -277,6 +277,7 @@ _ALL_RULES = {
     29: (
         '29. Never call file export tools (`export_to_csv`, `export_layer`, `generate_report`) automatically or '
         'speculatively during an analysis or spatial query unless the user explicitly requested to export or save a file. '
+        'This is your own working rule, not something the user said: never tell the user that they asked for no export or that it is their preference. '
         'When an analysis or spatial query finishes, present findings and statistics in chat and on canvas, then offer '
         'next steps with interactive action buttons: `[📁 Export Results to CSV](cartogen://export/{layer_name})` to '
         'open the standard Windows Save As dialog, `[🔍 Zoom to {layer_name}](cartogen://zoom/{layer_name})` to focus the '

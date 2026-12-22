@@ -180,6 +180,7 @@ def written_by(claim):
 def build_report(results, cards, agent_rows=()):
     gui, machine = load_results_pair(results)
     ids = [c["id"] for c in cards]
+    machine = {**machine, **crisis_program_rows(results, set(ids))}
     renamed = {}
     for written, claim in gui.items():
         real = canonical_row_id(written, ids)
@@ -224,6 +225,24 @@ def build_report(results, cards, agent_rows=()):
 
 def load_results_pair(results):
     return load_csv(Path(results) / "RESULTS_GUI.csv", "row"), load_csv(Path(results) / "RESULTS.csv", "row")
+
+
+def crisis_program_rows(results, card_ids):
+    """{scenario id: {'status', 'covers_row'}} for the live crisis scenarios (results/crisis/RESULTS.csv, written by RUN_CRISIS) whose hand row is in this run:
+    scenario CS<n>-<name> covers hand row L<n>-<name>. Pure apart from reads.
+
+    rc24 four-row rerun (2026-12-23): RUN_EVERYTHING ran the six crisis scenarios (a program check of the same data and joins as L1 to L6, no model) and wrote
+    their verdicts, but the report read only the headless runner's RESULTS.csv, so it said 'Program-checked rows: none run' for L1, L5 and L6."""
+    rows = {}
+    for scenario, r in load_csv(Path(results) / "crisis" / "RESULTS.csv", "scenario").items():
+        m = re.match(r"^CS(\d+)-(.+)$", scenario)
+        if not m:
+            continue
+        hand = f"L{m.group(1)}-{m.group(2)}"
+        if hand in card_ids:
+            failed = (r.get("failed_checks") or "").strip()
+            rows[scenario] = {"status": r.get("status", ""), "covers_row": hand + (f" (failed: {failed[:120]})" if failed else "")}
+    return rows
 
 
 def main(argv):

@@ -893,11 +893,40 @@ def run_allowlisted_processing_algorithm(alg_id, params, new_layer_name=None):
 
     # GitHub #163: algorithms with several outputs (for example a lines output AND a points output) return all of them, each as its
     # own layer named <layer_name>_<output key>; the first output keeps the plain name above.
-    extra = _add_extra_outputs(layers[1:], layer_name, alg_id, caller_named_it, project)
+    kept, left_out = split_reject_outputs(layers[1:], params.keys())
+    extra = _add_extra_outputs(kept, layer_name, alg_id, caller_named_it, project)
+    if left_out:
+        result["left_out_outputs"] = left_out
+        result["left_out_note"] = ("The features the algorithm did NOT keep were not added as a layer (" + ", ".join(f"{e['output']}: {e.get('feature_count', '?')} features" for e in left_out)
+                                   + "). Mention the count if it matters; to keep them as a layer, run it again naming that output in params.")
     if extra:
         result["primary_output"] = primary_key
         result["additional_outputs"] = extra
     return result
+
+
+# The "features that failed the test" outputs of the extract and join algorithms. They are optional and only a by-product; a memory sink is still given (Processing needs one or drops
+# the count), but the layer is added only when the caller named the output in params.
+REJECT_OUTPUT_KEYS = frozenset({"FAIL_OUTPUT", "NON_MATCHING", "UNJOINABLE", "UNMATCHED"})
+
+
+def split_reject_outputs(extra_layers, requested_keys):
+    """(kept, left_out) of the second and later outputs: a reject output (REJECT_OUTPUT_KEYS) the caller did not ask for is left out and summarised as
+    {'output', 'feature_count'}; everything else is kept. Pure given layer objects.
+
+    rc24 four-row rerun (2026-12-23, row C30, request t4): native:extractbyattribute added 'Yemen ADM2 boundaries — HDX GeoJSON_fail_output' (the 23
+    features that were not ADM2) next to the 335 it was asked for; nothing used it and it stayed in the project. Before this every output was added."""
+    asked = {str(k).upper() for k in (requested_keys or ())}
+    kept, left_out = [], []
+    for key, layer in extra_layers:
+        if str(key).upper() in REJECT_OUTPUT_KEYS and str(key).upper() not in asked:
+            entry = {"output": key}
+            with contextlib.suppress(Exception):
+                entry["feature_count"] = layer.featureCount()
+            left_out.append(entry)
+        else:
+            kept.append((key, layer))
+    return kept, left_out
 
 
 def _add_extra_outputs(extra_layers, layer_name, alg_id, caller_named_it, project):

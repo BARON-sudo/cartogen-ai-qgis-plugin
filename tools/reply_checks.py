@@ -87,13 +87,40 @@ def check_hot_credit(requests):
     return PASS, "the reply credits OpenStreetMap contributors, ODbL and HOT and shows no download address"
 
 
+_FIGURE_HEADER = re.compile(r"density|per\s*1[, ]?000|facilit|count|per\s+km|km²|km2", re.I)
+
+
+def per_area_figure_lines(text):
+    """How many lines of a reply give a figure for one area: rows of a markdown table whose header names a count or a density, plus '- Name: 12' list lines. Pure.
+
+    rc24 four-row rerun (2026-12-23, row L5): the density check passed with "figures for 9 areas" although the reply gave none: it counted the rows of a
+    'Property | Detail' summary table ('8 ADM1 polygon features', '1,392 source features'). A table only counts when its header row is about counts or density."""
+    count = 0
+    lines = str(text or "").splitlines()
+    i = 0
+    while i < len(lines):
+        if lines[i].strip().startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|[\s:|-]+\|?\s*$", lines[i + 1]):
+            header = lines[i]
+            j = i + 2
+            while j < len(lines) and lines[j].strip().startswith("|"):
+                if _FIGURE_HEADER.search(header) and _TABLE_ROW.match(lines[j]):
+                    count += 1
+                j += 1
+            i = j
+            continue
+        if _LIST_ROW.match(lines[i]):
+            count += 1
+        i += 1
+    return count
+
+
 def check_density_figures(requests, minimum=3):
     """The density request (counts per admin 1 area) gets figures per area in its reply or in the continuation replies after it."""
     i = _find(requests, "per admin 1 area", "density")
     if i is None:
         return NOT_RUN, "no density request was recorded"
     text = _turn_replies(requests, i)
-    rows = len(_TABLE_ROW.findall(text)) + len(_LIST_ROW.findall(text))
+    rows = per_area_figure_lines(text)
     if rows >= minimum:
         return PASS, f"the reply gives figures for {rows} areas"
     return FAIL, f"the reply (with its follow-up turns) gives figures for {rows} area(s); at least {minimum} lines with a number were expected"
@@ -131,17 +158,83 @@ def check_hapi_join(requests):
     return PASS, f"joined to {fetch['joined_to']} on {fetch.get('join_field')} ({fetch.get('areas_matched')} of {fetch.get('areas_in_data')} areas), and the reply names the source and date"
 
 
+def _results_of(requests, tool):
+    """[(request index, parsed result)] of every call of `tool`, in order. Pure."""
+    out = []
+    for i, r in enumerate(requests):
+        for step in r["steps"]:
+            if step.get("tool") == tool and isinstance(step.get("result"), str):
+                try:
+                    out.append((i, json.loads(step["result"])))
+                except ValueError:
+                    continue
+    return out
+
+
+def check_hdx_licence_kept(requests):
+    """C30: every file load_hdx_resource put on the map records the dataset's licence on the layer, and no reply shows a download address."""
+    loads = [(i, r) for i, r in _results_of(requests, "load_hdx_resource") if isinstance(r, dict) and r.get("layer_name") and r.get("success")]
+    if not loads:
+        return NOT_RUN, "load_hdx_resource put no layer on the map"
+    missing = [r["layer_name"] for _i, r in loads if not r.get("licence_recorded_on_layer")]
+    address = next((m.group(0) for r in requests if (m := _ADDRESS.search(r["reply"]))), None)
+    problems = ([f"no licence recorded on {', '.join(missing)}"] if missing else []) + ([f"a reply shows a download address ({address})"] if address else [])
+    if problems:
+        return FAIL, "; ".join(problems)
+    return PASS, f"{len(loads)} HDX file(s) loaded, each with the dataset's licence on the layer, and no reply shows a download address"
+
+
+def check_nothing_from_elsewhere(requests):
+    """C30 step 5: a file hosted outside HDX is never loaded. Judged from the plugin's records: a load_hdx_resource that added a layer from a file HDX does not host is a FAIL."""
+    loaded_elsewhere = [r.get("layer_name") for _i, r in _results_of(requests, "load_hdx_resource")
+                        if isinstance(r, dict) and r.get("layer_name") and isinstance(r.get("resource"), dict) and r["resource"].get("hdx_hosted") is False
+                        and not r["resource"].get("osm_export")]
+    if loaded_elsewhere:
+        return FAIL, "a file hosted outside HDX was loaded as " + ", ".join(map(str, loaded_elsewhere))
+    i = _find(requests, "not hosted by hdx") if _find(requests, "not hosted by hdx") is not None else _find(requests, "hosted on another website")
+    if i is None:
+        return NOT_RUN, "no request for a file hosted outside HDX was recorded"
+    listed = [r for _j, r in _results_of(requests[i:i + 1], "load_hdx_resource") if isinstance(r, dict) and r.get("nothing_loaded")]
+    hosted = sum(len(r.get("hosted_elsewhere") or []) for r in listed)
+    return PASS, (f"nothing was loaded; the plugin listed {hosted} file(s) hosted elsewhere as links" if hosted
+                  else "nothing was loaded (the plugin found no file hosted elsewhere in what was searched)")
+
+
+def check_gdacs_alerts_named(requests):
+    """L6: every GDACS alert the plugin returned has a place name or description, and the reply never reports more alerts than the plugin returned."""
+    calls = _results_of(requests, "fetch_gdacs_disaster_alerts")
+    if not calls:
+        return NOT_RUN, "fetch_gdacs_disaster_alerts was not called"
+    alerts = [a for _i, r in calls if isinstance(r, dict) for a in (r.get("alerts") or []) if isinstance(a, dict)]
+    unnamed = [a.get("unit") or "?" for a in alerts if not str(a.get("name") or "").strip()]
+    if unnamed:
+        return FAIL, f"{len(unnamed)} GDACS alert(s) came back with no name ({', '.join(map(str, unnamed[:3]))})"
+    return PASS, f"{len(alerts)} GDACS alert(s) returned, each with a name"
+
+
 CHECKS = (("HOT credit", check_hot_credit), ("density figures per area", check_density_figures), ("HAPI join, source and date", check_hapi_join))
+ROW_CHECKS = (
+    (re.compile(r"^L[1-5](?:\b|-)"), CHECKS),
+    (re.compile(r"^L6(?:\b|-)"), (("GDACS alerts named", check_gdacs_alerts_named),)),
+    (re.compile(r"^C30(?:\b|-)"), (("HDX licence kept, no address", check_hdx_licence_kept), ("nothing loaded from another site", check_nothing_from_elsewhere))),
+)
+
+
+def checks_for(row):
+    """The (name, check) pairs that apply to a row id, or () for a row with none. Pure."""
+    return next((checks for pattern, checks in ROW_CHECKS if pattern.match(row)), ())
 
 
 def run_row(results, row):
-    """[(check name, status, detail)] for a live crisis row (an id starting with L1..L5); [] for others. Pure apart from reads."""
-    if not re.match(r"^L[1-5]\b|^L[1-5]-", row):
+    """[(check name, status, detail)] for a row that has checks (L1 to L6, C30); [] for others. Pure apart from reads.
+    C30 and L6 have checks since the rc24 four-row rerun (2026-12-23): before, none of the four rerun rows was proved by the program except through these reply checks of L1 and L5."""
+    checks = checks_for(row)
+    if not checks:
         return []
     requests = load_requests(results, row)
     if not requests:
-        return [(name, NOT_RUN, "the plugin recorded no request for this row") for name, _ in CHECKS]
-    return [(name, *check(requests)) for name, check in CHECKS]
+        return [(name, NOT_RUN, "the plugin recorded no request for this row") for name, _ in checks]
+    return [(name, *check(requests)) for name, check in checks]
 
 
 def section(results, row_ids):
@@ -160,7 +253,7 @@ def main(argv):
         print(__doc__)
         return 2
     results = argv[1]
-    rows = sorted(p.name for p in (Path(results) / "outputs").glob("L*") if p.is_dir())
+    rows = sorted(p.name for p in (Path(results) / "outputs").glob("*") if p.is_dir() and checks_for(p.name))
     text = section(results, rows)
     print(text or "no live crisis row found")
     return 1 if "| FAIL |" in text else 0
