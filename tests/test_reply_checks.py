@@ -44,7 +44,22 @@ class TestReplyChecks(unittest.TestCase):
         self.add("L5-x", HOT_LOAD, GOOD_HOT_REPLY + "\nFile: https://s3.amazonaws.com/hot/lbn_health.gpkg\n")
         status, detail = rc.check_hot_credit(rc.load_requests(str(self.results), "L5-x"))
         self.assertEqual(status, rc.FAIL)
-        self.assertIn("file address", detail)
+        self.assertIn("download address", detail)
+
+    def test_a_path_to_the_saved_file_on_this_computer_is_not_a_download_address(self):
+        """rc22 main rerun (2026-12-21/22), L3 to L5: the reply named the output folder on the PC; that is allowed, a download link is not (PLAN-111)."""
+        for local in ("Saved to C:\\rc21test\\L5-x\\data\\lbn_health.csv", "[lbn_health.csv](file:///C:/rc21test/L5-x/data/lbn_health.csv)"):
+            self.add("L5-x", HOT_LOAD, GOOD_HOT_REPLY + "\n" + local + "\n")
+            status, detail = rc.check_hot_credit(rc.load_requests(str(self.results), "L5-x"))
+            self.assertEqual(status, rc.PASS, (local, detail))
+
+    def test_a_download_address_in_the_follow_up_turn_fails_it(self):
+        self.add("L3-x", HOT_LOAD, "The health-facility export is ready for confirmation.")
+        self.add("L3-x", "[Continuing my earlier request] The step I just confirmed has finished.\n\nOriginal request: " + HOT_LOAD,
+                 GOOD_HOT_REPLY + "\nDownloaded from https://s3.amazonaws.com/production-raw-data-api/syr_health.zip\n")
+        status, detail = rc.check_hot_credit(rc.load_requests(str(self.results), "L3-x"))
+        self.assertEqual(status, rc.FAIL)
+        self.assertIn("download address", detail)
 
     def test_density_figures_may_come_in_the_follow_up_turn_after_a_confirmed_step(self):
         self.add("L4-x", DENSITY, "The density field calculation is ready for confirmation in QGIS.")
