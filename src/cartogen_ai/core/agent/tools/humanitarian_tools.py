@@ -1302,6 +1302,23 @@ def _record_hdx_licence_on_layer(layer_name, facts, file_name):
         return False
 
 
+def _hdx_source_record_override(facts):
+    """The dataset's own licence, publisher and page for the layer's source record (the cartogen/sources property that the provenance sidecar,
+    the report and Layer Properties' variables read). Empty when the facts are missing, so the generic record stays. Pure.
+
+    rc23 four-row rerun, rows L1 and L5 (2026-12-22): PR 884 wrote the licence into the layer's QGIS metadata, but the source record kept the
+    generic text for this tool ("differs per dataset: see the HDX page of the dataset used", no publisher), because only load_hdx_resource
+    passed source_record_override. Same keys and wording as load_hdx_resource's override."""
+    if not facts or not (facts.get("licence") or facts.get("organization") or facts.get("title")):
+        return {}
+    title = facts.get("title") or facts.get("name") or "COD-AB administrative boundaries"
+    dated = f"; data last changed {str(facts['last_modified'])[:10]}" if facts.get("last_modified") else ""
+    return {"name": f"HDX dataset: {title}" + (f" ({facts['organization']})" if facts.get("organization") else "") + dated,
+            "url": facts.get("page_url") or "https://data.humdata.org",
+            "licence": facts.get("licence") or "not stated on HDX",
+            "attribution": f"{facts.get('organization') or 'The data owner'}, through the Humanitarian Data Exchange"}
+
+
 def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict:
     """Main-thread phase: builds the QgsVectorLayer from the already-extracted
     local GeoJSON file and adds it to the project. Local disk I/O only -- fast,
@@ -1324,7 +1341,7 @@ def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict
         project.addMapLayer(layer)
         _auto_label_admin(layer)
         facts = fetch_result.get("hdx_facts") or {}
-        return {
+        result = {
             "success": True,
             "layer_name": layer_name,
             "dataset_title": fetch_result.get("dataset_title"),
@@ -1333,6 +1350,10 @@ def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict
             "licence": facts.get("licence") or "not stated on HDX",
             "licence_recorded_on_layer": _record_hdx_licence_on_layer(layer_name, facts, fetch_result.get("file_name")),
         }
+        override = _hdx_source_record_override(facts)
+        if override:
+            result["source_record_override"] = override
+        return result
 
     return {"error": (f"The {fetch_result.get('iso3')} {fetch_result.get('admin_level')} COD-AB boundary file was extracted but QGIS could not open it as a layer, so nothing was added to the project."
                       ) + BOUNDARY_NO_SUBSTITUTE}
