@@ -1233,6 +1233,30 @@ _DASHBOARD_BASEMAPS = {
 _DEFAULT_DASHBOARD_BASEMAP = "hot"
 
 
+# rc22 main rerun, row L6 (2026-12-22): the connectivity note always said the page loads "OpenStreetMap basemap tiles", so the reply told the
+# person their dashboard used OpenStreetMap tiles when the page had no tile layer at all (Chrome DevTools: 0 OpenStreetMap requests). The note
+# now names the tiles of the basemap the page was actually built with.
+_BASEMAP_TILE_WORDS = {
+    "positron": "CARTO Positron basemap tiles",
+    "dark_matter": "CARTO Dark Matter basemap tiles",
+    "satellite": "Esri World Imagery basemap tiles",
+    "hot": "Humanitarian OpenStreetMap basemap tiles (openstreetmap.fr)",
+}
+
+
+def dashboard_connectivity_note(basemap):
+    """The note the model relays about what the saved page loads at view time, true to the basemap used. Pure."""
+    key = (basemap or _DEFAULT_DASHBOARD_BASEMAP).lower()
+    if key not in _DASHBOARD_BASEMAPS:
+        key = _DEFAULT_DASHBOARD_BASEMAP
+    tiles = _BASEMAP_TILE_WORDS.get(key)
+    if not tiles:
+        return ("This HTML file has no basemap tiles (basemap 'none'): opening it loads only the Leaflet/Bootstrap libraries from public CDNs, "
+                "so the viewer needs internet access for those (generating the file itself needed no network). Do not say it loads map tiles.")
+    return (f"This HTML file is not fully offline: opening it loads the Leaflet/Bootstrap libraries and {tiles} from public servers, "
+            "so the viewer needs internet access at view time (generating the file itself needed no network).")
+
+
 def _resolve_basemap_kwargs(basemap):
     """Returns (folium.Map kwargs dict, warning_or_None). Falls back to the default basemap
     (with a warning, not a hard error) for an unrecognized key, rather than failing the whole
@@ -2484,11 +2508,7 @@ def generate_html_dashboard(layers, title=None, output_path=None, basemap=None, 
             # already instructs relaying this when presenting the result;
             # this field keeps the same wording machine-locatable in the
             # tool's own output rather than relying on that rule alone.
-            "connectivity_note": (
-                "This HTML file is not fully offline: opening it loads the Leaflet/Bootstrap "
-                "libraries and OpenStreetMap basemap tiles from public CDNs, so the viewer needs "
-                "internet access at view time (generating the file itself needed no network)."
-            ),
+            "connectivity_note": dashboard_connectivity_note(basemap),
         }
         all_warnings = size_warnings + result.get("warnings", [])
         if all_warnings:
@@ -2682,11 +2702,7 @@ def generate_temporal_dashboard(layers, title=None, output_path=None, step_days=
             "success": True,
             "output_path": out_path,
             "layer_count": len(prepared),
-            "connectivity_note": (
-                "This HTML file is not fully offline: opening it loads the Leaflet/Bootstrap "
-                "libraries and OpenStreetMap basemap tiles from public CDNs, so the viewer needs "
-                "internet access at view time (generating the file itself needed no network)."
-            ),
+            "connectivity_note": dashboard_connectivity_note(basemap),
         }
         all_warnings = size_warnings + result.get("warnings", [])
         if all_warnings:
