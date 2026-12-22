@@ -658,6 +658,14 @@ class TestReportWithoutTheDock(unittest.TestCase):
             self.assertEqual(self._judge(tmp, dock_shown=True)[0][0], "UNSUPPORTED")       # no window.png / layers.json
 
 
+class TestB4ContaminationRule(unittest.TestCase):
+    def test_b4_no_longer_calls_the_plugins_rewritten_request_contamination(self):
+        # PLAN-109 F9: after a yes at a confirm panel the plugin shows its rewritten request as a 'You' bubble; B4's card told the tester to call that CONTAMINATED and rerun.
+        text = sc.APPEND["B4-long-request"]["do"]
+        self.assertIn("NOT contamination", text)
+        self.assertIn("does not follow your answer to a confirm panel", text)
+
+
 class TestLikelyCause(unittest.TestCase):
     """The report says why a row did not pass, from the agent's own note. Every sample below is an excerpt of a real note of the 2026-12-15 run (notes quoted, not invented)."""
 

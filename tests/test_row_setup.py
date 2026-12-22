@@ -197,7 +197,7 @@ class TestTheDriver(unittest.TestCase):
             self.applied.append((card["id"], skip_render))
             return {"card": f"CARD {card['id']}", "ok": True, "problems": [], "notes": ["n"], "images": [], "files": "f", "project": "p.qgz"}
         return row_driver.RowDriver(self.pkg, self.results, self.cards, apply=apply, finish=lambda card, started: self.finished.append(card["id"]),
-                                    log=self.log.append, clock=lambda: self.clock["t"], ready=ready, grace_s=90)
+                                    log=self.log.append, clock=lambda: self.clock["t"], ready=ready, grace_s=90, result_settle_s=0)
 
     def write_result(self, row, status="PASS"):
         sc.append_result(self.results, {"row": row, "status": status, "note": "n", "started": 1, "finished": 2, "seconds": 1, "evidence_error": ""})
@@ -364,6 +364,85 @@ class TestTheDriver(unittest.TestCase):
         self.write_result("B2-y")
         self.driver().tick(self.watcher)
         self.assertIn("do not run ANALYZE.bat", self.card_text())
+
+    def test_a_pause_goes_on_the_open_row_and_other_words_for_it_are_understood(self):
+        # PLAN-109 F7: a PAUSE naming a finished row stood under that row and switched off the next row's stall checks; PAUSED, WAIT and HOLD were not understood.
+        self.write_result("A1-x")
+        d = self.driver()
+        d.tick(self.watcher)                                                    # B2-y is open
+        for word in ("PAUSED", "wait", "Hold:"):
+            Path(self.root, "RESULT.txt").write_text(f"A1-x | {word} | usage limit", encoding="utf-8")
+            d.tick(self.watcher)
+            self.assertEqual(json.loads(Path(self.results, "PAUSED.json").read_text())["row"], "B2-y", word)
+            Path(self.root, "RESULT.txt").write_text("B2-y | CONTINUE | back", encoding="utf-8")
+            d.tick(self.watcher)
+            self.assertFalse(Path(self.results, "PAUSED.json").exists(), word)
+
+    def test_a_row_set_up_again_during_its_pause_says_to_start_from_the_first_step(self):
+        # PLAN-109 F8: after QGIS restarts the row has an empty project and a fresh chat, so 'carry on from where it stopped' was wrong.
+        import run_pause
+        run_pause.pause(self.results, "A1-x", "tester", "usage limit", self.clock["t"])
+        d = self.driver()
+        d.tick(self.watcher)
+        self.assertIn("SET UP AGAIN", self.card_text())
+        self.assertIn("FIRST step", self.card_text())
+        d.tick(self.watcher)
+        self.assertIn("SET UP AGAIN", self.card_text())                       # the banner keeps saying so while the pause stands
+
+    def test_a_result_file_younger_than_two_seconds_waits_for_the_next_look(self):
+        # PLAN-109 F12: a file read while the tester was still writing it could be recorded with a cut note.
+        wall = {"t": time.time()}
+        d = row_driver.RowDriver(self.pkg, self.results, self.cards, apply=lambda card, skip_render: {"card": f"CARD {card['id']}", "ok": True, "problems": []},
+                                 finish=lambda card, started: None, log=self.log.append, clock=lambda: self.clock["t"], ready=lambda: True, wall=lambda: wall["t"])
+        d.tick(self.watcher)
+        path = Path(self.root, "RESULT.txt")
+        path.write_text("A1-x | PASS | done | saw it", encoding="utf-8")
+        os.utime(path, (wall["t"] - 1, wall["t"] - 1))
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results), {})
+        wall["t"] += 2
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PASS")
+
+    def test_with_no_settle_time_a_file_whose_time_reads_ahead_of_the_clock_is_still_taken(self):
+        # Windows CI on PR 883: the file's time read a few milliseconds ahead of time.time(), so two driver tests found nothing to take.
+        d = self.driver()
+        d.tick(self.watcher)
+        path = Path(self.root, "RESULT.txt")
+        path.write_text("A1-x | PASS | done | saw it", encoding="utf-8")
+        ahead = time.time() + 1
+        os.utime(path, (ahead, ahead))
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PASS")
+
+    def test_the_connection_saved_before_a2_is_written_back_after_it(self):
+        # PLAN-109 F1 (audit row 10): A2 can leave OpenRouter (no credits) in use for every later model row.
+        self.assertEqual(rs.spec_for("A2-settings-connections")["reset"], ["save_connection"])
+        self.assertEqual(rs.spec_for("A2-settings-connections")["after"], ["restore_connection"])
+        before = {"cartogen_ai/provider": "codex_cli", "cartogen_ai/experimental_cli_providers": "true", "cartogen_ai/codex_cli_model": "auto"}
+        saved = rs.snapshot_connection(lambda key, default=None: before.get(key, default))
+        self.assertEqual(saved["cartogen_ai/provider"], "codex_cli")
+        self.assertIsNone(saved["cartogen_ai/claude_cli_path"])
+        after = {"cartogen_ai/provider": "openrouter", "cartogen_ai/experimental_cli_providers": "false", "cartogen_ai/claude_cli_path": "C:/x/claude.exe"}
+        rs.restore_connection(json.loads(json.dumps(saved)), after.__setitem__, lambda key: after.pop(key, None))
+        self.assertEqual(after, before)
+        self.assertTrue(any("puts it back after this row" in line for line in rs.describe("A2-settings-connections", "C:\\rc21test\\A2")))
+
+    def test_a_first_run_moves_an_older_packages_result_and_card_files_aside_and_a_rerun_does_not(self):
+        # PLAN-109 F6 (audit row 18): C:\\rc21test is shared by every package; an older RESULT.txt naming one of this run's rows was recorded for it at once.
+        import prepare_run
+        card = [c for c in sc.make_cards(full.all_rows(full.load()), {}) if c["id"] == "A1-layout-script"]
+        Path(self.pkg, "cards.json").write_text(json.dumps(card), encoding="utf-8")
+        os.makedirs(self.root, exist_ok=True)
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | old run | x", encoding="utf-8")
+        Path(self.root, "CARD.md").write_text("old card", encoding="utf-8")
+        os.remove(Path(self.results, "RESULTS_GUI.csv")) if Path(self.results, "RESULTS_GUI.csv").exists() else None
+        prepare_run.prepare(self.pkg)
+        self.assertFalse(Path(self.root, "RESULT.txt").exists())
+        self.assertEqual(len(list(Path(self.root).glob("old_*/RESULT.txt"))), 1)
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | this run | y", encoding="utf-8")
+        prepare_run.prepare(self.pkg)                                            # a second RUN_EVERYTHING of the same package keeps a line still to be read
+        self.assertTrue(Path(self.root, "RESULT.txt").exists())
 
     def test_split_row_prefix(self):
         ids = ["A1-x", "B2-y"]

@@ -22,6 +22,11 @@ WIN_ROOT = "C:\\rc21test"
 DATA = "smoke_data.gpkg"
 NET = "smoke_network.gpkg"
 ASK_ABOVE_MB_KEY = "cartogen_ai/local_data_ask_above_mb"          # settings_keys.SETTINGS_LOCAL_DATA_ASK_ABOVE_MB; a literal so this file imports without the plugin
+# PLAN-109 (audit row 10): row A2 presses 'Use this connection' on OpenRouter and Gemini and unticks the CLI box, and nothing put the connection back, so every later model row could run
+# on a provider with no credits. These keys are saved before A2 and written back after it. Paths and model names only: a key or password is never in a plain setting.
+CONNECTION_KEYS = ("cartogen_ai/provider", "cartogen_ai/experimental_cli_providers", "cartogen_ai/claude_cli_model", "cartogen_ai/codex_cli_model", "cartogen_ai/agy_cli_model",
+                   "cartogen_ai/claude_cli_path", "cartogen_ai/codex_cli_path", "cartogen_ai/agy_cli_path")
+SAVED_CONNECTION_KEY = "cartogen_smoke/saved_connection"
 PERSONA_KEYS = ("cartogen_ai/onboarding_completed", "cartogen_ai/user_profile", "cartogen_ai/persona_primary", "cartogen_ai/persona_secondary")
 SETUP_REQUEST = "SETUP_REQUEST.json"      # written by the autopilot runner: "set this row up now"
 SETUP_DONE = "SETUP_DONE.json"            # the watcher's answer
@@ -90,6 +95,7 @@ SETUP = {
     # Haiku run 2026-12-20: the hand row starts with 'set Ask before downloads larger than to 1 MB'; the computer-use card never did, the Yemen ADM2 file is far below the 50 MB default, so no Apply card
     # could appear and C28 was written FAIL ('the download ran before any Apply'). The script sets 1 MB before the row and takes the setting off again (back to the 50 MB default) after it.
     "C28-large-download-card": {"reset": ["ask_above_1mb"], "after": ["ask_above_default"]},
+    "A2-settings-connections": {"reset": ["save_connection"], "after": ["restore_connection"]},
     "C19-persona-request": {"after": ["persona"]},
     "C20-environment-looks": {"layers": [ras("smoke_worldcover.asc"), vec("smoke_change_classes.geojson"), vec("smoke_districts_cases.geojson")]},
     "C23-cluster-scan": {"layers": [vec("smoke_districts_cases.geojson")]}, "C25-public-health-look": {"layers": [vec("smoke_districts_cases.geojson")]},
@@ -175,6 +181,8 @@ def describe(row_id, files):
         lines.append("Settings put back before the row: " + ", ".join(spec["reset"]) + ".")
         if "ask_above_1mb" in spec["reset"]:
             lines.append("The setting 'Ask before downloads larger than' was set to 1 MB for you (the default is 50 MB); it is put back after the row. Do not change it.")
+        if "save_connection" in spec["reset"]:
+            lines.append("The connection in use (and the CLI tick and models) was saved; the script puts it back after this row, so change connections freely here.")
     if spec["render"]:
         lines.append("The layout check was run for you and its pages are shown in a window.")
     return lines
@@ -335,6 +343,29 @@ def reset_settings(groups):
             settings.setValue(ASK_ABOVE_MB_KEY, 1)
         elif group == "ask_above_default":
             settings.remove(ASK_ABOVE_MB_KEY)
+        elif group == "save_connection":
+            settings.setValue(SAVED_CONNECTION_KEY, json.dumps(snapshot_connection(settings.value)))
+        elif group == "restore_connection":
+            saved = settings.value(SAVED_CONNECTION_KEY, "")
+            if saved:
+                restore_connection(json.loads(saved), settings.setValue, settings.remove)
+                settings.remove(SAVED_CONNECTION_KEY)
+
+
+def snapshot_connection(value):
+    """{key: value or None} for the connection keys; `value(key, default)` reads a setting. Pure given `value`."""
+    return {key: (None if value(key, None) is None else str(value(key, None))) for key in CONNECTION_KEYS}
+
+
+def restore_connection(saved, set_value, remove):
+    """Writes the saved connection back; a key that was not set before is removed again. Pure given the two callables."""
+    for key in CONNECTION_KEYS:
+        if key not in saved:
+            continue
+        if saved[key] is None:
+            remove(key)
+        else:
+            set_value(key, saved[key])
 
 
 def plugin_ready():

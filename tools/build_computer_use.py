@@ -37,7 +37,7 @@ HOW THIS WORKS (there is no panel to use)
 START
 1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open.
    If its black window says "QGIS is still open", close QGIS (File > Exit; a frozen one: Task Manager > End task) and double-click RUN_EVERYTHING.bat again.
-2. RUN_EVERYTHING first asks the plugin's model one tiny question (up to 2 minutes). If its black window says MODEL CHECK FAILED, QGIS does not open: read C:\rc21test\CARD.md, tell the owner its first line and stop. Otherwise wait until QGIS has opened (up to 2 minutes) and C:\rc21test\CARD.md exists. Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
+2. RUN_EVERYTHING first asks the plugin's model one tiny question (up to 8 minutes with its one retry). If its black window says MODEL CHECK FAILED, QGIS does not open: read C:\rc21test\CARD.md, tell the owner its first line and stop. Otherwise it runs the live crisis program without a model and then opens QGIS: wait until QGIS has opened and C:\rc21test\CARD.md exists (look every 2 minutes, up to 20 minutes). Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
 
 THE LOOP (repeat until CARD.md says every row has a result)
 1. Read C:\rc21test\CARD.md. Use the row id on its first line.
@@ -54,7 +54,8 @@ PANELS AND QUESTIONS FROM THE PLUGIN (answer them: the owner allows it and the r
 PAUSE INSTEAD OF SKIP (a pause keeps the row open; nothing is lost)
 - If you have to wait for the owner, or the model cannot answer (usage limit, quota, no credits, not signed in, rate limit), do NOT write SKIP. Write this one line into C:\rc21test\RESULT.txt:   ROW | PAUSE | the exact words on screen
   then reply to the owner with those words and what they need to do, and stop. The script stops the row's timers and puts a PAUSED note on top of CARD.md.
-- When the owner says it works again: write   ROW | RESUME | what changed   into RESULT.txt, then carry on with the open row from the step that stopped (sending the prompt that failed once more is allowed after a RESUME). If QGIS is closed by then, double-click RUN_EVERYTHING.bat first: it starts again at the open row.
+- When the owner says it works again: write   ROW | RESUME | what changed   into RESULT.txt, then carry on with the open row from the step that stopped (sending the prompt that failed once more is allowed after a RESUME). If QGIS is closed by then, double-click RUN_EVERYTHING.bat first: it starts again at the open row, set up again from nothing, so do that row from its FIRST step (CARD.md says so).
+- The script may pause the run by itself (CARD.md then starts with PAUSED by the supervisor): when nothing has changed for 30 minutes, or when the plugin's own record shows a usage-limit error. Read why; when you carry on working the pause ends by itself.
 - If CARD.md starts with PAUSED when you open it (for example in a new session), the run is waiting: read why, and write RESUME only when the cause is gone.
 - If CARD.md starts with MODEL CHECK FAILED, the run never started: tell the owner those words and stop. Write nothing into RESULT.txt.
 
@@ -78,7 +79,7 @@ LIMITS (these are the only STOP cases)
 - Never claim a result you did not see. A wrong PASS is worse than a SKIP.
 
 WHEN EVERY ROW HAS A RESULT
-Do not run ANALYZE.bat. RUN_EVERYTHING writes results\REPORT.md by itself within about 2 minutes of the last result line, while QGIS stays open. Look for it every 2 minutes (up to 15 minutes; if it is still missing, say so and name results\supervisor.log), open it, and reply with its totals and the rows marked UNSUPPORTED or FAIL, each with your note, plus the list of blocked actions if there were any. Then stop.
+Do not run ANALYZE.bat. RUN_EVERYTHING writes results\REPORT.md by itself within about 2 minutes of the last result line, once the last row's evidence is saved, while QGIS stays open. Look for it every 2 minutes (up to 15 minutes; if it is still missing, say so and name results\supervisor.log), open it, and reply with its totals and the rows marked UNSUPPORTED or FAIL, each with your note, plus the list of blocked actions if there were any. Then stop.
 
 IF YOUR SESSION RUNS OUT OF ROOM: nothing is lost. A new session picks up at the first row with no line in results\RESULTS_GUI.csv, which is the row C:\rc21test\CARD.md shows. Say in your last message which row you were on.
 """
@@ -131,13 +132,14 @@ THE RUN
 LIMITS THAT STOP A LOOP (nothing here can run for ever)
   - Haiku: 40 minutes per row, 5 hours in all, every prompt sent once, no repeated click more than twice, no model-connection repair (HAIKU_PROMPT.md, "HARD LIMITS").
   - The supervisor (RUN_EVERYTHING.bat): first asks the plugin's model one tiny question and stops with MODEL CHECK FAILED (nothing run, nothing skipped) if it cannot answer; closes everything after
-    300 minutes, and starts QGIS at most 8 times. A row that is still open after 50 minutes (time paused not counted), or in which nothing has changed for 30 minutes after requests reached the plugin,
-    gets a PARTIAL line from tools\\stall_check.py (the replies are then judged by program, see below). A row in which nothing happened and NO request reached the plugin is not skipped: the run
-    PAUSES (results\\PAUSED.json, a note on top of CARD.md) and carries on by itself when the row moves again; after 40 paused minutes the supervisor stops the run and the next RUN_EVERYTHING
-    starts at that row (PLAN-108: the 2026-12-20 re-check run lost L2 to L4 to SKIPs written while the tester waited for the owner).
+    600 minutes (time paused not counted, up to 8 hours of it), and starts QGIS at most 8 times. A row still open after 50 minutes, or 8 minutes per numbered prompt of its card when that is
+    longer (time paused not counted), gets its line from tools\\stall_check.py: PARTIAL when requests reached the plugin (the replies are then judged by program, see below), SKIP when none did.
+    A row in which nothing has changed for 30 minutes is not cut short: the run PAUSES (results\\PAUSED.json, a note on top of CARD.md) and carries on by itself when the row moves again; after
+    40 paused minutes the supervisor stops the run (a row that had sent requests then gets PARTIAL) and the next RUN_EVERYTHING starts at the first row with no result. The run also pauses by
+    itself when the plugin's own record shows a usage-limit error from the model (PLAN-108, PLAN-109).
   - Haiku pauses instead of skipping when the model hits a usage limit or it has to wait for you ('ROW | PAUSE | why' in RESULT.txt); you tell it when to carry on ('ROW | RESUME').
   - Haiku answers the plugin's confirm panels (yes) and its clarifying questions (the answer that fits the scenario) and lists each answer in its result line.
-  - REPORT.md is written by the supervisor as soon as every row has a result; Haiku is never asked to run ANALYZE.bat.
+  - REPORT.md is written by the supervisor as soon as every row has a result and the last row's evidence is saved; Haiku is never asked to run ANALYZE.bat.
   - After the run, REPORT.md has a section "Reply checks made by the program": the HOT credit wording, the density figures per area and the HAPI join are read from the plugin's own records, not left to the tester.
 
 WHEN IT IS OVER
@@ -181,7 +183,7 @@ THE RUN
 PAUSES, NOT SKIPS (PLAN-108, after the rc22 re-check run of 2026-12-20)
   RUN_EVERYTHING checks the plugin's model connection with one tiny question before row 1 and stops with MODEL CHECK FAILED if it cannot answer (results\\MODEL_CHECK.txt; nothing is run or
   skipped). During the run a usage limit, or a wait for you, makes the agent write 'ROW | PAUSE | why' instead of SKIP: the row stays open, its timers stop and CARD.md says PAUSED; it
-  carries on after 'ROW | RESUME | what changed'. A row where nothing happens and no request reached the plugin is paused by the supervisor, not skipped. The agent answers the plugin's
+  carries on after 'ROW | RESUME | what changed'. A row where nothing changes for 30 minutes is paused by the supervisor, not cut short, and so is a run whose model hits a usage limit. The agent answers the plugin's
   confirm panels and clarifying questions and lists its answers in the result line. REPORT.md is written as soon as every row has a result, with QGIS still open.
 
 HOW A RESULT IS TRUSTED
@@ -357,15 +359,15 @@ def build(plugin_zip, out_dir, scenarios_only=False):
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
             z.writestr(f"{top}/CARDS.md", "\n\n---\n\n".join(smoke_cards.card_text(c) for c in cards).replace("<SHORT>", row_setup.WIN_ROOT) + "\n")
             scripts = (("START_QGIS.bat", START), ("ANALYZE.bat", ANALYZE), ("PY.bat", PYBAT), ("RECORD.bat", RECORD), ("RUN_CRISIS.bat", CRISIS),
-                       ("RUN_EVERYTHING.bat", EVERYTHING.replace('-Pkg "%PKG%"', '-Pkg "%PKG%" -MaxMinutes 300 -StallMinutes 30 -RowMaxMinutes 50 -MaxStarts 8 -GiveUpMinutes 40')))
-            if not scenarios_only:
+                       ("RUN_EVERYTHING.bat", EVERYTHING.replace('-Pkg "%PKG%"', '-Pkg "%PKG%" -MaxMinutes 600 -StallMinutes 30 -RowMaxMinutes 50 -MinutesPerPrompt 8 -MaxStarts 8 -GiveUpMinutes 40')))
+            if machine_rows:                                                                      # PLAN-109 F13: no program-checked rows, no scripts for them
                 scripts += (("RUN_HEADLESS.bat", HEADLESS), ("AUTOPILOT.bat", AUTOPILOT))
             for name, text in scripts:
                 z.writestr(f"{top}/{name}", text.replace("\n", "\r\n"))
             for t in TOOLS:
                 z.write(HERE / t, f"{top}/tools/{t}")
             z.write(REPO / "tests" / "fixtures" / "routing_requests.json", f"{top}/tools/routing_requests.json")      # request_costs.py judges the first tool of each C26 request against it
-            if not scenarios_only:
+            if machine_rows:
                 z.write(HERE / "run_autopilot.py", f"{top}/tools/run_autopilot.py")                  # PLAN-085: the no-person runner
                 for p in sorted((HERE / "autopilot").glob("*.py")):
                     z.write(p, f"{top}/tools/autopilot/{p.name}")
@@ -374,7 +376,7 @@ def build(plugin_zip, out_dir, scenarios_only=False):
             for t in SIX_TOOLS:
                 z.write(HERE / t, f"{top}/6_tools/{t}")
             z.write(HERE / "layout_check_script.py", f"{top}/2_layout_check/layout_check_script.py")
-            if not scenarios_only:                                                                # its absence tells supervisor.ps1 to skip the program-checked rows
+            if machine_rows:                                                                      # its absence tells supervisor.ps1 to skip the program-checked rows
                 z.write(REPO / "docs" / "AGENT_RUN_ROWS.json", f"{top}/docs/AGENT_RUN_ROWS.json")
             z.write(REPO / "docs" / "CRISIS_SCENARIOS.json", f"{top}/docs/CRISIS_SCENARIOS.json")                # PLAN-092: the live crisis scenarios and their snapshots
             for p in sorted((HERE / "crisis_cache").glob("*")):

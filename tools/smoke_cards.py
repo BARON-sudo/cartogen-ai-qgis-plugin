@@ -137,7 +137,8 @@ APPEND = {
     },
     "B4-long-request": {
         "do": (" CLEAN CHAT (2026-12-16): do not type anything or click in the chat while a request runs. In the 2026-12-15 run an unexplained 'You' bubble asking to call print_map appeared during request 1 and spoiled the row; "
-               "if any message appears that you did not type, write CONTAMINATED in the note, press New chat and rerun request 1 once."),
+               "if a message appears that you did not type AND that does not follow your answer to a confirm panel, write CONTAMINATED in the note, press New chat and rerun request 1 once. "
+               "The rewritten version of your request that the plugin shows as a You bubble right after you typed yes at a confirm panel is normal and is NOT contamination (PLAN-109)."),
     },
     "B2-routing-places-data": {
         "do": (" LIVE SERVICES (2026-12-16): prompts 6 and 7 need Overpass and prompt 8 needs an HDX link that downloads; if the service answers with a 502/overload, that is an outside failure: write what the reply said, "

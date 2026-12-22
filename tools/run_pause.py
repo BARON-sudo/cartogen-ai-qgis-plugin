@@ -88,11 +88,19 @@ def paused_seconds(results, row, since=0.0, now=None):
     return total
 
 
-def banner(pause_info):
-    """The lines put above the open row's card while the run is paused, so a tester (or a new session) that opens CARD.md sees why and what to do. Pure."""
+WHO = {"supervisor": "the supervisor (nothing changed on screen for a long time)",
+       "model": "the supervisor (the plugin's own record of this row shows a usage-limit or quota error from the model)"}
+
+
+def banner(pause_info, restarted=False):
+    """The lines put above the open row's card while the run is paused, so a tester (or a new session) that opens CARD.md sees why and what to do. `restarted`: QGIS was started
+    again during the pause, so the row was set up again from nothing (PLAN-109, audit row 15: the banner used to say 'carry on from where it stopped', which was no longer possible). Pure."""
     if not pause_info:
         return ""
-    who = "the supervisor (nothing happened on screen and no chat request reached the plugin)" if pause_info.get("by") == "supervisor" else "the tester"
+    who = WHO.get(pause_info.get("by"), "the tester")
+    row = pause_info.get("row", "this row")
+    where = ("QGIS was started again during the pause, so this row was SET UP AGAIN: empty project, fresh chat. Start the card below from its FIRST step." if restarted else
+             "carry on with the card below from where it stopped.")
     return (f"PAUSED by {who}: {pause_info.get('reason', '')}\n"
-            f"Nothing has been skipped: {pause_info.get('row', 'this row')} stays open. When the cause is gone (the model answers again, the owner has replied), write this line into RESULT.txt and carry on "
-            f"with the card below from where it stopped:   {pause_info.get('row', 'ROW')} | RESUME | what changed\n\n")
+            f"Nothing has been skipped: {row} stays open. When the cause is gone (the model answers again, the owner has replied), write this line into RESULT.txt:   {row} | RESUME | what changed\n"
+            f"Then {where}\n\n")

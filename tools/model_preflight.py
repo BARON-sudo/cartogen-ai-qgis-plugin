@@ -72,7 +72,7 @@ def profile_ini(environ=None, platform=sys.platform):
     return os.path.join(home, ".local", "share", "QGIS", "QGIS4", "profiles", "default", "QGIS", "QGIS4.ini") if home else ""
 
 
-def decide(settings, check):
+def decide(settings, check, retries=1, sleep=time.sleep):
     """{'state': 'ready' | 'not_checked' | 'failed', 'provider', 'message', 'limit'}. `check(provider, path, model)` is the plugin's check_connection. Pure given `check`."""
     provider = (settings.get("provider") or "").strip()
     name = NAMES.get(provider, provider or "no connection")
@@ -86,11 +86,16 @@ def decide(settings, check):
         return {"state": "not_checked", "provider": provider, "limit": False,
                 "message": f"The connection in use is {name}. It is not checked automatically (that would need its key, or it routes to several programs): press Test or Check connection in Settings > Connections yourself before the run."}
     model = (settings.get(f"{provider}_model") or "").strip()
-    try:
-        got = check(provider, settings.get(f"{provider}_path") or "", None if model in ("", "auto") else model)
-    except Exception as e:                       # a check that crashes must say so, not stop the supervisor with a traceback
-        got = {"ok": False, "stage": "other", "message": f"the check itself failed: {type(e).__name__}: {e}"}
-    text = " ".join(str(got.get("message", "")).split())[:400]
+    for attempt in range(retries + 1):
+        try:
+            got = check(provider, settings.get(f"{provider}_path") or "", None if model in ("", "auto") else model)
+        except Exception as e:                   # a check that crashes must say so, not stop the supervisor with a traceback
+            got = {"ok": False, "stage": "other", "message": f"the check itself failed: {type(e).__name__}: {e}"}
+        if got.get("ok") or got.get("stage") == "install" or _LIMIT.search(str(got.get("message", ""))):
+            break                                # PLAN-109 F5: only a slow or odd answer is worth a second try; a missing program or a usage limit will not change in seconds
+        if attempt < retries:
+            sleep(10)
+    text = " ".join(str(got.get("message", "")).split())[:400].rstrip(".")
     if got.get("ok"):
         return {"state": "ready", "provider": provider, "limit": False, "message": f"{name} answered: {text}"}
     limit = bool(_LIMIT.search(text))
@@ -128,7 +133,7 @@ def main(argv=None, check=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("package")
     ap.add_argument("--ini", default="")
-    ap.add_argument("--timeout", type=int, default=120)
+    ap.add_argument("--timeout", type=int, default=240, help="seconds for one answer (PLAN-109 F5: a slow first answer of a CLI is not a failure)")
     a = ap.parse_args(argv)
     ini = a.ini
     if not ini:
