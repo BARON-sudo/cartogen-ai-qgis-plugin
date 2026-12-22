@@ -113,7 +113,9 @@ jobs:
           assert tops == {"cartogen_ai_plugin"}, tops
           print(len(names), "files; top-level:", tops)
           PY
-          sha256sum "$ZIP" | tee dist/SHA256.txt
+          # The file name only, written from inside dist/: the publish job checks it with `cd dist && sha256sum -c`, and a line naming
+          # dist/... failed there ("FAILED open or read") on the first run after the job split (rc23 dispatch, 2026-12-22).
+          (cd dist && sha256sum "$(basename "$ZIP")") | tee dist/SHA256.txt
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
