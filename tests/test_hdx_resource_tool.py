@@ -235,7 +235,7 @@ class TestRegistration(unittest.TestCase):
     def test_the_tool_is_registered_and_the_model_cannot_send_confirmed(self):
         from cartogen_ai.core.agent.prompts import TOOLS_SCHEMA
         spec = next(t for t in TOOLS_SCHEMA if t["function"]["name"] == "load_hdx_resource")
-        self.assertEqual(set(spec["function"]["parameters"]["properties"]), {"dataset", "resource", "layer_name"})
+        self.assertEqual(set(spec["function"]["parameters"]["properties"]), {"dataset", "resource", "layer_name", "elsewhere_only"})
 
     def test_it_is_a_two_phase_tool_so_the_download_stays_off_the_gui_thread(self):
         from cartogen_ai.core.agent.agent_orchestrator import TWO_PHASE_TOOLS

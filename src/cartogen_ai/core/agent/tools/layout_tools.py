@@ -831,6 +831,48 @@ def _remember_profile(layout, profile, name=None):
             layout.setCustomProperty("cartogen_ai/profile_name", str(name))
 
 
+def map_layer_names(layers, template, key_figures_from, zoom_to_layer):
+    """(names the main map is limited to, or [] for every ticked layer; error text or None). Pure.
+
+    rc23 four-row rerun, L1 request 6 (2026-12-22): "an A4 situation report of food insecurity" drew every ticked layer of the project, so the
+    health facilities, their density and the rainfall anomaly sat on a food-insecurity map, and the legend frame had to drop one entry to fit. The plugin's
+    own check reported it ("unrelated layers still appear") and the model had no way to choose. `layers` chooses; a sitrep with key_figures_from defaults
+    to its key-figure layer and the layer it zooms to."""
+    if layers:
+        if isinstance(layers, str):
+            layers = [layers]
+        names = [str(n).strip() for n in layers if str(n or "").strip()]
+        return list(dict.fromkeys(names)), None
+    if template == "sitrep" and isinstance(key_figures_from, dict) and str(key_figures_from.get("layer_name") or "").strip():
+        names = [str(key_figures_from["layer_name"]).strip()]
+        if str(zoom_to_layer or "").strip():
+            names.append(str(zoom_to_layer).strip())
+        return list(dict.fromkeys(names)), None
+    return [], None
+
+
+def choose_map_layers(layers, template, key_figures_from, zoom_to_layer):
+    """(the QGIS layers the main map draws, top first in the project's order, or []; an error result or None). A layer named in `layers` that is not in
+    the project is an error; a default (sitrep) layer that is missing just leaves the map drawing every ticked layer, as before."""
+    names, _ = map_layer_names(layers, template, key_figures_from, zoom_to_layer)
+    if not names:
+        return [], None
+    found, missing = [], []
+    for name in names:
+        layer = _find_layer_by_name(name)
+        (found if layer is not None else missing).append(layer if layer is not None else name)
+    if missing:
+        if layers:
+            return [], {"error": f"Layer(s) not found for the map: {', '.join(missing)}. Use the exact layer names, or omit layers to draw every ticked layer."}
+        return [], None
+    try:
+        order = [lyr.id() for lyr in QgsProject.instance().layerTreeRoot().layerOrder()]
+        found.sort(key=lambda lyr: order.index(lyr.id()) if lyr.id() in order else len(order))
+    except Exception as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="choose_map_layers", error_class=type(_exc).__name__, error=True)
+    return found, None
+
+
 def _add_main_map(layout, project, target_layer, canvas):
     """The page's main map item, sized later by the caller's page geometry. (item, None), or (None, error result) when the extent cannot be worked out."""
     map_extent, extent_error = _layout_map_extent(target_layer, canvas)
@@ -998,6 +1040,8 @@ def _add_footer(layout, g):
             "title_block": {"type": "object", "description": "For template 'engineering_sheet': {project, datum, units, revision, drawn_by, sheet}; each a short text. Missing fields print as 'not stated'.", "additionalProperties": {"type": "string"}},
             "sources": {"type": "array", "items": {"type": "string"}, "description": "For template 'sitrep', 'field_report', 'change_report' or 'epi_bulletin': the data sources behind the figures, e.g. ['OCHA COD-AB 2024', 'WorldPop 2020']."},
             "include_inset_map": {"type": "boolean", "description": "Add a small locator/inset map (zoomed out ~6x from the main map, same center) showing the main map's location within its wider region. Defaults to true."},
+            "layers": {"type": "array", "items": {"type": "string"}, "description": "Optional: the layers the main map draws and the legend lists, by name (for a report about one theme, that layer and the boundaries). "
+                                                                               "Omit to draw every layer ticked in the project; with template 'sitrep' and key_figures_from, the map then draws only that layer and zoom_to_layer."},
         },
         "required": ["title"],
     },
@@ -1007,7 +1051,7 @@ def _add_footer(layout, g):
         "printable map", "print the map", "printed map", "map for printing", "map with a legend",
     ],
 )
-def create_print_layout(title: str, page_orientation: str | None = None, output_path: str = "", dpi: int | None = None, body_text: str = "", zoom_to_layer: str = "", include_inset_map: bool = True, template: str = "standard", key_figures=None, sources=None, key_figures_from=None, confirmed: bool = False, preset: str | None = None, output_format: str = "pdf", page_size: str | None = None, profile: str | None = None, title_block=None):
+def create_print_layout(title: str, page_orientation: str | None = None, output_path: str = "", dpi: int | None = None, body_text: str = "", zoom_to_layer: str = "", include_inset_map: bool = True, template: str = "standard", key_figures=None, sources=None, key_figures_from=None, confirmed: bool = False, preset: str | None = None, output_format: str = "pdf", page_size: str | None = None, profile: str | None = None, title_block=None, layers=None):
     requested_output = output_path
     output_path = resolve_output_path(output_path)   # rc22 smoke N3/N8/N9: anchor relative paths to the project (see _paths.py)
     if not QGIS_AVAILABLE:
@@ -1015,7 +1059,8 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
     request, early = _early_export_checks(title, output_path, requested_output, confirmed, {
         "title": title, "page_orientation": page_orientation, "dpi": dpi, "body_text": body_text, "zoom_to_layer": zoom_to_layer,
         "include_inset_map": include_inset_map, "template": template, "key_figures": key_figures, "sources": sources,
-        "key_figures_from": key_figures_from, "preset": preset, "output_format": output_format, "page_size": page_size, "profile": profile})
+        "key_figures_from": key_figures_from, "preset": preset, "output_format": output_format, "page_size": page_size, "profile": profile,
+        **({"layers": layers} if layers else {})})
     if early:
         return early
     output_path, dpi, page_size, page_orientation = request["output_path"], request["dpi"], request["page_size"], request["page_orientation"]
@@ -1069,6 +1114,12 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         map_item, extent_error = _add_main_map(layout, project, target_layer, canvas)
         if extent_error:
             return extent_error
+        map_layers, layers_error = choose_map_layers(layers, template, key_figures_from, zoom_to_layer)
+        if layers_error:
+            return layers_error
+        if map_layers:
+            map_item.setLayers(map_layers)
+            map_item.setKeepLayerSet(True)
 
         # Geometry for a two-column layout: map on the left, a fixed-width
         # legend/scalebar/summary column on the right (landscape) or stacked
@@ -1146,6 +1197,7 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         style_report = {**style_report, "warnings": [*style_report.get("warnings", []), *page_warnings]}
 
         res_msg = {"success": True, "layout_name": layout_name, "orientation": page_orientation, "template": template,
+                   **({"map_layers": [lyr.name() for lyr in map_layers]} if map_layers else {}),
                    "page_size": validate_page_size(page_size)[0].upper()}
         _add_report_fields(res_msg, style_report, {
             "sitrep_warning": sitrep_warning, "info_label_warning": info_warning,

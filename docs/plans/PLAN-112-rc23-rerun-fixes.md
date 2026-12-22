@@ -8,40 +8,41 @@ owner's PC. All four rows came out PARTIAL. The PR 884 fixes held for routing (L
 (L6: no tiles, no tile claim); the HDX licence fix held only for load_hdx_resource.
 
 ## Scope
-Fixed here, each with an offline test in `tests/test_rc23_rerun_fixes.py`:
+Each fix has an offline test in `tests/test_rc23_rerun_fixes.py`. Causes 2, 4, 5 and 6 were read from the run's own evidence (summary.md and
+steps.jsonl of the four requests, copied from the PC into `cartogen-rerun/rc23-evidence/four_requests_evidence.md`).
 - Finding 1, L1 and L5 boundary licence: PR 884 wrote the licence into the layer's QGIS metadata, but the layer's source record
-  (`cartogen/sources`, which layer_properties.json, the provenance sidecar and the report read) kept the generic text for this tool,
-  "differs per dataset: see the HDX page of the dataset used", with no publisher or date. Cause: only `load_hdx_resource` passed a
-  `source_record_override`. `add_hdx_admin_boundaries_layer_main_thread_phase` now passes the dataset's licence, publisher, data date and
-  page, with the same keys and wording as `load_hdx_resource`. `licence_checked` stays false by design (the licence is HDX's listing).
+  (`cartogen/sources`, read by layer_properties.json, the provenance sidecar and the report) kept the generic text "differs per dataset: see the
+  HDX page of the dataset used", with no publisher or date. Cause: only `load_hdx_resource` passed a `source_record_override`.
+  `add_hdx_admin_boundaries_layer_main_thread_phase` now passes the dataset's licence, publisher, data date and page. `licence_checked` stays
+  false by design (the licence is HDX's listing).
+- Finding 2, L1 A4 layout: the create_print_layout call had no output_path (the tool then builds without exporting, and the reply said so) and
+  drew every ticked layer: health facilities, their density and the rainfall anomaly sat on a food-insecurity map, and the legend frame dropped
+  one entry to fit. The model had no way to choose the map's layers. `create_print_layout` takes `layers` (the map draws only those, with
+  `setKeepLayerSet`); a sitrep with `key_figures_from` defaults to that layer and `zoom_to_layer`. The legend, credits, sources and sensitivity
+  follow the map's layers. Building without exporting when no output_path is given stays as designed.
 - Finding 3, L1 join on adm1_srcid: not a plugin bug. The new OCHA COD-AB files put a new-style code in `adm1_pcode` and keep the code HAPI
-  uses in `adm1_srcid` (PLAN-105 fallback, checked against five countries), so the model's statement was right. The L1 card asked for a
-  P-code join; it now asks for an area-code join and explains `adm1_srcid`.
-- Finding 6, L6 alert level: USGS gives no PAGER alert for most M4.5 to M6 events, and the tool passed an empty string to the model, which
-  filled it with an alert level of its own (the claim check flagged it). The event now carries `alert: "none"` (fits the layer's
-  string(10) field). The place name near Ercis: the tool already passes USGS's own place text; whether the reply's wording went beyond it
-  needs the reply text (see below).
-
-## Needs the run's evidence before a change (cause not provable from the code alone)
-- Finding 2, L1 A4 layout not exported, stray layers and a dropped legend entry: `create_print_layout` builds and exports in one call
-  unless a confirm card stops it. Needs the request's `summary.md` and `steps.jsonl` under
-  `results\outputs\L1-yemen-health-access\cartogen_evidence\<stamp of the A4 request>\`.
-- Finding 4, C30 step 5 loaded yem_admin_boundaries.geojson: `load_hdx_resource` with no `resource` loads the best hosted file, so the
-  model's arguments decide. Needs `steps.jsonl` of that request under `results\outputs\C30-hdx-resource\cartogen_evidence\`.
-- Finding 5, L5 step 2 without the OSM credit: `apply_osm_credit_note` appends the credit to any reply of a turn whose tool result carried
-  `osm_attribution`, so either the load ran in another turn (an Apply card) or the result had none. Needs `summary.md` and `steps.jsonl`
-  of the step 2 request under `results\outputs\L5-lebanon-health-access\cartogen_evidence\`.
-- Finding 6, place name: the L6 earthquake request's `summary.md` (its final reply and the claim-check footnote).
+  uses in `adm1_srcid` (PLAN-105 fallback). The L1 card now asks for an area-code join and explains `adm1_srcid`.
+- Finding 4, C30 step 5: asked for a file not hosted by HDX, the model called `load_hdx_resource` with the dataset name only; with no resource
+  named the tool loads the best HDX-hosted file, so yem_admin_boundaries.geojson was added before the reply said no such file exists.
+  `load_hdx_resource` takes `elsewhere_only`: nothing is loaded, and the answer lists the files hosted outside HDX as links, or says none.
+- Finding 5, L5 step 2 credit: the reply said "HOT/OpenStreetMap contributors via HDX ... ODbL 1.0". The credit guard only looked for the words
+  "openstreetmap contributors", found them inside "HOT/OpenStreetMap contributors", and did not append the credit. It now counts the credit as
+  given only when the contributors are named on their own and the ODbL is named.
+- Finding 6, L6: the alert ("yellow") and the place ("34 km ESE of Erciş, Turkey") both came from the USGS result. The footnote named only "2B":
+  the "%2B" (an encoded "+") in the reply's own zoom link to the layer "... M4.5+ ...". The same false "2B" was on L1, L3 and L5 in the run
+  before (layers named "IPC 3+"). The claim check now takes link targets and addresses out before it looks for figures. Separately, an event
+  with no PAGER alert now says "none" instead of an empty string.
 
 ## Not a plugin finding
 The Claude desktop app restarted once during C30 (791 s pause in PAUSES.csv): the PC's environment.
 
 ## Acceptance
-Offline: `tests/test_rc23_rerun_fixes.py`. On Windows: L1 and L5 layer_properties.json show the dataset licence and publisher; L6 replies
-give the alert as USGS gave it.
+Offline: `tests/test_rc23_rerun_fixes.py`. On Windows: L1 and L5 layer_properties.json show the dataset licence and publisher; the L1 sitrep
+map shows only the food-insecurity layer and the boundaries; C30 step 5 adds no layer; L5 step 2 carries the ODbL credit; no "2B" footnote.
 
 ## Guard tests
-`tests/test_rc23_rerun_fixes.py`, `tests/test_rerun_1_20_blockers.py`.
+`tests/test_rc23_rerun_fixes.py`, `tests/test_rerun_1_20_blockers.py`, `tests/test_response_guard.py`, `tests/test_hdx_resource_tool.py`,
+`tests/test_orchestrator_branches_forward_schema_arguments.py`.
 
 ## Rollback
 Revert the pull request; the fixes are independent.
@@ -49,3 +50,4 @@ Revert the pull request; the fixes are independent.
 ## Status log
 - 2026-12-22: diagnosed from the PC review's findings and the code on main 0092747; three fixes written with offline tests. Findings 2, 4, 5
   and the place-name part of 6 wait for the evidence files named above.
+- 2026-12-22 (later): the four requests' evidence arrived from the PC; causes of findings 2, 4, 5 and 6 read from it and fixed with tests.

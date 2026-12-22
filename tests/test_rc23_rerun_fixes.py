@@ -85,3 +85,95 @@ class TestL1CardAcceptsTheAreaCodeJoin(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- from the run's own evidence (four_requests_evidence.md, read on the owner's PC) ----------------------------------------------------------------
+
+from cartogen_ai.core.agent.tools import hdx_resource_tool as hr  # noqa: E402
+from cartogen_ai.core.agent.tools import layout_tools as lt  # noqa: E402
+from cartogen_ai.core.services import response_guard as rg  # noqa: E402
+
+L6_REPLY = ("The largest was **M5.8 on 19 December**, near Erciş, with a **yellow USGS alert**.\n\n"
+            "[🔍 Zoom to earthquakes](cartogen://zoom/Middle%20East%20Earthquakes%20M4.5%2B%20%E2%80%94%20Last%2030%20Days)")
+L5_REPLY = "Loaded **LBN_health_facilities_OSM_HOT**: **1,392 features**.\n\nSource: HOT/OpenStreetMap contributors via HDX, dated **2 December 2026**, licensed **ODbL 1.0**."
+CREDIT = "Contains data from OpenStreetMap contributors, licensed under the Open Database License (ODbL) 1.0; exported by the Humanitarian OpenStreetMap Team (HOT)"
+
+
+HDX_FILE = {"id": "a", "name": "yem_admin_boundaries.geojson.zip", "format": "GeoJSON", "url": "https://data.humdata.org/dataset/x/resource/a/download/y.zip"}
+OTHER_FILE = {"id": "b", "name": "Portal page", "format": "Web", "url": "https://example.org/yemen"}
+KEY_FIGURES = {"layer_name": "Yemen ADM1 Food Insecurity — HAPI", "label_field": "name", "value_field": "share_ipc3plus_pct", "top_n": 3}
+
+
+class TestALinkIsNotAClaim(unittest.TestCase):
+    """L6 (and L1, L3, L5 in the run before): the footnote "Not from a tool result: 2B" was the %2B of the reply's own zoom link."""
+
+    def test_the_zoom_link_is_not_read_as_two_billion(self):
+        self.assertEqual(rg.ungrounded_claims(L6_REPLY, "magnitude 5.8 34 km ESE of Erciş, Turkey alert yellow"), [])
+
+    def test_a_real_unsupported_figure_is_still_flagged(self):
+        self.assertEqual(rg.ungrounded_claims("About 2B people were affected.", "nothing"), ["2B"])
+        self.assertEqual(rg.ungrounded_claims("See https://example.org/a%2Bb and 29.8M people.", "29,800,000"), [])
+
+
+class TestTheOsmCreditIsNotFoldedIntoHot(unittest.TestCase):
+    """L5 step 2: "HOT/OpenStreetMap contributors" passed the old check, so the credit was not appended."""
+
+    def test_the_l5_reply_gets_the_credit(self):
+        text = rg.apply_osm_credit_note(L5_REPLY, [CREDIT])
+        self.assertTrue(text.startswith(L5_REPLY))
+        self.assertIn(CREDIT, text)
+
+    def test_a_proper_credit_is_left_alone(self):
+        reply = "Data (c) OpenStreetMap contributors, ODbL 1.0, exported by HOT."
+        self.assertEqual(rg.apply_osm_credit_note(reply, [CREDIT]), reply)
+        self.assertNotEqual(rg.apply_osm_credit_note("OpenStreetMap contributors via HOT.", [CREDIT]), "OpenStreetMap contributors via HOT.")   # no licence named
+
+
+class TestAskingForAFileHostedElsewhereLoadsNothing(unittest.TestCase):
+    """C30 step 5: the model loaded the best HDX file to find out whether a non-HDX file exists."""
+
+    def test_all_hosted_by_hdx_says_none_and_loads_nothing(self):
+        out = hr.files_hosted_elsewhere({"name": "cod-ab-yem", "title": "Yemen", "resources": [HDX_FILE]})
+        self.assertTrue(out["nothing_loaded"])
+        self.assertEqual(out["hosted_elsewhere"], [])
+        self.assertIn("none is hosted elsewhere", out["message"])
+        self.assertIs(hr.add_hdx_resource_layer_main_thread_phase(out), out)          # no layer, no download
+
+    def test_a_file_elsewhere_is_listed_as_a_link_and_not_downloaded(self):
+        out = hr.files_hosted_elsewhere({"name": "x", "resources": [HDX_FILE, OTHER_FILE]})
+        self.assertEqual([f["link"] for f in out["hosted_elsewhere"]], ["https://example.org/yemen"])
+        self.assertIn("not downloaded", out["message"])
+
+    def test_the_network_phase_does_not_download_when_asked_for_elsewhere(self):
+        package = {"success": True, "result": {"name": "cod-ab-yem", "title": "Yemen", "resources": [HDX_FILE]}}
+        with patch.object(ht, "_qgis_urlopen") as opener, patch.object(ht, "_read_capped", return_value=json.dumps(package).encode()), \
+                patch.object(hr, "_prefetch_url_to_temp") as download:
+            opener.return_value.__enter__.return_value = object()
+            out = hr.load_hdx_resource_network_phase("cod-ab-yem", None, False, True)
+        download.assert_not_called()
+        self.assertTrue(out["nothing_loaded"])
+
+
+class TestAReportMapDrawsItsOwnLayers(unittest.TestCase):
+    """L1 request 6: a food-insecurity sitrep drew every ticked layer, so unrelated layers showed and a legend entry was dropped to fit."""
+
+    def test_a_sitrep_with_key_figures_draws_that_layer_and_the_zoom_layer(self):
+        names, _ = lt.map_layer_names(None, "sitrep", KEY_FIGURES, "YEM_ADM1_boundary_hdx")
+        self.assertEqual(names, ["Yemen ADM1 Food Insecurity — HAPI", "YEM_ADM1_boundary_hdx"])
+
+    def test_explicit_layers_win_and_a_standard_layout_keeps_every_ticked_layer(self):
+        self.assertEqual(lt.map_layer_names(["a", "b", "a"], "sitrep", KEY_FIGURES, "z")[0], ["a", "b"])
+        self.assertEqual(lt.map_layer_names(None, "standard", None, "z")[0], [])
+        self.assertEqual(lt.map_layer_names(None, "sitrep", None, "z")[0], [])
+
+    def test_a_named_layer_that_is_missing_is_an_error_but_a_missing_default_is_not(self):
+        with patch.object(lt, "_find_layer_by_name", return_value=None):
+            layers, error = lt.choose_map_layers(["Nope"], "standard", None, "")
+            self.assertEqual(layers, [])
+            self.assertIn("Nope", error["error"])
+            self.assertEqual(lt.choose_map_layers(None, "sitrep", KEY_FIGURES, ""), ([], None))
+
+    def test_the_schema_offers_layers(self):
+        from cartogen_ai.core.agent.prompts import TOOLS_SCHEMA
+        spec = next(t for t in TOOLS_SCHEMA if t["function"]["name"] == "create_print_layout")
+        self.assertIn("layers", spec["function"]["parameters"]["properties"])

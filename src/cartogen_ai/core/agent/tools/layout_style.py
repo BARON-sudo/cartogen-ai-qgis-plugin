@@ -861,6 +861,12 @@ def _apply_layout_style(layout, layout_mm, project, today, template, sources, br
         return {"warnings": ["QGIS not available"], "legend_layers": [], "classification": ""}
     project = project or QgsProject.instance()
     entries = visible_layer_entries(project)
+    # A main map limited to chosen layers (create_print_layout `layers`, PLAN-112): the legend, credits, sources and sensitivity follow what it draws.
+    with contextlib.suppress(Exception):
+        main = layout.itemById("MAP_MAIN")
+        if main is not None and main.keepLayerSet() and main.layers():
+            keep = {lyr.id() for lyr in main.layers()}
+            entries = [e for e in entries if e["id"] in keep]
     ids = legend_layer_ids(entries)
     if drop_look_sources:
         with contextlib.suppress(Exception):          # a legend that keeps the base layer is better than no layout
