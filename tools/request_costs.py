@@ -14,6 +14,7 @@ The targets are TARGETS, not measurements (LR-24 chose them; no live run has pro
   - a chart request should take at most CHART_CALL_BUDGET calls (the C16 chart took 22 before chart_field_by_category existed).
 Everything else is only listed, never judged. Standard library only; reads files, writes one markdown file."""
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -102,14 +103,20 @@ def judge(request, tools, routing_rows):
 
 
 def read_requests(root):
-    """One dict per request folder (a folder holding steps.jsonl) anywhere under `root`, oldest first by folder name. Pure apart from reads."""
-    rows = []
-    for steps in sorted(Path(root).rglob("steps.jsonl")):
+    """One dict per request folder (a folder holding steps.jsonl) anywhere under `root`, oldest first by folder name; a folder copied to two places counts once. Pure apart from reads."""
+    rows, seen = [], set()
+    for steps in sorted(Path(root).rglob("steps.jsonl"), key=lambda p: (p.parent.name, str(p))):
         folder = steps.parent
+        text = steps.read_text(encoding="utf-8", errors="replace")
+        # The package keeps two copies of each request folder (results/outputs/<row> and results/evidence/<row>); rc25 listed every request
+        # twice (46 rows for 23 requests). One folder name with the same tool calls is one request.
+        key = (folder.name, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        if key in seen:
+            continue
+        seen.add(key)
         summary = folder / "summary.md"
         request, usage = parse_summary(summary.read_text(encoding="utf-8", errors="replace")) if summary.is_file() else ("", {})
-        tools = tool_names(steps.read_text(encoding="utf-8", errors="replace"))
-        rows.append({"folder": str(folder), "stamp": folder.name, "request": request, "tools": tools, "usage": usage})
+        rows.append({"folder": str(folder), "stamp": folder.name, "request": request, "tools": tool_names(text), "usage": usage})
     return rows
 
 

@@ -118,6 +118,9 @@ MAX_HISTORY_MESSAGES = 10
 # capped at 600 chars (approx 120-150 tokens) to prevent context inflation across turns.
 _HISTORY_DIGEST_MARKER = "[Earlier conversation digest -- older turns summarized, not verbatim]"
 _HISTORY_DIGEST_MAX_CHARS = 600
+# The mark that opens the note the plugin adds after a reply that left a tool error unmentioned. Shared so the stray-fragment check can
+# judge a question on the reply as the model wrote it (rc25 L6).
+TOOL_ERROR_NOTE_MARK = "⚠️ Note:"
 # Was "Task completed successfully!" -- an empty model response means the
 # model asserted nothing at all, so claiming success here was an unearned
 # claim with zero evidence, directly contradicting prompt rules 12/15 (never
@@ -748,6 +751,9 @@ class CartogenAi:
                 if isinstance(message, dict) and message.get("role") == "assistant" and isinstance(message.get("content"), str):
                     previous = message["content"]
                     break
+            # rc25 L6: the plugin's own error note, added after the reply, pushed the reply's question out of the last 400 characters, so an
+            # answer to that question read as a stray fragment. The question is judged on the reply as the model wrote it.
+            previous = previous.split(TOOL_ERROR_NOTE_MARK, 1)[0]
             return task_matcher.is_stray_fragment(user_query, previous)
         except Exception as _exc:
             log_event("swallowed_exception", tag="Tools", tool="_is_stray_fragment_turn", error_class=type(_exc).__name__, error=True)
@@ -1522,13 +1528,13 @@ class CartogenAi:
         if len(unresolved) == 1:
             name, error_msg = unresolved[0]
             note = (
-                f"⚠️ Note: a tool call in this turn (`{name}`) actually returned "
+                f"{TOOL_ERROR_NOTE_MARK} a tool call in this turn (`{name}`) actually returned "
                 f"an error that isn't reflected above: {error_msg}"
             )
         else:
             lines = "\n".join(f"- `{name}`: {error_msg}" for name, error_msg in unresolved)
             note = (
-                f"⚠️ Note: {len(unresolved)} tool calls in this turn returned errors that "
+                f"{TOOL_ERROR_NOTE_MARK} {len(unresolved)} tool calls in this turn returned errors that "
                 f"aren't reflected above:\n{lines}"
             )
         return f"{final_text}\n\n{note}"

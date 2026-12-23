@@ -10,7 +10,7 @@ import tempfile
 import datetime
 from ... import _chunked as _ck
 from .registry import register_tool
-from ._paths import resolve_output_path, temp_location_note
+from ._paths import fit_file_stem, resolve_output_path, temp_location_note
 from ._qgis_enum_compat import resolve_qgis_enum
 from ...models import sensitivity as _sens
 from .analysis_tools import _parse_date
@@ -2449,6 +2449,7 @@ def generate_html_dashboard(layers, title=None, output_path=None, basemap=None, 
     prepared = []
     tmp_files = []
     size_warnings = []
+    out_path = output_path
     try:
         for spec in layers:
             layer_name = spec.get("layer_name")
@@ -2515,11 +2516,25 @@ def generate_html_dashboard(layers, title=None, output_path=None, basemap=None, 
             response["warnings"] = all_warnings
         return response
     except Exception as e:
-        return {"error": f"generate_html_dashboard failed: {e}"}
+        return {"error": f"generate_html_dashboard failed: {e}{_path_failure_hint(e, out_path)}"}
     finally:
         for p in tmp_files:
             with contextlib.suppress(OSError):
                 os.remove(p)
+
+
+def _path_failure_hint(exc, path):
+    """A sentence that says why a write most likely failed, for an OSError on a path: the folder is missing, or the path is too long for
+    Windows. '' otherwise. rc25 L6: the bare "[Errno 2] No such file or directory" sent the model to retry in a folder it had made up. Pure."""
+    if not isinstance(exc, OSError) or not path:
+        return ""
+    folder = os.path.dirname(str(path))
+    if len(str(path)) >= 260:
+        return (f" The path is {len(str(path))} characters long, and Windows refuses paths of 260 or more. "
+                "Ask the user for a shorter folder or file name; do not invent a folder.")
+    if folder and not os.path.isdir(folder):
+        return f" The folder {folder} does not exist. Ask the user which existing folder to save in; do not invent a folder."
+    return ""
 
 
 def _temp_html_path():
@@ -2539,7 +2554,9 @@ def _dashboard_output_path(title, now=None):
     try:
         folder = _default_export_dir("dashboards")
         stamp = (now or datetime.datetime.now()).strftime("%Y%m%d_%H%M%S")
-        stem = f"{_sanitize_filename(title or 'dashboard')}_{stamp}"
+        # rc25 L6: the title can be 150 characters; the name it gives must keep the whole path under Windows' limit (_paths.fit_file_stem).
+        name = fit_file_stem(folder, _sanitize_filename(title or 'dashboard'), suffix=f"_{stamp}_99", extension=".html")
+        stem = f"{name}_{stamp}"
         path = os.path.join(folder, f"{stem}.html")
         # The stamp has one-second precision (the same collision as the result tables, #158): two dashboards with one title in
         # one second would overwrite each other, so a taken name gets a counter instead of replacing the earlier file.
