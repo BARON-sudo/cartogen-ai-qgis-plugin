@@ -1,0 +1,50 @@
+name: rc26 headless rerun (scratch)
+
+on:
+  push:
+    branches: [claude/rc26-headless-rerun]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-save:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          grep -v -E "^ultralytics|^#|^$" requirements.txt | xargs -r pip install
+      - name: rc26 L6 save and folder-answer checks on Windows
+        run: python rerun_rc26/windows_save_check.py
+
+  qgis-live:
+    runs-on: ubuntu-24.04
+    container:
+      image: qgis/qgis@sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install dependencies
+        run: |
+          grep -v -E "^ultralytics|^#|^$" requirements.txt > /tmp/reqs.txt
+          xargs -r python3 -m pip install --break-system-packages < /tmp/reqs.txt || xargs -r python3 -m pip install < /tmp/reqs.txt
+      - name: C30 and L6 tool steps with live data
+        run: python3 rerun_rc26/qgis_live_check.py /tmp/rc26_live
+      - name: Live crisis scenario CS6 (the program check of L6)
+        if: always()
+        run: python3 tools/crisis_scenarios.py --out /tmp/rc26_crisis --only CS6-middle-east-hazard-watch --mode live --plugin-src src
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rc26-headless-rerun
+          path: |
+            /tmp/rc26_live/SUMMARY.md
+            /tmp/rc26_live/checks.jsonl
+            /tmp/rc26_crisis
