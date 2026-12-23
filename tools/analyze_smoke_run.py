@@ -127,8 +127,13 @@ CAUSES = (
      "the panel or the page did not fit the screen, so the agent could not see or press something"),
     ("card", re.compile(r"\bcard\b[^.]{0,40}\b(?:needs|names|expects|allows?|requires?|wording|asked|says|rule)|deviates from expect", re.I),
      "the card asked for something the screen or the data does not give: fix the card"),
-    ("contaminated", re.compile(r"CONTAMINATED|stray|already existed|collid|duplicate|earlier (?:pass|run|row|export)|left in place", re.I),
+    # "duplicate" alone is not enough: rc25 L1 said "step 3 looped and added duplicate density layers", which the model did inside the row, not
+    # an earlier row or a repeated click. It counts only beside a click, an earlier row or the setup, as in row E3 of the 2026-12-15 run.
+    ("contaminated", re.compile(r"CONTAMINATED|stray|already existed|collid|duplicate[^.|]{0,60}(?:click|earlier|previous|already|setup)|"
+                                r"(?:setup|earlier|previous)[^.|]{0,40}duplicate|earlier (?:pass|run|row|export)|left in place", re.I),
      "an earlier row or a repeated click changed the starting state"),
+    ("model loop", re.compile(r"\bloop(?:ed|ing|s)?\b|repeated the same (?:call|tool|step)|added during the reply", re.I),
+     "the model repeated work inside one step and left extra layers: a plugin cost and tidiness finding, not a broken starting state"),
     ("other program", re.compile(r"not opened in|no CAD|no PDF viewer|Excel not|no text editor|browser (?:not used|steps not done)|HDX page was not opened", re.I),
      "the step needs a program the agent cannot use: a person, or a headless check"),
     ("model wording", re.compile(r"model choice|reply has no|not from a tool result|reply (?:also )?(?:gives|says|claims)|answered, not refused", re.I),

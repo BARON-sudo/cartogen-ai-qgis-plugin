@@ -16,7 +16,7 @@ import json
 import os
 
 from .registry import register_tool
-from ._paths import resolve_output_path
+from ._paths import fit_file_stem, resolve_output_path
 from .. import provenance as _prov
 from ...logger import log_event
 
@@ -183,7 +183,7 @@ def write_workflow_report(title, layer_names, assumptions=None, output_path=None
         desktop = os.path.join(os.path.expanduser("~"), "Desktop")
         if not os.path.isdir(desktop):
             desktop = os.path.expanduser("~")
-        output_path = os.path.join(desktop, f"{_sanitize_filename(title)}.workflow-report.md")
+        output_path = os.path.join(desktop, f"{fit_file_stem(desktop, _sanitize_filename(title), extension='.workflow-report.md')}.workflow-report.md")
     try:
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(text)

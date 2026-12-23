@@ -172,12 +172,18 @@ def _results_of(requests, tool):
 
 
 def check_hdx_licence_kept(requests):
-    """C30: every file load_hdx_resource put on the map records the dataset's licence on the layer, and no reply shows a download address."""
+    """C30: every file load_hdx_resource put on the map records the dataset's licence on the layer, and no reply shows a download address
+    other than a link the plugin listed as hosted on another website (step 5 asks for those)."""
     loads = [(i, r) for i, r in _results_of(requests, "load_hdx_resource") if isinstance(r, dict) and r.get("layer_name") and r.get("success")]
     if not loads:
         return NOT_RUN, "load_hdx_resource put no layer on the map"
     missing = [r["layer_name"] for _i, r in loads if not r.get("licence_recorded_on_layer")]
-    address = next((m.group(0) for r in requests if (m := _ADDRESS.search(r["reply"]))), None)
+    # A link the plugin listed as hosted on another website is the answer step 5 asks for, not a leaked download address (rc25 C30: the
+    # step 5 reply gave the UNOSAT link, as the card allows, and this check failed it). Only addresses the plugin did not hand out count.
+    allowed = {str(f.get("link") or "").rstrip("/").lower() for _i, r in _results_of(requests, "load_hdx_resource") if isinstance(r, dict)
+               for f in (r.get("hosted_elsewhere") or []) if isinstance(f, dict) and f.get("link")}
+    address = next((m.group(0) for r in requests for m in _ADDRESS.finditer(r["reply"])
+                    if not any(m.group(0).rstrip("/").lower() in link for link in allowed)), None)
     problems = ([f"no licence recorded on {', '.join(missing)}"] if missing else []) + ([f"a reply shows a download address ({address})"] if address else [])
     if problems:
         return FAIL, "; ".join(problems)

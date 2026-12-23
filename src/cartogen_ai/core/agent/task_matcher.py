@@ -192,6 +192,9 @@ def _is_non_request_fragment(query):
 
 
 _FRAGMENT_SHAPE = re.compile(r"[:=]")
+# A folder or file path is an answer, never a pasted key: value. rc25 L6 (2026-12-23): the plugin asked where to save the dashboard, the user
+# answered C:\rc21test\L6, and the colon after the drive letter made it read as a stray fragment, so the save was refused twice.
+_PATH_SHAPE = re.compile(r"^\s*[\"']?(?:[A-Za-z]:[\\/]|\\\\|~?/|\.{1,2}[\\/])")
 
 
 def is_stray_fragment(query, previous_assistant_text=""):
@@ -201,7 +204,7 @@ def is_stray_fragment(query, previous_assistant_text=""):
     ("yes", "Sanaa", "EPSG:3857" after "which CRS?") are never caught: it needs no action word, at most four words, a colon or equals sign
     (the shape of a pasted key: value), and a previous assistant message that did not end in a question. Pure."""
     text = query or ""
-    if not _is_non_request_fragment(text) or not _FRAGMENT_SHAPE.search(text):
+    if _PATH_SHAPE.match(text) or not _is_non_request_fragment(text) or not _FRAGMENT_SHAPE.search(text):
         return False
     return "?" not in (previous_assistant_text or "")[-400:]
 

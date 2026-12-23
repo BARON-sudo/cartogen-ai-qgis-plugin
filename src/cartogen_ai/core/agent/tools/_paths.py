@@ -65,6 +65,29 @@ def safe_file_stem(name, fallback="layer"):
     return stem or fallback
 
 
+# Windows refuses a path of 260 characters or more unless long paths are switched on, and QGIS does not switch them on. rc25 L6 (2026-12-23):
+# the default dashboard name was built from a 150-character title, the path reached 286 characters inside a deep project folder and the
+# save failed with "No such file or directory". A default name is therefore kept short and the whole path kept under this limit.
+MAX_DEFAULT_PATH = 240
+MAX_DEFAULT_STEM = 60
+
+
+def fit_file_stem(directory, stem, suffix="", extension="", max_path=MAX_DEFAULT_PATH, max_stem=MAX_DEFAULT_STEM, min_stem=8):
+    """`stem` shortened so that `directory/stem+suffix+extension` stays under `max_path` characters and the stem itself under `max_stem`.
+    The cut falls on a word boundary where one is near, and trailing separators are dropped. `suffix` (a time stamp, a counter) is never cut.
+    The stem is never cut below `min_stem` characters, so a very deep folder still gets a readable name. Pure."""
+    room = max_path - len(os.path.join(directory, "")) - len(suffix) - len(extension)
+    limit = max(min_stem, min(max_stem, room))
+    text = str(stem or "")
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    space = max(cut.rfind(" "), cut.rfind("_"), cut.rfind("-"))
+    if space >= max(min_stem, limit * 2 // 3):
+        cut = cut[:space]
+    return cut.rstrip(" _-.") or text[:limit]
+
+
 def unique_path(directory, stem, extension, exists=None):
     """`directory/stem.ext`, or `stem_2.ext`, `stem_3.ext`... so an earlier file is never overwritten. `exists` is injectable for tests."""
     check = exists or os.path.exists
