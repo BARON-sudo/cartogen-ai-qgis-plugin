@@ -1,0 +1,56 @@
+# One-off, scratch: install, upgrade and rollback check of the exact 1.20.0 draft release zip before it is published.
+# Lives only on the claude/install-check-1-20-0 branch; the branch is deleted after the run.
+name: install-check-1-20-0
+on:
+  push:
+    branches: [claude/install-check-1-20-0]
+permissions: {}
+jobs:
+  check:
+    name: install check (${{ matrix.qgis_label }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - qgis_label: "4.2.2"
+            qgis_digest: "sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21"
+          - qgis_label: "4.4.0"
+            qgis_digest: "sha256:193cda86c4eb89d39c3dc7adcdeb60500908eb9baa87b3939e20ed04707cc514"
+    container:
+      image: qgis/qgis@${{ matrix.qgis_digest }}
+    permissions:
+      contents: write   # a draft release is visible only with write access; nothing is written
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install the plugin's Python requirements
+        run: |
+          grep -v -E "^ultralytics|^#|^$" requirements.txt > /tmp/reqs.txt
+          xargs -r python3 -m pip install --break-system-packages < /tmp/reqs.txt || xargs -r python3 -m pip install < /tmp/reqs.txt
+      - name: Fetch the 1.18.5 release zip and the 1.20.0 draft zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          mkdir -p /tmp/z
+          python3 - <<'PY'
+          import json, os, urllib.request
+          repo, tok = os.environ["REPO"], os.environ["GH_TOKEN"]
+          def get(url, accept="application/vnd.github+json"):
+              req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}", "Accept": accept})
+              return urllib.request.urlopen(req).read()
+          rels = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=50"))
+          for tag, out in (("cartogen-ai-v1.18.5", "/tmp/z/old_1.18.5.zip"), ("cartogen-ai-v1.20.0", "/tmp/z/new_1.20.0.zip")):
+              rel = [r for r in rels if r["tag_name"] == tag][0]
+              asset = [a for a in rel["assets"] if a["name"].endswith(".zip")][0]
+              open(out, "wb").write(get(asset["url"], "application/octet-stream"))
+              print(tag, "draft" if rel["draft"] else "published", asset["name"])
+          PY
+          sha256sum /tmp/z/*.zip
+      - name: Clean install of 1.20.0, then roll back to 1.18.5
+        run: python3 tools/rollback_check.py --new /tmp/z/new_1.20.0.zip --old /tmp/z/old_1.18.5.zip
+      - name: Install 1.18.5, then upgrade to 1.20.0 over it
+        run: python3 tools/rollback_check.py --new /tmp/z/old_1.18.5.zip --old /tmp/z/new_1.20.0.zip
