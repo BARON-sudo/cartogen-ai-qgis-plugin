@@ -41,15 +41,28 @@ jobs:
 
       - name: Fonts and Python dependencies
         run: |
-          apt-get update -qq && apt-get install -y -qq fonts-dejavu fonts-noto-color-emoji fonts-noto-core >/dev/null || true
+          apt-get update -qq && apt-get install -y -qq curl fonts-dejavu fonts-noto-color-emoji fonts-noto-core >/dev/null || true
           grep -v -E "^ultralytics|^#|^$" requirements.txt > /tmp/reqs.txt
           xargs -r python3 -m pip install --break-system-packages -q < /tmp/reqs.txt || xargs -r python3 -m pip install -q < /tmp/reqs.txt
 
       - name: Pull and warm the model
+        shell: python3 {0}
         run: |
-          for i in $(seq 1 60); do curl -sf http://ollama:11434/api/version && break; sleep 2; done
-          curl -sS http://ollama:11434/api/pull -d "{\"name\":\"$MODEL\",\"stream\":false}"
-          time curl -sS http://ollama:11434/api/generate -d "{\"model\":\"$MODEL\",\"prompt\":\"Say ok.\",\"stream\":false}" | head -c 400
+          import json, os, time, urllib.request
+          base, model = "http://ollama:11434", os.environ["MODEL"]
+          def post(path, body, timeout):
+              req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return json.loads(r.read().decode())
+          for _ in range(60):
+              try:
+                  print(urllib.request.urlopen(base + "/api/version", timeout=5).read().decode()); break
+              except Exception:
+                  time.sleep(2)
+          print(post("/api/pull", {"name": model, "stream": False}, 1800))
+          t = time.time()
+          r = post("/api/generate", {"model": model, "prompt": "Say ok.", "stream": False}, 900)
+          print("warm reply:", r.get("response"), "in", round(time.time() - t), "s")
 
       - name: Run the examples
         run: |
