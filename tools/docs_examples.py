@@ -18,6 +18,7 @@ Honest limits: the model is a small local one on a CPU runner, so its choices an
 an example that failed is written as failed (status in transcript.json) and must not be shown as a success in the docs.
 --ui also saves the dock's welcome state and the Settings and Connections windows (real UI, no model)."""
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -132,33 +133,29 @@ CALLS = []
 
 
 def make_agent(ollama, model):
-    import requests
     from cartogen_ai.core.agent.agent_orchestrator import CartogenAi
     from cartogen_ai.infrastructure.providers.ollama import OllamaClient
 
-    class CacheWarmedOllamaClient(OllamaClient):
-        """The plugin's own Ollama client, unchanged, with one step in front of each call.
+    from cartogen_ai.infrastructure.providers import ollama as ollama_mod
+    real_post = ollama_mod.post_with_retry
 
-        Why: a GitHub CPU runner reads a prompt at about 13 tokens a second (measured in the Ollama log of run 51470945619: 9,166 tokens),
-        so the plugin's first model call of a request needs about 11 minutes and its 180 s timeout ends it every time. Before the plugin's
-        request, this sends the SAME messages and tools to the same server once with a long timeout and max_tokens=1, which only fills the
-        server's prompt cache. The plugin's request then goes out exactly as the plugin builds it and is answered from that cache."""
+    def long_timeout_post(*a, **kw):
+        """The plugin's Ollama client waits 180 s for an answer. A GitHub CPU runner reads a prompt at about 13 tokens a second (measured in
+        the Ollama log of run 51470945619: 9,166 tokens) and writes about 3 to 5 tokens a second with a long context, so one model call can
+        take 10 to 20 minutes. Only that timeout is raised here, to 60 minutes; the request itself is built and read by the plugin's code."""
+        if "timeout" in kw:
+            kw["timeout"] = 3600
+        t = time.time()
+        r = real_post(*a, **kw)
+        WARM["calls"] += 1
+        WARM["seconds"] += time.time() - t
+        with contextlib.suppress(Exception):
+            body = r.json()
+            WARM["prompt_tokens"].append(body.get("prompt_eval_count") or (body.get("usage") or {}).get("prompt_tokens"))
+        log(f"model call {WARM['calls']}: {round(time.time() - t)} s, prompt tokens {WARM['prompt_tokens'][-1:]}")
+        return r
 
-        def complete(self, messages, tools=None, max_tokens=None):
-            body = {"model": self.model, "messages": messages, "max_tokens": 1}
-            if tools:
-                body["tools"] = tools
-            t = time.time()
-            try:
-                r = requests.post(self.base_url, json=body, timeout=3600)
-                usage = r.json().get("usage", {}) if r.ok else {}
-                WARM["prompt_tokens"].append(usage.get("prompt_tokens"))
-            except Exception as e:
-                log("cache warm failed:", repr(e))
-            WARM["calls"] += 1
-            WARM["seconds"] += time.time() - t
-            log(f"cache warm {WARM['calls']}: {round(time.time() - t)} s, prompt tokens {WARM['prompt_tokens'][-1:]}")
-            return super().complete(messages, tools=tools, max_tokens=max_tokens)
+    ollama_mod.post_with_retry = long_timeout_post
 
     agent = CartogenAi()
     def recorder(real, confirmed):
@@ -177,7 +174,7 @@ def make_agent(ollama, model):
     agent.execute_confirmed = recorder(agent.execute_confirmed, True)
     # The plugin reads the Ollama address from QGIS's credential store (a person types it in Connections). Here the server runs beside the
     # QGIS container under the host name "ollama", so the same client class is built with that address.
-    agent.client = CacheWarmedOllamaClient(endpoint_url=ollama.rstrip("/") + "/v1/chat/completions", model=model)
+    agent.client = OllamaClient(endpoint_url=ollama.rstrip("/") + "/v1/chat/completions", model=model)
     return agent
 
 
@@ -401,7 +398,7 @@ def run_example(ex, args, out_root):
     rec = {
         "id": ex["id"], "title": ex["title"], "status": status, "model": args.model, "provider": "ollama (local, CPU)",
         "turns": ex["turns"], "turn_results": turns, "person_actions": events, "seconds_total": round(time.time() - t0),
-        "cache_warm": dict(WARM), "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_calls": list(CALLS), "history": transcript_from_history(hist), "layers": layer_table(), "map": m, "files": files,
+        "model_calls": dict(WARM), "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_calls": list(CALLS), "history": transcript_from_history(hist), "layers": layer_table(), "map": m, "files": files,
     }
     (d / "transcript.json").write_text(json.dumps(rec, indent=2, default=str), encoding="utf-8")
     log(ex["id"], "status", status, "layers", [r["name"] for r in rec["layers"]])
