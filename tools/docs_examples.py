@@ -118,13 +118,42 @@ def set_settings(model):
     s.setValue(k.SETTINGS_ONBOARDING_COMPLETED, True)
 
 
+WARM = {"calls": 0, "seconds": 0.0, "prompt_tokens": []}
+
+
 def make_agent(ollama, model):
+    import requests
     from cartogen_ai.core.agent.agent_orchestrator import CartogenAi
     from cartogen_ai.infrastructure.providers.ollama import OllamaClient
+
+    class CacheWarmedOllamaClient(OllamaClient):
+        """The plugin's own Ollama client, unchanged, with one step in front of each call.
+
+        Why: a GitHub CPU runner reads a prompt at about 13 tokens a second (measured in the Ollama log of run 51470945619: 9,166 tokens),
+        so the plugin's first model call of a request needs about 11 minutes and its 180 s timeout ends it every time. Before the plugin's
+        request, this sends the SAME messages and tools to the same server once with a long timeout and max_tokens=1, which only fills the
+        server's prompt cache. The plugin's request then goes out exactly as the plugin builds it and is answered from that cache."""
+
+        def complete(self, messages, tools=None, max_tokens=None):
+            body = {"model": self.model, "messages": messages, "max_tokens": 1}
+            if tools:
+                body["tools"] = tools
+            t = time.time()
+            try:
+                r = requests.post(self.base_url, json=body, timeout=3600)
+                usage = r.json().get("usage", {}) if r.ok else {}
+                WARM["prompt_tokens"].append(usage.get("prompt_tokens"))
+            except Exception as e:
+                log("cache warm failed:", repr(e))
+            WARM["calls"] += 1
+            WARM["seconds"] += time.time() - t
+            log(f"cache warm {WARM['calls']}: {round(time.time() - t)} s, prompt tokens {WARM['prompt_tokens'][-1:]}")
+            return super().complete(messages, tools=tools, max_tokens=max_tokens)
+
     agent = CartogenAi()
     # The plugin reads the Ollama address from QGIS's credential store (a person types it in Connections). Here the server runs beside the
     # QGIS container under the host name "ollama", so the same client class is built with that address.
-    agent.client = OllamaClient(endpoint_url=ollama.rstrip("/") + "/v1/chat/completions", model=model)
+    agent.client = CacheWarmedOllamaClient(endpoint_url=ollama.rstrip("/") + "/v1/chat/completions", model=model)
     return agent
 
 
@@ -308,6 +337,7 @@ def run_example(ex, args, out_root):
     events, turns = [], []
     status = "done"
     t0 = time.time()
+    WARM.update(calls=0, seconds=0.0, prompt_tokens=[])
     try:
         for text in ex["turns"]:
             log(ex["id"], "turn:", text)
@@ -329,7 +359,7 @@ def run_example(ex, args, out_root):
     rec = {
         "id": ex["id"], "title": ex["title"], "status": status, "model": args.model, "provider": "ollama (local, CPU)",
         "turns": ex["turns"], "turn_results": turns, "person_actions": events, "seconds_total": round(time.time() - t0),
-        "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_trace": transcript_from_history(hist), "layers": layer_table(), "map": m,
+        "cache_warm": dict(WARM), "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_trace": transcript_from_history(hist), "layers": layer_table(), "map": m,
     }
     (d / "transcript.json").write_text(json.dumps(rec, indent=2, default=str), encoding="utf-8")
     log(ex["id"], "status", status, "layers", [r["name"] for r in rec["layers"]])
