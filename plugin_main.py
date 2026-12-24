@@ -48,6 +48,15 @@ def _dock_area_right():
     return Qt.DockWidgetArea.RightDockWidgetArea
 
 
+def _theme_icon(name):
+    """A QGIS theme icon for a menu entry (PLAN-116). QgsApplication.getThemeIcon returns an empty icon for an unknown name instead of
+    raising, and anything else going wrong only costs the picture, never the menu entry."""
+    try:
+        return QgsApplication.getThemeIcon(name)
+    except Exception:
+        return QIcon()
+
+
 def _read_plugin_version(plugin_dir):
     """Mirrors plugin_upload.py's get_plugin_version() exactly (duplicated, not
     imported -- plugin_upload.py is itself excluded from the release zip by
@@ -86,6 +95,8 @@ class CartogenAi:
             log_event("locale_init_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
 
         self.actions = []
+        self._menu_separators = []          # PLAN-116: the group dividers in Plugins > Cartogen AI; kept apart from self.actions (no signal to undo)
+        self._mcp_action = None
         self.menu = self.tr("&Cartogen AI")
         self.dock_widget = None
         self.toolbar_action = None
@@ -152,13 +163,13 @@ class CartogenAi:
         self.toolbar_action = action
         log_info("toolbar action installed", tag="CartogenAi")
 
-        # Help moved here from a permanent 3rd dock tab, per a 2026-09-12 real-session user
-        # report: a reference document doesn't need to occupy dock space at all times. The
-        # version number itself lives ONLY inside the Help dialog's own content (see
-        # show_help() / help_tab_widget.py) -- an earlier version of this also put a disabled
-        # "Cartogen AI vX.Y.Z" entry directly in this menu, but direct follow-up feedback the
-        # same day said that was one place too many; removed rather than kept as a second,
-        # redundant spot.
+        # PLAN-116 (owner request 2026-12-24, "organize the menu"): Plugins > Cartogen AI is built in groups, top to bottom:
+        #   the panel toggle above | Connections..., Settings... (set it up) | Open workflow file..., MCP server (local)... (work with
+        #   files and other programs) | Help. The labels are the ones the docs, Help and the hand-test rows already name, so only the order,
+        #   the dividers, three QGIS theme icons and the tick on the MCP entry while it runs are new. The order used to follow the order the
+        #   entries were added over time (Help sat between Settings and the MCP server).
+        self._add_menu_separator()
+
         # Connections (PLAN-041): the model connection -- API keys, Ollama, a signed-in CLI -- has its own window, reachable here as well
         # as from Settings. It opens the panel first, because choosing a connection also has to refresh the panel's quick-switch dropdown.
         connections_action = QAction(self.tr("Connections..."), self.iface.mainWindow())
@@ -168,27 +179,41 @@ class CartogenAi:
 
         # Smoke run 2026-12-15 (rows G8, A2, W13): the dock is wider than a small screen and its Settings button sits off the right edge, with no way to reach it; the
         # cards also already told the tester to use Plugins > Cartogen AI > Settings, which did not exist. Same pattern as Connections above.
-        settings_action = QAction(self.tr("Settings..."), self.iface.mainWindow())
+        settings_action = QAction(_theme_icon("/mActionOptions.svg"), self.tr("Settings..."), self.iface.mainWindow())
         settings_action.triggered.connect(self.show_settings)
         self.iface.addPluginToMenu(self.menu, settings_action)
         self.actions.append(settings_action)
 
-        help_action = QAction(self.tr("Help"), self.iface.mainWindow())
-        help_action.triggered.connect(self.show_help)
-        self.iface.addPluginToMenu(self.menu, help_action)
-        self.actions.append(help_action)
-
-        # PLAN-034 : a local MCP server (reads at once, changes only after a yes) for other AI clients. Off at every start; a person turns it on here.
-        mcp_action = QAction(self.tr("MCP server (local)..."), self.iface.mainWindow())
-        mcp_action.triggered.connect(self.toggle_mcp_server)
-        self.iface.addPluginToMenu(self.menu, mcp_action)
-        self.actions.append(mcp_action)
+        self._add_menu_separator()
 
         # PLAN-048 stage 3: open a workflow file someone else made. Person-initiated only; there is deliberately no tool that does this.
-        workflow_action = QAction(self.tr("Open workflow file..."), self.iface.mainWindow())
+        workflow_action = QAction(_theme_icon("/mActionFileOpen.svg"), self.tr("Open workflow file..."), self.iface.mainWindow())
         workflow_action.triggered.connect(self.open_workflow_file)
         self.iface.addPluginToMenu(self.menu, workflow_action)
         self.actions.append(workflow_action)
+
+        # PLAN-034 : a local MCP server (reads at once, changes only after a yes) for other AI clients. Off at every start; a person turns it on here.
+        # Ticked while it runs (PLAN-116), because "choose this menu item again to stop it" is what the start dialog tells the person.
+        mcp_action = QAction(self.tr("MCP server (local)..."), self.iface.mainWindow())
+        mcp_action.setCheckable(True)
+        mcp_action.triggered.connect(self.toggle_mcp_server)
+        self.iface.addPluginToMenu(self.menu, mcp_action)
+        self.actions.append(mcp_action)
+        self._mcp_action = mcp_action
+
+        self._add_menu_separator()
+
+        # Help moved here from a permanent 3rd dock tab, per a 2026-09-12 real-session user
+        # report: a reference document doesn't need to occupy dock space at all times. The
+        # version number itself lives ONLY inside the Help dialog's own content (see
+        # show_help() / help_tab_widget.py) -- an earlier version of this also put a disabled
+        # "Cartogen AI vX.Y.Z" entry directly in this menu, but direct follow-up feedback the
+        # same day said that was one place too many; removed rather than kept as a second,
+        # redundant spot. Last in the menu, where QGIS and most desktop programs keep Help.
+        help_action = QAction(_theme_icon("/mActionHelpContents.svg"), self.tr("Help"), self.iface.mainWindow())
+        help_action.triggered.connect(self.show_help)
+        self.iface.addPluginToMenu(self.menu, help_action)
+        self.actions.append(help_action)
         self.initProcessing()
 
         # The agent instance and dock widget are cached/reused across QGIS
@@ -211,6 +236,13 @@ class CartogenAi:
         timer.timeout.connect(self._maybe_show_first_use_dialogs)
         self._first_use_timer = timer
         timer.start(0)
+
+    def _add_menu_separator(self):
+        """A divider between groups in Plugins > Cartogen AI (PLAN-116). A separator QAction is what QGIS's own addPluginToMenu() accepts."""
+        separator = QAction(self.iface.mainWindow())
+        separator.setSeparator(True)
+        self.iface.addPluginToMenu(self.menu, separator)
+        self._menu_separators.append(separator)
 
     def initProcessing(self):
         """Registers Cartogen AI's Processing algorithms with QGIS Processing Framework."""
@@ -375,6 +407,14 @@ class CartogenAi:
         # confirmed before this fix: main-window action count and receiver count were
         # unchanged across a real load->unload cycle. disconnect() before deleteLater()
         # so a signal fired during the deletion itself can't still reach the old slot.
+        # Dividers go first (PLAN-116): QGIS deletes the Cartogen AI submenu only when it is empty after a removePluginMenu() call,
+        # so a divider left until after the last real entry would leave an empty submenu behind.
+        for separator in self._menu_separators:
+            with contextlib.suppress(RuntimeError):
+                self.iface.removePluginMenu(self.menu, separator)
+                separator.deleteLater()
+        self._menu_separators = []
+        self._mcp_action = None
         for action in self.actions:
             self.iface.removePluginMenu(self.menu, action)
             self.iface.removeToolBarIcon(action)
@@ -457,7 +497,20 @@ class CartogenAi:
         self._mcp_server = None
         self._mcp_dispatcher = None
 
-    def toggle_mcp_server(self):
+    def toggle_mcp_server(self, *_args):
+        """The menu entry's slot: start or stop the server, then set the entry's tick to what is really running (PLAN-116) -- a cancelled
+        start or a failed one must not leave it ticked, since Qt ticks a checkable action before the slot runs."""
+        try:
+            self._toggle_mcp_server()
+        finally:
+            self._sync_mcp_action()
+
+    def _sync_mcp_action(self):
+        if self._mcp_action is not None:
+            with contextlib.suppress(RuntimeError):
+                self._mcp_action.setChecked(bool(self._mcp_server is not None and self._mcp_server.running))
+
+    def _toggle_mcp_server(self):
         """Starts or stops the local MCP server (PLAN-034). Starting needs a yes to a plain warning; the address and the one-time token are shown once
         and are not saved anywhere. Reads run at once; every change a client asks for waits for a yes in a dialog (core/ui/mcp_approval.py)."""
         from qgis.PyQt.QtWidgets import QApplication, QMessageBox

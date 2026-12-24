@@ -33,7 +33,7 @@ def _load_site_build():
 
 B = _load_site_build()
 REPO, GITHUB, BRANCH, IMAGE_EXTS = B.REPO, B.GITHUB, B.BRANCH, B.IMAGE_EXTS
-RAW = "https://raw.githubusercontent.com/http-solution/cartogen-ai-qgis-plugin/" + BRANCH
+RAW = "https://raw.githubusercontent.com/BARON-sudo/cartogen-ai-qgis-plugin/" + BRANCH
 _EXTERNAL = re.compile(r"^(https?:|mailto:|data:|javascript:|tel:)")
 _BAD_NAME_CHARS = re.compile(r'[\\/:*?"<>|#%\[\]{}^~`&()\',;!+=@$]+')
 

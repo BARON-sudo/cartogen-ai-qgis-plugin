@@ -107,6 +107,11 @@ layer rendering, print layouts) needs manual verification; see `docs/RELEASE_SMO
 
 ## Editions
 
+> **UPDATE (2026-12-24, owner Alaa):** the repository moved to `BARON-sudo/cartogen-ai-qgis-plugin`
+> (https://github.com/BARON-sudo/cartogen-ai-qgis-plugin); GitHub redirects the old `http-solution/...` address. Use the new address in
+> anything new. Dated notes below and frozen history (CHANGELOG past entries, `metadata.txt` changelog, `docs/archive/`, dated reports)
+> keep the old one, because they record where it was at the time.
+>
 > **UPDATE (2026-10-09, verified via the GitHub API: `visibility: public`, GPL-2.0):** this repository is
 > now PUBLIC at `http-solution/cartogen-ai-qgis-plugin`. That supersedes the 2026-09-14 note below, which
 > described the older `cartogenai-glitch/CARTOGEN-AI` remote (then private) and is kept only as history.

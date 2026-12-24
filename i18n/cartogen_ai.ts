@@ -972,111 +972,111 @@ This cannot be undone.</source>
 <context>
     <name>CartogenAi</name>
     <message>
-        <location filename="../plugin_main.py" line="89"/>
+        <location filename="../plugin_main.py" line="100"/>
         <source>&amp;Cartogen AI</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="498"/>
+        <location filename="../plugin_main.py" line="551"/>
         <source>Address: %s
 
 The token below works only until you stop the server or close QGIS. Do not share it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="109"/>
+        <location filename="../plugin_main.py" line="120"/>
         <source>An older Cartogen AI install is still present (%s). Two copies load together; uninstall or delete the old folder and restart QGIS.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="146"/>
+        <location filename="../plugin_main.py" line="157"/>
         <source>Cartogen AI</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="553"/>
+        <location filename="../plugin_main.py" line="606"/>
         <source>Cartogen AI Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="511"/>
+        <location filename="../plugin_main.py" line="564"/>
         <source>Cartogen workflow (*.cgworkflow.json);;JSON (*.json)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="164"/>
+        <location filename="../plugin_main.py" line="175"/>
         <source>Connections...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="500"/>
+        <location filename="../plugin_main.py" line="553"/>
         <source>Copy command</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="526"/>
+        <location filename="../plugin_main.py" line="579"/>
         <source>Could not read the file: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="492"/>
+        <location filename="../plugin_main.py" line="545"/>
         <source>Could not start the server: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="499"/>
+        <location filename="../plugin_main.py" line="552"/>
         <source>For Claude Code, run:
 
 %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="176"/>
+        <location filename="../plugin_main.py" line="213"/>
         <source>Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="492"/>
+        <location filename="../plugin_main.py" line="545"/>
         <source>MCP server</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="182"/>
+        <location filename="../plugin_main.py" line="197"/>
         <source>MCP server (local)...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="497"/>
+        <location filename="../plugin_main.py" line="550"/>
         <source>MCP server running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="466"/>
+        <location filename="../plugin_main.py" line="519"/>
         <source>MCP server stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="510"/>
+        <location filename="../plugin_main.py" line="563"/>
         <source>Open a workflow file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="188"/>
+        <location filename="../plugin_main.py" line="190"/>
         <source>Open workflow file...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="171"/>
+        <location filename="../plugin_main.py" line="182"/>
         <source>Settings...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="469"/>
+        <location filename="../plugin_main.py" line="522"/>
         <source>Start the MCP server?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="470"/>
+        <location filename="../plugin_main.py" line="523"/>
         <source>This lets another AI program on THIS computer (for example Claude Code or Claude Desktop) work with your open QGIS project.
 
 It can look at layer names, field names, feature counts, numeric statistics, extents, metadata and QA status; layers marked RESTRICTED or SENSITIVE are never returned. Whatever it reads is sent to that program's own AI service.
@@ -1087,7 +1087,7 @@ It stops when you choose this menu item again or close QGIS. Start it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="526"/>
+        <location filename="../plugin_main.py" line="579"/>
         <source>Workflow file</source>
         <translation type="unfinished"></translation>
     </message>

@@ -23,8 +23,8 @@ about=Cartogen AI is a spatial AI agent for QGIS, built first for humanitarian a
     PYTHON PACKAGES: requests, numpy and GDAL come with QGIS. Optional packages for document attachments, web search, charts and web dashboards (pypdf, python-docx, openpyxl, pandas, pdfplumber, matplotlib, folium, ddgs) are installed through the qpip plugin (a declared plugin dependency) or with pip install -r requirements.txt. The optional imagery feature extraction also needs ultralytics (AGPL-3.0 licence) and downloads a model file the first time it is used.
     LICENCE: GNU GPL v2. Free and open source; no account or licence key.
 
-tracker=https://github.com/http-solution/cartogen-ai-qgis-plugin/issues
-repository=https://github.com/http-solution/cartogen-ai-qgis-plugin
+tracker=https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/issues
+repository=https://github.com/BARON-sudo/cartogen-ai-qgis-plugin
 license=GNU GPL v2
 
 # End of mandatory metadata
@@ -1739,7 +1739,7 @@ v1.4.1 (2026-08-21):
 # Tags are comma separated with spaces allowed
 tags=ai, agent, assistant, llm, natural-language, chatbot, automation, geoprocessing, spatial-analysis, processing, humanitarian, cartography, print-layout, map-layout, openrouter, gemini, ollama, workflow, python
 
-homepage=https://github.com/http-solution/cartogen-ai-qgis-plugin
+homepage=https://github.com/BARON-sudo/cartogen-ai-qgis-plugin
 # category is left out on purpose: the cookbook allows only Vector, Raster, Database, Mesh or Web, and this plugin sits in the default Plugins menu.
 icon=icon.png
 # experimental flag

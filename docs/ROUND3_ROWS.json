@@ -6,6 +6,7 @@
   "C43-attach-while-busy": "1 feature(s) never seen live (attachment-runs-as-a-task). Added 2026-12-10 (audit AUD-29); not yet run.",
   "A2-settings-connections": "3 feature(s) seen on an older build whose code changed since (cli-providers-opt-in-settings, connections-window, settings-sections-by-purpose). Round 2 (2026-11-05, build 728dad3, agent): Partial.",
   "A3-cli-bridge": "1 feature(s) never seen live (cli-flag-fallback). Not run in round 2.",
+  "A4-plugin-menu": "1 feature(s) never seen live (plugin-menu-grouped). Added 2026-12-24 (PLAN-116); not yet run.",
   "C44-remove-layer-mid-tool": "1 feature(s) never seen live (no-tool-runs-inside-another). Added 2026-12-10 (audit AUD-30 to AUD-32); not yet run.",
   "V1-update": "2 feature(s) never seen live (log-one-tab, plugin-eviction-scoped-real-modules). Not run in round 2.",
   "W13-environment": "1 feature(s) seen on an older build whose code changed since (environment-detection). Round 2 (2026-11-05, build 728dad3, agent): Partial.",

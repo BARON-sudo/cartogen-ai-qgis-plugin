@@ -52,5 +52,5 @@ REPEATABLE:     once / every time (tried N times, only AFTER everything above wa
 
 1. Send the whole `results` folder, `4_RESULTS.csv` and the `cartogen_evidence` folder (see EVIDENCE_HOWTO.txt).
 2. Run `python 5_check_evidence.py` in this folder. It prints a verdict per row and names what is missing; fix what it names before sending.
-3. For each Fail, open a GitHub issue in `http-solution/cartogen-ai-qgis-plugin` titled `Live smoke <row id>: <short symptom>`. Paste the diagnostic block, attach the screenshot and the log files, and label it `bug`. Do not close or edit an existing issue from a smoke run.
+3. For each Fail, open a GitHub issue in `BARON-sudo/cartogen-ai-qgis-plugin` titled `Live smoke <row id>: <short symptom>`. Paste the diagnostic block, attach the screenshot and the log files, and label it `bug`. Do not close or edit an existing issue from a smoke run.
 4. Do not mark a row Pass only because a later attempt worked. Record the first failure, then the retry as a second line.

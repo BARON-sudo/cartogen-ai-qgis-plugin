@@ -5,7 +5,7 @@ Cartogen AI needs **QGIS 4.2 or later** (Qt 6). QGIS 3.x is not supported.
 
 ## From the release zip (recommended)
 
-1. Open the [releases page](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases) and download the asset named **`cartogen_ai_v<version>.zip`** from the newest release. Each release also carries `SHA256.txt`; compare your download against it.
+1. Open the [releases page](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases) and download the asset named **`cartogen_ai_v<version>.zip`** from the newest release. Each release also carries `SHA256.txt`; compare your download against it.
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, choose the zip, and install.
 3. Enable the plugin if QGIS did not do it for you. A **Cartogen AI** button appears on the toolbar and the panel can be opened from the **Plugins** menu.
 

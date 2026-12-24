@@ -10,7 +10,7 @@ file:line references are given throughout so any claim here can be verified dire
 
 This repository is public. Please do **not** open a public issue for a security problem.
 Use GitHub's private vulnerability reporting:
-[Report a vulnerability](https://github.com/http-solution/cartogen-ai-qgis-plugin/security/advisories/new).
+[Report a vulnerability](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/security/advisories/new).
 Include the plugin version, the QGIS version, and the steps to reproduce. Never paste real API keys or
 sensitive project data into a report. This is a volunteer-run project, so there is no guaranteed response
 time; reports are read and triaged as soon as the maintainers can.

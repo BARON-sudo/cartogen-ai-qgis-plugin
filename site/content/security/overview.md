@@ -1,7 +1,7 @@
 ---
 description: The threat model in one page, the protections that exist, what is optional, and the limits that are accepted rather than fixed.
 ---
-This page is a map of the security design. The authoritative, file-and-line-level version is [the full threat model](@security/policy) (`SECURITY.md`), which is written to be checked against the code rather than trusted. Report vulnerabilities privately through [GitHub's private vulnerability reporting](https://github.com/http-solution/cartogen-ai-qgis-plugin/security/advisories/new), never in a public issue, and never include real keys or sensitive data.
+This page is a map of the security design. The authoritative, file-and-line-level version is [the full threat model](@security/policy) (`SECURITY.md`), which is written to be checked against the code rather than trusted. Report vulnerabilities privately through [GitHub's private vulnerability reporting](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/security/advisories/new), never in a public issue, and never include real keys or sensitive data.
 
 ## Threat model
 

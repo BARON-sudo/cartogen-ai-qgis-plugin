@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Question or idea
-    url: https://github.com/http-solution/cartogen-ai-qgis-plugin/discussions
+    url: https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/discussions
     about: Ask how to do something, or suggest an idea, in Discussions.
   - name: Security vulnerability
-    url: https://github.com/http-solution/cartogen-ai-qgis-plugin/security/advisories/new
+    url: https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/security/advisories/new
     about: Report security problems privately. Do not open a public issue.

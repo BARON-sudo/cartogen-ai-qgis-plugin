@@ -5292,6 +5292,26 @@
   ],
   "hand_verified": "not hand-tested; offline tests only. The PowerShell changes, reading QGIS4.ini through QSettings and the real CLI call of the model check were not run (no Windows, PowerShell or CLI in the cloud session that wrote them).",
   "hand_row": "none: this is test tooling; its proof is the next Windows run of a package rebuilt from this change (docs/plans/PLAN-108-test-kit-pauses-not-skips.md)"
+ },
+ {
+  "id": "plugin-menu-grouped",
+  "feature": "Plugins > Cartogen AI is grouped: the panel toggle; Connections... and Settings...; Open workflow file... and MCP server (local)... (ticked while it runs); Help last; dividers between groups, removed before the entries on unload so no empty submenu is left (PLAN-116)",
+  "issues": [],
+  "since": "after 1.20.0 (unreleased)",
+  "sources": [
+   "plugin_main.py",
+   "docs/plans/PLAN-116-menu-layout-and-repo-address.md"
+  ],
+  "guards": [
+   "tests/test_plugin_menu_layout.py::TestMenuLayout::test_the_menu_is_grouped_in_the_agreed_order",
+   "tests/test_plugin_menu_layout.py::TestMenuLayout::test_every_menu_entry_is_also_kept_for_unload",
+   "tests/test_plugin_menu_layout.py::TestMenuLayout::test_dividers_are_removed_before_the_entries_so_qgis_can_drop_the_empty_submenu",
+   "tests/test_plugin_menu_layout.py::TestMenuLayout::test_the_mcp_entry_is_ticked_only_while_the_server_runs",
+   "tests/test_plugin_main_live.py::TestPluginMainLifecycleLive::test_the_menu_is_grouped_and_unload_leaves_nothing_behind",
+   "tests/test_plugin_main_live.py::TestPluginMainLifecycleLive::test_a_declined_mcp_start_leaves_the_menu_entry_unticked"
+  ],
+  "hand_verified": "not verified: built 2026-12-24, offline and CI-live tests only; not yet opened in QGIS on Windows",
+  "hand_row": "A4-plugin-menu (full smoke, session A)"
  }
 ]
 }

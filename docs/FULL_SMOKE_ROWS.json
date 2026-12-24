@@ -357,6 +357,23 @@
    "cost": "one short request on your CLI login"
   },
   {
+   "id": "A4-plugin-menu",
+   "issue": "S",
+   "session": "A",
+   "title": "Plugins > Cartogen AI is grouped, and a reload leaves one menu",
+   "covers": [
+    "plugin-menu-grouped"
+   ],
+   "needs": "QGIS only; no key needed",
+   "starts_from": "QGIS with the plugin installed, any project",
+   "do": "1. Open Plugins > Cartogen AI and read it top to bottom. 2. Choose MCP server (local)..., press No at the warning, and open the menu again. 3. Reload the plugin (Plugin Reloader, or untick and tick it in the Plugin Manager) and open the Plugins menu once more.",
+   "expect": "(1) Cartogen AI, a divider, Connections... and Settings..., a divider, Open workflow file... and MCP server (local)..., a divider, Help; Settings, Open workflow file... and Help show QGIS icons. (2) MCP server (local)... is not ticked. (3) exactly one Cartogen AI entry in the Plugins menu, with the same layout, and no empty one.",
+   "evidence": "Screenshot of the open menu -> results\\screens\\A4-menu.png. Then snap('A4').",
+   "files": [],
+   "pass_if": "all three steps look as Expect. A missing entry, a tick after No, or a second or empty Cartogen AI menu after the reload is a Fail.",
+   "cost": "free, 3 minutes"
+  },
+  {
    "id": "B1-routing-plain",
    "issue": "S",
    "session": "B",

@@ -39,7 +39,7 @@ class TestMetadataParsesLikeTheDirectory(unittest.TestCase):
     def test_the_homepage_and_email_are_the_published_ones(self):
         parser = configparser.ConfigParser()
         parser.read(PATH, encoding="utf-8")
-        self.assertEqual(parser["general"]["homepage"], "https://github.com/http-solution/cartogen-ai-qgis-plugin")
+        self.assertEqual(parser["general"]["homepage"], "https://github.com/BARON-sudo/cartogen-ai-qgis-plugin")
         self.assertEqual(parser["general"]["email"], "cartogenai@gmail.com")
 
 

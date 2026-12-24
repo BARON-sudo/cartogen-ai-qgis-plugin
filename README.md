@@ -13,10 +13,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/http-solution/cartogen-ai-qgis-plugin/actions/workflows/tests.yml"><img src="https://github.com/http-solution/cartogen-ai-qgis-plugin/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/http-solution/cartogen-ai-qgis-plugin/releases"><img src="https://img.shields.io/github/v/release/http-solution/cartogen-ai-qgis-plugin?display_name=tag&include_prereleases" alt="Release"></a>
-  <a href="https://github.com/http-solution/cartogen-ai-qgis-plugin/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" alt="GPL-2.0 license"></a>
-  <a href="https://github.com/http-solution/cartogen-ai-qgis-plugin/issues"><img src="https://img.shields.io/github/issues/http-solution/cartogen-ai-qgis-plugin" alt="Issues"></a>
+  <a href="https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/actions/workflows/tests.yml"><img src="https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases"><img src="https://img.shields.io/github/v/release/BARON-sudo/cartogen-ai-qgis-plugin?display_name=tag&include_prereleases" alt="Release"></a>
+  <a href="https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" alt="GPL-2.0 license"></a>
+  <a href="https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/issues"><img src="https://img.shields.io/github/issues/BARON-sudo/cartogen-ai-qgis-plugin" alt="Issues"></a>
   <a href="https://cartogenai.com"><img src="https://img.shields.io/badge/website-cartogenai.com-0b6efd" alt="Website"></a>
 </p>
 
@@ -33,7 +33,7 @@ needs to move from a question to a reproducible spatial result without leaving Q
 The agent exposes its plan, tool calls, progress, and errors instead of returning a
 black-box answer.
 
-> **Project status (2026-12-24):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is prepared as the stable release from release candidate 26 plus one fix (version, changelog and notes final); its tag, zip and publication are the next step and had not happened when this was written, so check [the releases page](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases) for the real state. Earlier candidates were unpublished drafts. No published release has passed a full hand test; see the hand-testing line below.
+> **Project status (2026-12-24):** active Community edition. The last **published** release is **1.18.5** (2026-10-28). Version 1.20.0 is prepared as the stable release from release candidate 26 plus one fix (version, changelog and notes final); its tag, zip and publication are the next step and had not happened when this was written, so check [the releases page](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases) for the real state. Earlier candidates were unpublished drafts. No published release has passed a full hand test; see the hand-testing line below.
 > - **Tests:** 8,600 automated tests run offline, 0 failures (CI, 2026-12-23; 1,289 skipped there: the live-QGIS tests and those needing optional libraries). The QGIS ones run in CI (the `qgis-live-tests` job, QGIS 4.2.2) together with ruff, mypy and a release-zip check.
 > - **Hand testing:** rc44 to rc46 were hand-tested in desktop QGIS 4.2.3 (tool sweep: 65 of 83 rows Pass, 1 Fail, the rest Partial or Skip; 21 of 21 priority algorithms Pass); the plain-language algorithm test (385 prompts) has **not** been run. rc48 was hand-tested on 2026-10-24 (52 of 87 rows Pass, 18 Partial, 16 Fail, 1 Skip; results in [docs/HAND_TEST_RESULTS_rc48_2026-10-24.md](docs/HAND_TEST_RESULTS_rc48_2026-10-24.md)); the changes from rc49 to 1.18.0 are CI-checked only (a partial rc50 run covered 20 of its 87 rows) until the v2 hand test (a layout check script that costs no API money, plus nine rows; [docs/LEAN_HAND_TEST_PROTOCOL.md](docs/LEAN_HAND_TEST_PROTOCOL.md)) is run.
 > - **Open issues (4, checked 2026-12-17):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
@@ -859,9 +859,9 @@ repository is tier-gated.
 ## Installation
 
 **From the release zip** (recommended). The latest **published** release is
-[1.18.5](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases/tag/cartogen-ai-v1.18.5); each release
+[1.18.5](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases/tag/cartogen-ai-v1.18.5); each release
 carries a `SHA256.txt` file to check your download against. Version 1.20.0 (currently rc18) is a private draft and is not
-published yet; when it is, it will appear on the [releases page](https://github.com/http-solution/cartogen-ai-qgis-plugin/releases).
+published yet; when it is, it will appear on the [releases page](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases).
 Requires QGIS 4.2 or newer.
 1. In QGIS: `Plugins` → `Manage and Install Plugins…` → `Install from ZIP`.
 2. Select `cartogen_ai.zip` (or the versioned archive under `dist/`). From a GitHub release,
@@ -943,7 +943,7 @@ the folder directly on GitHub.
 | [docs/TESTING_AND_AUTOPILOT.md](docs/TESTING_AND_AUTOPILOT.md) | Offline tests, CI, live QGIS tests, hand and smoke tests, the autopilot runner |
 | [docs/TOOLS_REFERENCE.md](docs/TOOLS_REFERENCE.md) | All 365 tools, auto-generated from the live registry |
 | [docs/WORKFLOW_FILES.md](docs/WORKFLOW_FILES.md) | Sharing an analysis as a workflow file: export, open, what it can and cannot do, the file format |
-| [Wiki](https://github.com/http-solution/cartogen-ai-qgis-plugin/wiki) | The documentation (architecture, security and privacy, tool reference by category, development guides), generated from the documents in this repository by `site/build_wiki.py` and pushed to the wiki by `.github/workflows/docs-site.yml` on every merge to `main`; edits made in the browser are overwritten, so correct the source files. The HTML build in [site/](site/) is kept only as a link check; GitHub Pages is no longer deployed. |
+| [Wiki](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/wiki) | The documentation (architecture, security and privacy, tool reference by category, development guides), generated from the documents in this repository by `site/build_wiki.py` and pushed to the wiki by `.github/workflows/docs-site.yml` on every merge to `main`; edits made in the browser are overwritten, so correct the source files. The HTML build in [site/](site/) is kept only as a link check; GitHub Pages is no longer deployed. |
 
 ### Security & compliance
 
@@ -1011,7 +1011,7 @@ every archived file; a few of particular note:
 See [CONTRIBUTING.md](CONTRIBUTING.md) — it's short and specific to this codebase, not a generic
 PR-process doc. It covers comment discipline (explain *why*, not *what*), honest status labeling
 for anything unverified in a non-QGIS sandbox, and the testing conventions the suite expects.
-Issues and PRs go through [github.com/http-solution/cartogen-ai-qgis-plugin](https://github.com/http-solution/cartogen-ai-qgis-plugin).
+Issues and PRs go through [github.com/BARON-sudo/cartogen-ai-qgis-plugin](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin).
 
 ## Development
 
@@ -1060,7 +1060,7 @@ top of this file.)
 ## Support
 
 For bugs, use the
-[GitHub issue tracker](https://github.com/http-solution/cartogen-ai-qgis-plugin/issues); for questions and
-ideas, use [Discussions](https://github.com/http-solution/cartogen-ai-qgis-plugin/discussions). Security problems go through
-[private vulnerability reporting](https://github.com/http-solution/cartogen-ai-qgis-plugin/security/advisories/new), not a public issue
+[GitHub issue tracker](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/issues); for questions and
+ideas, use [Discussions](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/discussions). Security problems go through
+[private vulnerability reporting](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/security/advisories/new), not a public issue
 (see [SECURITY.md](SECURITY.md)). Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). General contact: cartogenai@gmail.com.

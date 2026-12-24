@@ -168,6 +168,29 @@ class TestPluginMainLifecycleLive(unittest.TestCase):
             with self.assertRaises((TypeError, RuntimeError)):
                 action.triggered.disconnect()
 
+    def test_the_menu_is_grouped_and_unload_leaves_nothing_behind(self):
+        # PLAN-116: the real actions, dividers included, in the order the owner asked for; after unload not one entry (and so no
+        # empty Cartogen AI submenu) is left in the Plugins menu.
+        expected = ["Cartogen AI", "---", "Connections...", "Settings...", "---", "Open workflow file...", "MCP server (local)...", "---", "Help"]
+        plugin = self._make_plugin()
+        layout = ["---" if a.isSeparator() else a.text() for a in self.iface.menu_actions]
+        self.assertEqual(layout, expected)  # same list as tests/test_plugin_menu_layout.py::EXPECTED
+        plugin.unload()
+        self.assertEqual(self.iface.menu_actions, [])
+
+    def test_a_declined_mcp_start_leaves_the_menu_entry_unticked(self):
+        # PLAN-116: Qt ticks a checkable action before its slot runs; the slot must untick it when the person says No.
+        from unittest import mock
+        from qgis.PyQt.QtWidgets import QMessageBox
+        plugin = self._make_plugin()
+        self.addCleanup(plugin.unload)
+        entry = next(a for a in self.iface.menu_actions if a.text() == "MCP server (local)...")
+        self.assertTrue(entry.isCheckable())
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            entry.trigger()
+        self.assertFalse(entry.isChecked())
+        self.assertIsNone(plugin._mcp_server)
+
     def test_unload_schedules_actions_for_deletion(self):
         plugin = self._make_plugin()
         actions = list(plugin.actions)

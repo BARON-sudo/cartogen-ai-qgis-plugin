@@ -37,7 +37,7 @@ except ImportError:                                  # pragma: no cover - the me
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 CONTENT = SITE / "content"
-GITHUB = "https://github.com/http-solution/cartogen-ai-qgis-plugin"
+GITHUB = "https://github.com/BARON-sudo/cartogen-ai-qgis-plugin"
 BRANCH = "main"
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 

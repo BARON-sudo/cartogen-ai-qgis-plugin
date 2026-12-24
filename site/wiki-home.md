@@ -47,4 +47,4 @@ Cartogen AI is a spatial AI agent that lives inside QGIS ({{qgis_min}} and later
 - **Free and open.** GNU GPL v2 only. No account, no licence key, no tier-gating anywhere in the repository.
 
 ---
-The source code, releases and issue tracker are in the [repository](https://github.com/http-solution/cartogen-ai-qgis-plugin).
+The source code, releases and issue tracker are in the [repository](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin).

@@ -16,7 +16,7 @@ Harassment, insults, discrimination, personal attacks, doxxing, and sustained di
 ## Reporting and enforcement
 
 To report a problem, use GitHub's "Report content" on the comment, or, for something that should not be
-public, open a [private security advisory](https://github.com/http-solution/cartogen-ai-qgis-plugin/security/advisories/new)
+public, open a [private security advisory](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/security/advisories/new)
 and say it is a conduct report. Maintainers may edit, hide, or remove content, and may lock threads or block
 users who do not follow this code.
 

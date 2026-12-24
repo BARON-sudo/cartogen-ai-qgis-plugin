@@ -1,6 +1,6 @@
 # Cartogen AI: Development, Testing, and Release Plan
 
-Repository: https://github.com/http-solution/cartogen-ai-qgis-plugin (public, GPL-2.0)
+Repository: https://github.com/BARON-sudo/cartogen-ai-qgis-plugin (public, GPL-2.0)
 Current version and stage: 1.20.0 · **release candidate, not published** (every 1.20.0 release so far, rc1 to rc18, is an unpublished draft pre-release; the last published release is cartogen-ai-v1.18.5)
 Release approver: the repository owner
 Upstream dependency: none. This repository is the single source; it is not a fork or variant of anything. (`.github/workflows/sync-to-private.yml` is an inactive scaffold for a possible future private mirror and has no target.)
@@ -53,7 +53,7 @@ Current candidate
 | Candidate tag | `cartogen-ai-v1.20.0-rc18` (draft, pre-release; built 2026-12-16 from `6cb5a23`; an older rc18 draft built from `37c0dd3` is superseded). The rows below from Source SHA to Artifact checksum still describe rc11 and were not re-recorded for rc18 |
 | Source SHA | `8d76b96e3607753cb2b0b7fcab36270f30144484` (`main` after the audit fixes AUD-01, 02, 04, 08, 18; CI green on every job, including the live QGIS 4.2.2 job and Windows) |
 | Upstream SHA | none |
-| Build link | https://github.com/http-solution/cartogen-ai-qgis-plugin/actions/runs/48306206826 (`release` workflow, succeeded; first run with the AUD-18 input checks) |
+| Build link | https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/actions/runs/48306206826 (`release` workflow, succeeded; first run with the AUD-18 input checks) |
 | Artifact ID and checksum | `cartogen_ai_v1.20.0.zip`, 2,578,867 bytes, SHA-256 `91892a19a688fb4a67b8ae22d9431325a86168999a39f1903f3a852393591895` (downloaded from the draft and re-hashed: matches GitHub's recorded digest). Live-test pack built from this exact zip: `cartogen_ai_full_smoke_1.20.0.zip`, SHA-256 `1954cb580530c7ebd26c893838d35f7282aae362c20fd555708d62985d75e12e` (87 rows, 263 ledger entries accounted for) |
 | Signer | not applicable (QGIS plugin zips are not signed) |
 | Approval | not given; blocked by the gates below |

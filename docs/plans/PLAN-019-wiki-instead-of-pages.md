@@ -3,7 +3,7 @@
 Status: done
 
 ## Goal
-The owner chose the wiki over GitHub Pages (2026-10-25). The documentation keeps one source (the repository) and is published to https://github.com/http-solution/cartogen-ai-qgis-plugin/wiki automatically, with no hand-maintained copy.
+The owner chose the wiki over GitHub Pages (2026-10-25). The documentation keeps one source (the repository) and is published to https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/wiki automatically, with no hand-maintained copy.
 
 ## Scope
 In: `site/build_wiki.py` (the same page model as the HTML site, written as GitHub-wiki Markdown: `Home`, `_Sidebar`, `_Footer`, one page per document, links rewritten, repository images as raw URLs); `site/wiki-home.md` (a plain-Markdown home, because the wiki strips the HTML home page's styling); the `docs-site` workflow changed to check both outputs on pull requests and, on `main`, push the wiki; tests; the README row and `site/content/development/site.md`.
