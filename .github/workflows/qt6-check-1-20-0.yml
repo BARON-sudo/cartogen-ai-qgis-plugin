@@ -1,0 +1,66 @@
+# One-off, scratch: run the plugin directory's Qt6/QGIS 4 enum check (pyqt5_to_pyqt6.py --dry_run in
+# ghcr.io/qgis/pyqgis4-checker:main-ubuntu, as qgis/QGIS-Plugins-Website qt6-validator runs it) on the 1.20.0 draft zip,
+# and probe whether QGIS 4 still has the unscoped geometry enum names.
+name: qt6-check-1-20-0
+on:
+  push:
+    branches: [claude/install-check-1-20-0]
+permissions: {}
+jobs:
+  qt6:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # a draft release is visible only with write access; nothing is written
+    steps:
+      - name: Fetch the 1.20.0 draft zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          mkdir -p /tmp/z
+          TAG=$(printf '%s' "cartogen-ai-v1.20.0-rc28") python3 - <<'PY'
+          import json, os, urllib.request
+          repo, tok, tag = os.environ["REPO"], os.environ["GH_TOKEN"], os.environ["TAG"]
+          def get(url, accept="application/vnd.github+json"):
+              req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}", "Accept": accept})
+              return urllib.request.urlopen(req).read()
+          rels = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=50"))
+          rel = sorted([r for r in rels if r["tag_name"] == tag], key=lambda r: r["created_at"])[-1]
+          asset = [a for a in rel["assets"] if a["name"].endswith(".zip")][0]
+          open("/tmp/z/plugin.zip", "wb").write(get(asset["url"], "application/octet-stream"))
+          print(tag, asset["name"])
+          PY
+          sha256sum /tmp/z/plugin.zip
+          mkdir /tmp/unz && cd /tmp/unz && python3 -m zipfile -e /tmp/z/plugin.zip .
+      - name: Enum check, as plugins.qgis.org runs it
+        run: |
+          docker run --rm -v /tmp/unz:/plugin ghcr.io/qgis/pyqgis4-checker:main-ubuntu /usr/local/bin/pyqt5_to_pyqt6.py /plugin --dry_run > /tmp/qt6.log 2>&1; rc=$?
+          cat /tmp/qt6.log
+          echo "QT6 CHECK EXIT: $rc"
+          echo "QT6 ENUM ERRORS: $(grep -c 'Enum error' /tmp/qt6.log)"
+          exit $rc
+  probe:
+    name: probe (${{ matrix.qgis_label }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - qgis_label: "4.2.2"
+            qgis_digest: "sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21"
+          - qgis_label: "4.4.0"
+            qgis_digest: "sha256:193cda86c4eb89d39c3dc7adcdeb60500908eb9baa87b3939e20ed04707cc514"
+    container:
+      image: qgis/qgis@${{ matrix.qgis_digest }}
+    steps:
+      - name: Does QgsWkbTypes still have PointGeometry?
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python3 - <<'PY'
+          from qgis.core import Qgis, QgsWkbTypes, QgsVectorLayer
+          print("PROBE QgsWkbTypes.PointGeometry exists:", hasattr(QgsWkbTypes, "PointGeometry"))
+          layer = QgsVectorLayer("Point?crs=EPSG:4326", "p", "memory")
+          print("PROBE geometryType():", repr(layer.geometryType()), layer.geometryType() == Qgis.GeometryType.Point)
+          PY
