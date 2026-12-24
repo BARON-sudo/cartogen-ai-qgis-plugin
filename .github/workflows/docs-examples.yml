@@ -9,9 +9,6 @@ on:
       model:
         description: "Ollama model"
         default: "qwen2.5:7b"
-      only:
-        description: "Example ids to run (comma separated, empty = all)"
-        default: ""
   push:
     branches: ["claude/docs-pictures-examples"]
     paths: ["tools/docs_examples.py", ".github/workflows/docs-examples.yml"]
@@ -23,6 +20,10 @@ jobs:
   examples:
     runs-on: ubuntu-24.04
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        example: ["UI", "E1", "E2", "E3", "E4"]
     container:
       image: qgis/qgis@sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21
     services:
@@ -35,7 +36,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       MODEL: ${{ github.event.inputs.model || 'qwen2.5:7b' }}
-      ONLY: ${{ github.event.inputs.only || '' }}
+      EXAMPLE: ${{ matrix.example }}
     steps:
       - uses: actions/checkout@v5
 
@@ -67,10 +68,10 @@ jobs:
       - name: Run the examples
         run: |
           mkdir -p /tmp/docs_examples
-          python3 tools/docs_examples.py --out /tmp/docs_examples --ollama http://ollama:11434 --model "$MODEL" --only "$ONLY" --ui 2>&1 | tee /tmp/docs_examples/run.log || true
+          python3 tools/docs_examples.py --out /tmp/docs_examples --ollama http://ollama:11434 --model "$MODEL" $( [ "$EXAMPLE" = UI ] && echo "--ui --only none" || echo "--only $EXAMPLE" ) 2>&1 | tee /tmp/docs_examples/run.log || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: docs-examples
+          name: docs-examples-${{ matrix.example }}
           path: /tmp/docs_examples
