@@ -30,7 +30,29 @@ before each batch, tools adding and removing layers, 40 rounds, 3 separate proce
 without it (3 of 3, both versions), so the real-canvas path did not reproduce the crash and the pause is not shown to be what prevents it. The crashes were seen only with hand-made
 `QgsMapRendererParallelJob`s that no plugin code can cancel. Kept open as a watch item: if a user report or a CI abort matches the stack above, the pause is the first thing to check.
 
-Other bugs: none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
+**BUG-2026-12-24-1 (open, high, found by the docs-example runs, not yet seen on a desktop): a downloaded boundary layer can go blank on Linux, and a print layout made from it shows an empty map and legend.**
+`fetch_hdx_admin_boundaries` (and `fetch_geoboundaries` and the building-footprint fetch, which share the code path) builds the layer with
+`QgsVectorLayer(local_path, ..., "ogr")` on the downloaded temporary `.geojson` file (`core/agent/tools/humanitarian_tools.py`, the `add_*_main_thread_phase`
+functions), and `core/agent/two_phase_tools.py` (`_boundary_or_footprint_fetch`) then deletes that same file in its `finally` block. On Linux the open file handle
+keeps the features readable for a while, so the first draw works; once OGR reopens the data source the file is gone and nothing is drawn, while the layer still
+reports its feature count. On Windows the delete of an open file fails and `_remove_quietly` ignores it, which would explain why the Windows hand runs did not show it.
+**Evidence (QGIS 4.2.2 docker, `tools/docs_examples.py`, GitHub runs 51478609259 and 51482665451):** "Load the governorate (admin 1) boundaries of Jordan" loaded
+`JOR_ADM1_boundary_hdx` (12 features); minutes later a map render of the project drew nothing, and `create_print_layout` exported an A4 page with graticule, scale bar
+and footer but an empty map frame and an empty legend, while its result said `legend_layers` and `fits: true`. The same call replayed on the main thread gave the
+same empty page, so it is not a worker-thread effect. In an earlier run (51475503152) the render came soon after the load and the layer drew normally. The layout
+footer also names the temporary file (`Sources: JOR_ADM1_boundary_hdx (file tmpXXXX.geojson)`) instead of the HDX dataset, which the layer's source record holds.
+**Not done:** no fix (a behaviour change needs a plan and a regression test, CONTRIBUTING.md section 10); not checked on desktop QGIS on Linux or macOS; whether
+`load_hdx_resource` (its temporary file is removed the same way) is affected was not isolated. Likely fix: copy the download into a file the layer owns (for example
+the project's or profile's data folder, or a memory layer) before the temporary file is removed.
+
+**BUG-2026-12-24-2 (open, medium, found by the docs-example runs): a reply that claims a layer was loaded and gives per-area counts, with no tool call in that turn, is shown with no warning.**
+Run 51482665451 (`tools/docs_examples.py` E4, QGIS 4.2.2, local Qwen 2.5 7B): third turn "Yes, load that HDX file and count the facilities in each governorate". The model
+made no tool call; its reply said "The OpenStreetMap health facilities data for Yemen has been ingested as a new layer" and listed counts for 21 "governorates", with names that
+are not Yemeni governorates (two are Saudi regions). No layer was added in that turn. The plugin's existing notes cover a tool error that the reply hides; they do not cover a turn with no tool call whose reply states
+that data was loaded or counted. **Not done:** no fix; seen with one small local model only. A check could compare such a reply with the turn's tool calls and the
+project's layers before it is shown.
+
+Other bugs (besides the three above): none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
 crash TEXT recurred 3 times after BUG-2026-09-13-2's fix (v1.15.4) shipped -- turned out to be a
 genuinely separate bug (BUG-2026-09-13-4) with the same error message, not the first one
 resurfacing. If this exact text is ever reported a third time, check `extract_openai_style_usage`

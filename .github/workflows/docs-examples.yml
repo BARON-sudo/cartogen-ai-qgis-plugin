@@ -1,0 +1,83 @@
+# Makes the documentation's worked examples and pictures from real runs (tools/docs_examples.py): the real plugin dock and agent in the pinned
+# QGIS 4.2.2 image, driven by a small local model on an Ollama server beside it. No API key, no secrets, no person. Manual runs only: it takes
+# a long time on a CPU runner and its output is reviewed by hand before any picture goes into docs/.
+name: docs-examples
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Ollama model"
+        default: "qwen2.5:7b"
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        example: ["E1", "E2", "E3", "E4", "E5"]
+    container:
+      image: qgis/qgis@sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21
+    services:
+      ollama:
+        image: ollama/ollama:0.40.25
+        env:
+          OLLAMA_CONTEXT_LENGTH: "32768"
+          OLLAMA_KEEP_ALIVE: "24h"
+          OLLAMA_NUM_PARALLEL: "1"
+    env:
+      QT_QPA_PLATFORM: offscreen
+      MODEL: ${{ github.event.inputs.model || 'qwen2.5:7b' }}
+      EXAMPLE: ${{ matrix.example }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fonts and Python dependencies
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl fonts-dejavu fonts-noto-color-emoji fonts-noto-core >/dev/null || true
+          grep -v -E "^ultralytics|^#|^$" requirements.txt > /tmp/reqs.txt
+          xargs -r python3 -m pip install --break-system-packages -q < /tmp/reqs.txt || xargs -r python3 -m pip install -q < /tmp/reqs.txt
+
+      - name: Pull and warm the model
+        shell: python3 {0}
+        run: |
+          import json, os, time, urllib.request
+          base, model = "http://ollama:11434", os.environ["MODEL"]
+          def post(path, body, timeout):
+              req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return json.loads(r.read().decode())
+          for _ in range(60):
+              try:
+                  print(urllib.request.urlopen(base + "/api/version", timeout=5).read().decode()); break
+              except Exception:
+                  time.sleep(2)
+          print(post("/api/pull", {"name": model, "stream": False}, 1800))
+          t = time.time()
+          r = post("/api/generate", {"model": model, "prompt": "Say ok.", "stream": False}, 900)
+          print("warm reply:", r.get("response"), "in", round(time.time() - t), "s")
+
+      - name: Run the examples
+        run: |
+          mkdir -p /tmp/docs_examples
+          python3 -u tools/docs_examples.py --out /tmp/docs_examples --ollama http://ollama:11434 --model "$MODEL" $( [ "$EXAMPLE" = UI ] && echo "--ui --only none" || echo "--only $EXAMPLE" ) 2>&1 | tee /tmp/docs_examples/run.log || true
+
+      - name: Print the output into the log (base64 tar), for sessions that cannot download artifacts
+        if: always()
+        run: |
+          cd /tmp && tar czf docs_examples.tgz docs_examples && ls -la docs_examples.tgz
+          echo "=====BEGIN-DOCS-EXAMPLES-TGZ====="
+          base64 -w 0 docs_examples.tgz | fold -w 20000
+          echo
+          echo "=====END-DOCS-EXAMPLES-TGZ====="
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docs-examples-${{ matrix.example }}
+          path: /tmp/docs_examples

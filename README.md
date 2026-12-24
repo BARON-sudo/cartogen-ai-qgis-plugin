@@ -23,10 +23,10 @@
 **Community edition · Version 1.20.0 (stable) · GNU GPL v2 · QGIS 4.2–4.99 · [cartogenai.com](https://cartogenai.com)**
 
 <p align="center">
-  <img src="docs/images/chat-conversation.png" alt="A real conversation: a request, live tool-call progress, and a markdown-formatted reply with a table" width="380">
-  <img src="docs/images/dock-panel.png" alt="The Cartogen AI dock panel in QGIS" width="300">
+  <img src="docs/images/example-jordan-admin1-chat.png" alt="The Cartogen AI panel after a real request: Load the governorate boundaries of Jordan with their P-codes; one tool call; the reply names the layer, 12 features, the HDX source and the licence" width="340">
+  <img src="docs/images/example-gdacs-alerts-map.png" alt="76 GDACS disaster alerts loaded by the plugin, drawn on a world map" width="440">
 </p>
-<p align="center"><sub>Screenshots from real QGIS sessions (chat with live tool-call progress, and the dock panel). Output example: <a href="docs/case_studies/wadi_musa_petra/v2_sheet1_susceptibility.png">flood-susceptibility sheet from the Wadi Musa case study</a>. The 2026-12 hand-test screenshots are not published; the layout below was rendered separately from public data.</sub></p>
+<p align="center"><sub>Left: the real plugin panel answering a request (QGIS 4.2.2, a local Qwen 2.5 7B model on Ollama). Right: the layer made by another request, "What GDACS disaster alerts are there right now?", drawn by QGIS. Both from the runs in <a href="docs/EXAMPLES.md">docs/EXAMPLES.md</a>, which shows each request, every tool call and the result.</sub></p>
 
 Cartogen AI is built for GIS analysts, humanitarian teams, researchers, and anyone who
 needs to move from a question to a reproducible spatial result without leaving QGIS.
@@ -39,6 +39,21 @@ black-box answer.
 > - **Open issues (4, checked 2026-12-17):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
 > - **Not yet verified:** a clean-profile install and an in-place upgrade on a recent release candidate (last done on rc6), and the 28-tool default of rc47 against live model answers.
 > - Details: [the release smoke test](docs/RELEASE_SMOKE_TEST.md), [the implementation tracker](docs/IMPLEMENTATION_TRACKER.md), [done versus tested](docs/STATUS_DONE_VS_TESTED_2026-10-16.md).
+
+## See it work
+
+Real requests, what the plugin did, and what came out ([all examples, with every tool call](docs/EXAMPLES.md)):
+
+| You type | The plugin | Result |
+|---|---|---|
+| *Load the governorate (admin 1) boundaries of Jordan with their P-codes.* | `fetch_hdx_admin_boundaries` from OCHA's dataset on HDX | 12 governorates with P-codes, source and licence kept on the layer |
+| *What GDACS disaster alerts are there right now, worldwide? Put them on the map.* | `fetch_gdacs_disaster_alerts` | 76 Orange and Red alerts as a point layer, coloured by level |
+
+<p align="center">
+  <img src="docs/images/example-jordan-admin1-map.png" alt="Jordan's 12 governorates with their names, as the plugin loaded and styled them" width="360">
+  <img src="docs/images/windows-rc23-yemen-health-rainfall.png" alt="Desktop QGIS on Windows with Yemen governorates, health facilities and a rainfall layer made by the plugin" width="460"><br>
+  <sub>Left: the Jordan layer drawn by QGIS with the plugin's style. Right: desktop QGIS 4.2.3 on Windows during a test run (release candidate 23): Yemen boundaries, OpenStreetMap health facilities and rainfall by governorate.</sub>
+</p>
 
 ## Humanitarian aid operations
 
@@ -915,6 +930,7 @@ the folder directly on GitHub.
 
 | Doc | Covers |
 |---|---|
+| [docs/EXAMPLES.md](docs/EXAMPLES.md) | Worked examples from real runs of the plugin: the request, every tool call, the reply, and the map or layout it made, with screenshots |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | The panel, chat, Task Manager, memory, file attachments, sensitive data, live hazard monitoring — with screenshots |
 | [docs/HUMANITARIAN_WALKTHROUGH.md](docs/HUMANITARIAN_WALKTHROUGH.md) | Start here for humanitarian work: a health-facility situation report for Yemen from public data, step by step, with the finished layout, bulletin and dashboard |
 | [docs/PROVIDERS_AND_CONNECTIONS.md](docs/PROVIDERS_AND_CONNECTIONS.md) | OpenRouter, Gemini, Ollama (offline), Claude Code / Codex / Antigravity logins, the chat router's status, how keys are stored |

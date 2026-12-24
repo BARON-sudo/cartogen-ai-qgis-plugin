@@ -199,7 +199,7 @@ Type a request and press **Enter** (Shift+Enter for a new line) or click the **s
 button** (the arrow, right of the input box). For example prompts, see
 `Plugins → Cartogen AI → Help`.
 
-<p align="center"><img src="images/chat-conversation.png" alt="A real conversation: a request, live tool-call progress, and a markdown-formatted reply with a table" width="440"></p>
+<p align="center"><img src="images/example-jordan-admin1-chat.png" alt="A real request and reply: one tool call line with Details, then the reply naming the layer, its source and licence" width="440"><br><sub>A real run (QGIS 4.2.2, local Qwen 2.5 7B on Ollama); more in <a href="EXAMPLES.md">EXAMPLES.md</a>.</sub></p>
 
 The reply itself is real Markdown — tables, bold text, lists, and code blocks all render
 formatted, not as raw text.
