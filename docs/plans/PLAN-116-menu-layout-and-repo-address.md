@@ -49,3 +49,4 @@ Revert the pull request. The old address still works while GitHub redirects it; 
 
 ## Status log
 - 2026-12-24: address change and grouped menu built on branch `claude/baron-sudo-repo-and-menu`; offline tests pass, live tests run in CI; not yet seen in QGIS on Windows.
+- 2026-12-24: the owner chose to fold this into a rebuilt 1.20.0 rather than a 1.20.1; the 1.20.0 notes list it as "A grouped menu and the new repository address".
