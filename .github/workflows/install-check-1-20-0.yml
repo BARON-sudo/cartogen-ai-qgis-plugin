@@ -43,7 +43,7 @@ jobs:
               req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}", "Accept": accept})
               return urllib.request.urlopen(req).read()
           rels = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=50"))
-          for tag, out in (("cartogen-ai-v1.18.5", "/tmp/z/old_1.18.5.zip"), ("cartogen-ai-v1.20.0-rc29", "/tmp/z/new_1.20.0.zip")):
+          for tag, out in (("cartogen-ai-v1.18.5", "/tmp/z/old_1.18.5.zip"), ("cartogen-ai-v1.20.0-rc30", "/tmp/z/new_1.20.0.zip")):
               rel = sorted([r for r in rels if r["tag_name"] == tag], key=lambda r: r["created_at"])[-1]
               asset = [a for a in rel["assets"] if a["name"].endswith(".zip")][0]
               open(out, "wb").write(get(asset["url"], "application/octet-stream"))

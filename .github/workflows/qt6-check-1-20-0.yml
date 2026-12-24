@@ -19,7 +19,7 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/z
-          TAG=$(printf '%s' "cartogen-ai-v1.20.0-rc29") python3 - <<'PY'
+          TAG=$(printf '%s' "cartogen-ai-v1.20.0-rc30") python3 - <<'PY'
           import json, os, urllib.request
           repo, tok, tag = os.environ["REPO"], os.environ["GH_TOKEN"], os.environ["TAG"]
           def get(url, accept="application/vnd.github+json"):
