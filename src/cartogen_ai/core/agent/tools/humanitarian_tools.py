@@ -61,6 +61,36 @@ def _cleanup_cached_local_path(key, value):
 # within a session (e.g. the model double-checking something) costs nothing.
 _LOOKUP_CACHE = TTLCache(ttl_seconds=1800, on_evict=_cleanup_cached_local_path)
 
+
+def _layer_owned_copy(local_path, layer_name):
+    """Copy a downloaded temporary file into a folder of its own that stays for the session, and return the copy's path for the layer to read.
+
+    BUG-2026-12-24-1 (docs-example runs, QGIS 4.2.2 on Linux, GitHub runs 51478609259 and 51482665451): the boundary, footprint and OSM fetches built the layer on the
+    temporary download and the caller then deleted that file. On Linux the open handle kept the first draw working; once OGR reopened the source the file was gone,
+    so the map and a print layout made from the layer came out empty while the layer still reported its feature count. On Windows the delete of an open file fails
+    quietly, which is why the Windows runs never showed it. The callers keep deleting their temporary file (it is also what the lookup cache tracks); the layer reads
+    this copy instead, named after the layer so a report footer names a readable file. Returns `local_path` unchanged if the copy fails (behaviour as before)."""
+    import shutil
+    import tempfile
+    try:
+        ext = os.path.splitext(str(local_path))[1] or ".geojson"
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(layer_name or "download")).strip("._") or "download"
+        folder = tempfile.mkdtemp(prefix="cartogen_dl_")
+        target = os.path.join(folder, safe[:80] + ext)
+        shutil.copyfile(local_path, target)
+        return target
+    except (OSError, ValueError) as _exc:
+        log_event("swallowed_exception", tag="Tools", tool="_layer_owned_copy", error_class=type(_exc).__name__, error=True)
+        return local_path
+
+
+def _drop_owned_copy(path, local_path):
+    """Remove the session copy again when the layer could not be made from it (only the copy, never the caller's file)."""
+    if path and path != local_path:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+            os.rmdir(os.path.dirname(path))
+
 try:
     from qgis.core import (
         QgsProject, QgsVectorLayer, QgsFeature, QgsGeometry, QgsPointXY,
@@ -800,7 +830,10 @@ def add_osm_layer_main_thread_phase(fetch_result: dict) -> dict:
     if not local_path or not QGIS_AVAILABLE:
         return result
 
-    layer = QgsVectorLayer(local_path, layer_name, "ogr")
+    owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    layer = QgsVectorLayer(owned_path, layer_name, "ogr")
+    if not layer.isValid():
+        _drop_owned_copy(owned_path, local_path)
     if layer.isValid():
         if fetch_result.get("subset_filter"):
             layer.setSubsetString(fetch_result["subset_filter"])
@@ -1125,7 +1158,10 @@ def add_geoboundaries_layer_main_thread_phase(fetch_result: dict) -> dict:
         return {"error": "The boundary file was not downloaded, so no layer was added." + BOUNDARY_NO_SUBSTITUTE}
 
     layer_name = f"{fetch_result['iso3']}_{fetch_result['admin_level']}_boundary"
-    layer = QgsVectorLayer(local_path, layer_name, "ogr")
+    owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    layer = QgsVectorLayer(owned_path, layer_name, "ogr")
+    if not layer.isValid():
+        _drop_owned_copy(owned_path, local_path)
     if layer.isValid():
         # rc11 smoke S5 (#127): a re-download added a second layer with the same name next to the earlier one (QGIS does
         # not dedupe by name), so the project held two "YEM_ADM1_boundary_hdx". Replace instead of stacking.
@@ -1333,7 +1369,10 @@ def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict
         return {"error": "The boundary file was not extracted, so no layer was added." + BOUNDARY_NO_SUBSTITUTE}
 
     layer_name = f"{fetch_result['iso3']}_{fetch_result['admin_level']}_boundary_hdx"
-    layer = QgsVectorLayer(local_path, layer_name, "ogr")
+    owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    layer = QgsVectorLayer(owned_path, layer_name, "ogr")
+    if not layer.isValid():
+        _drop_owned_copy(owned_path, local_path)
     if layer.isValid():
         project = QgsProject.instance()
         for stale in project.mapLayersByName(layer_name):   # same re-download duplicate as above (#127)
@@ -1687,7 +1726,10 @@ def add_building_footprints_layer_main_thread_phase(fetch_result):
         return {k: v for k, v in fetch_result.items() if k != "local_path"}
 
     layer_name = f"{fetch_result['location']}_building_footprints"
-    layer = QgsVectorLayer(local_path, layer_name, "ogr")
+    owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    layer = QgsVectorLayer(owned_path, layer_name, "ogr")
+    if not layer.isValid():
+        _drop_owned_copy(owned_path, local_path)
     result = {k: v for k, v in fetch_result.items() if k != "local_path"}
     if layer.isValid():
         QgsProject.instance().addMapLayer(layer)

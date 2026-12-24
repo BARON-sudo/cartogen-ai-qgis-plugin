@@ -272,6 +272,10 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None, file
     resource = fetch_result["resource"]
     label = layer_name or (str(resource.get("name") or facts.get("name") or "hdx_resource").rsplit(".", 1)[0])
     source_url = fetch_result.get("source_url")
+    if not str(local_path).lower().endswith(".zip"):
+        # BUG-2026-12-24-1: the two-phase caller deletes local_path after this phase, so the layer must read a file of its own (a downloaded zip is already
+        # unpacked into a folder that stays, by vector_tools._keep_downloaded_archive).
+        local_path = ht._layer_owned_copy(local_path, label)
     result = add_layer_from_path(local_path, label, _hosted_label(facts.get("name") or "hdx", source_url) if source_url else None, file_in_archive or None)
     result = _scrub_file_address(result, source_url)
     if not isinstance(result, dict) or "error" in result:

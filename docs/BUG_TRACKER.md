@@ -30,7 +30,7 @@ before each batch, tools adding and removing layers, 40 rounds, 3 separate proce
 without it (3 of 3, both versions), so the real-canvas path did not reproduce the crash and the pause is not shown to be what prevents it. The crashes were seen only with hand-made
 `QgsMapRendererParallelJob`s that no plugin code can cancel. Kept open as a watch item: if a user report or a CI abort matches the stack above, the pause is the first thing to check.
 
-**BUG-2026-12-24-1 (open, high, found by the docs-example runs, not yet seen on a desktop): a downloaded boundary layer can go blank on Linux, and a print layout made from it shows an empty map and legend.**
+**BUG-2026-12-24-1 (fix built 2026-12-24, PLAN-115, not merged; high, found by the docs-example runs, not yet seen on a desktop): a downloaded boundary layer can go blank on Linux, and a print layout made from it shows an empty map and legend.**
 `fetch_hdx_admin_boundaries` (and `fetch_geoboundaries` and the building-footprint fetch, which share the code path) builds the layer with
 `QgsVectorLayer(local_path, ..., "ogr")` on the downloaded temporary `.geojson` file (`core/agent/tools/humanitarian_tools.py`, the `add_*_main_thread_phase`
 functions), and `core/agent/two_phase_tools.py` (`_boundary_or_footprint_fetch`) then deletes that same file in its `finally` block. On Linux the open file handle
