@@ -21,6 +21,7 @@ REQUIRED_CHECKS = (
     "test (ubuntu-24.04, 3.11)",
     "test (ubuntu-24.04, 3.10)",
     "test (windows-latest, 3.11)",
+    "QGIS 4 enum check (plugins.qgis.org)",
 )
 
 

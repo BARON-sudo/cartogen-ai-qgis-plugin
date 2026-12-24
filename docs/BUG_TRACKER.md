@@ -30,6 +30,13 @@ before each batch, tools adding and removing layers, 40 rounds, 3 separate proce
 without it (3 of 3, both versions), so the real-canvas path did not reproduce the crash and the pause is not shown to be what prevents it. The crashes were seen only with hand-made
 `QgsMapRendererParallelJob`s that no plugin code can cancel. Kept open as a watch item: if a user report or a CI abort matches the stack above, the pause is the first thing to check.
 
+**BUG-2026-12-24-2 (fix built 2026-12-24; low, found by plugins.qgis.org's QGIS 4 check on the rebuilt 1.20.0 upload): three unscoped enum names in the workflow-file layer lookup.**
+`core/agent/tools/workflow_file_tools.py` `_layer_info` mapped `layer.geometryType()` with `QgsWkbTypes.PointGeometry`, `LineGeometry` and `PolygonGeometry`. The directory runs
+`pyqt5_to_pyqt6.py --dry_run` (ghcr.io/qgis/pyqgis4-checker) on every upload and listed all three as "Enum error, add 'GeometryType' before ...". A probe in QGIS 4.2.2 and
+4.4.0 (2026-12-24) showed the old names still exist and equal the scoped ones, so the lookup gave the right answer; the fix is a rename to `Qgis.GeometryType.Point / Line /
+Polygon` with no behaviour change. The same check on the whole zip found nothing else. **Guard:** tests/test_qgis4_enums.py (offline), tests/test_workflow_layer_info_live.py
+(real QGIS), and the `QGIS 4 enum check (plugins.qgis.org)` CI job, which runs the directory's script and image on the built zip and is a required release check.
+
 **BUG-2026-12-24-1 (fix built 2026-12-24, PLAN-115, not merged; high, found by the docs-example runs, not yet seen on a desktop): a downloaded boundary layer can go blank on Linux, and a print layout made from it shows an empty map and legend.**
 `fetch_hdx_admin_boundaries` (and `fetch_geoboundaries` and the building-footprint fetch, which share the code path) builds the layer with
 `QgsVectorLayer(local_path, ..., "ogr")` on the downloaded temporary `.geojson` file (`core/agent/tools/humanitarian_tools.py`, the `add_*_main_thread_phase`

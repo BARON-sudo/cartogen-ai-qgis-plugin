@@ -100,7 +100,12 @@ class TestZipPassesTheDirectoryChecks(unittest.TestCase):
 
     # The Bandit tests plugins.qgis.org enables (qgis/QGIS-Plugins-Website, plugins/management/commands/data/bandit_rules.json, enabled=true,
     # read 2026-12-24). The directory runs `bandit -r <unpacked zip> -f json --quiet -t <these>` and blocks the version on any finding.
-    BANDIT_TESTS = ""
+    BANDIT_TESTS = (
+        "B101,B102,B103,B104,B105,B106,B107,B108,B110,B111,B112,B113,B201,B202,B301,B302,B303,B304,B305,B306,B307,B308,B310,B311,"
+        "B312,B313,B314,B315,B316,B317,B318,B319,B320,B321,B323,B324,B401,B402,B403,B405,B406,B407,B408,B409,B412,B413,B501,B502,"
+        "B503,B504,B505,B506,B507,B508,B509,B601,B602,B603,B604,B605,B606,B607,B608,B609,B610,B611,B612,B613,B614,B615,B701,B702,"
+        "B703,B704"
+    )
 
     def test_bandit_finds_nothing(self):
         """The rebuilt 1.20.0 upload (2026-12-24) was BLOCKED by plugins.qgis.org's Bandit check: nine findings, all deliberate (a seeded

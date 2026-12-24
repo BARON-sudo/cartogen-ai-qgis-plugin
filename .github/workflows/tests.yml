@@ -113,6 +113,32 @@ jobs:
           test -f dist/cartogen_ai_v*.zip
           python -c "import zipfile, os; z = zipfile.ZipFile('cartogen_ai.zip'); names = z.namelist(); assert any('cartogen_ai_plugin/metadata.txt' in n for n in names); assert any('cartogen_ai_plugin/src/cartogen_ai/core/agent/agent_orchestrator.py' in n for n in names); size_mb = os.path.getsize('cartogen_ai.zip') / (1024*1024); assert size_mb < 20.0, f'Package exceeds 20MB limit: {size_mb}MB'; print(f'Release ZIP verified: {len(names)} files, {size_mb:.2f}MB')"
 
+  qgis4-enum-check:
+    # plugins.qgis.org's Qt6 / QGIS 4 check (qgis/QGIS-Plugins-Website, qt6-validator/plugins/tasks/run_check_qt6.py, read 2026-12-24): it unpacks the
+    # uploaded zip and runs `pyqt5_to_pyqt6.py <dir> --dry_run` in ghcr.io/qgis/pyqgis4-checker:main-ubuntu, then lists every line it prints about the
+    # plugin's files (the rebuilt 1.20.0 upload showed three "Enum error" lines, BUG-2026-12-24-2). The script exits 0 even when it prints findings, so
+    # this job fails on any printed line that names a plugin file. Same image tag the directory uses, so a new QGIS rule shows up here first.
+    name: QGIS 4 enum check (plugins.qgis.org)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Build the release zip and unpack it
+        run: |
+          python plugin_upload.py
+          rm -rf /tmp/unz && mkdir /tmp/unz && cd /tmp/unz && python -m zipfile -e "$GITHUB_WORKSPACE/cartogen_ai.zip" .
+      - name: Run the directory's enum check on it
+        run: |
+          docker run --rm -v /tmp/unz:/plugin:ro ghcr.io/qgis/pyqgis4-checker:main-ubuntu /usr/local/bin/pyqt5_to_pyqt6.py /plugin --dry_run > /tmp/qt6.log 2>&1 || true
+          cat /tmp/qt6.log
+          n=$(grep -c "/plugin/" /tmp/qt6.log || true)
+          echo "Findings about the plugin's files: $n"
+          test "$n" -eq 0
+
   service-reach:
     # Package J: measures which showcase services (Copernicus DEM tile, DuckDuckGo, GDELT, Google News) the CI runner can reach, instead of
     # leaving them "unverified". Informational: continue-on-error, and the script always exits 0 -- a rate-limited or blocked service is a

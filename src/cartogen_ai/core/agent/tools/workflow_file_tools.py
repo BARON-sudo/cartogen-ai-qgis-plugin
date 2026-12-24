@@ -16,7 +16,7 @@ from . import export_tools as _ex
 from ._paths import resolve_output_path
 
 try:
-    from qgis.core import QgsProject, QgsVectorLayer, QgsWkbTypes
+    from qgis.core import Qgis, QgsProject, QgsVectorLayer
     QGIS_AVAILABLE = True
 except ImportError:
     QGIS_AVAILABLE = False
@@ -37,7 +37,8 @@ def _layer_info(name):
         return None
     if not isinstance(layer, QgsVectorLayer):
         return {"kind": "raster"}
-    geometry = {QgsWkbTypes.PointGeometry: "point", QgsWkbTypes.LineGeometry: "line", QgsWkbTypes.PolygonGeometry: "polygon"}.get(layer.geometryType())
+    # Scoped Qgis.GeometryType names (QGIS 4): plugins.qgis.org's Qt6 check flags the old unscoped QgsWkbTypes geometry names (BUG-2026-12-24-2).
+    geometry = {Qgis.GeometryType.Point: "point", Qgis.GeometryType.Line: "line", Qgis.GeometryType.Polygon: "polygon"}.get(layer.geometryType())
     return {"kind": "vector", "geometry": geometry, "fields": list(layer.fields().names())}
 
 
