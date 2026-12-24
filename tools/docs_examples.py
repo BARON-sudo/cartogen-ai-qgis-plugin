@@ -56,6 +56,7 @@ EXAMPLES = [
         "turns": [
             "Load the admin 1 boundaries of Yemen with P-codes.",
             "Now load the OpenStreetMap health facilities of Yemen from HDX and count how many fall in each governorate.",
+            "Yes, load that HDX file and count the facilities in each governorate.",
         ],
         "answers": {},
     },
@@ -67,6 +68,9 @@ EXAMPLES = [
             "Make an A4 print layout of the Jordan governorates with a title, legend, scale bar and the data source, and export it as a PNG.",
         ],
         "answers": {},
+        # Diagnostic: the layout this request exported from the chat (the agent's worker thread) came out with an empty map and legend in
+        # run 51478609259. Re-running the same tool call on the main thread tells a threading cause apart from a tool cause.
+        "replay_on_main_thread": "create_print_layout",
     },
 ]
 
@@ -388,6 +392,16 @@ def run_example(ex, args, out_root):
     except Exception:
         status = "crashed"
         events.append({"error": traceback.format_exc()[-3000:]})
+    replay = ex.get("replay_on_main_thread")
+    if replay:
+        for c in [c for c in CALLS if c["tool"] == replay][:1]:
+            args2 = json.loads(c["arguments"])
+            args2["output_path"] = "main_thread_replay.png"
+            try:
+                res = agent._execute_tool(replay, json.dumps(args2))
+                events.append({"diagnostic": f"{replay} replayed on the main thread", "result": json.dumps(res, default=str)[:1500]})
+            except Exception:
+                events.append({"diagnostic": f"{replay} replay failed", "error": traceback.format_exc()[-1500:]})
     grab_chat(dock, d / "chat.png")
     try:
         m = render_map(d / "map.png", with_osm=args.osm)

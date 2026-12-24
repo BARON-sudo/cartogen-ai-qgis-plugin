@@ -9,7 +9,8 @@ by hand; if you add or move a doc, update both.
 | Doc | Covers |
 |---|---|
 | [USER_GUIDE.md](USER_GUIDE.md) | Chat, Task Manager, memory, file attachments, settings |
-| [TOOLS_REFERENCE.md](TOOLS_REFERENCE.md) | All 165 tools, auto-generated from the live registry — see `generate_tools_reference.py` below |
+| [EXAMPLES.md](EXAMPLES.md) | Worked examples from real runs: the request, the tools the agent called, the reply and the map or layout, with screenshots |
+| [TOOLS_REFERENCE.md](TOOLS_REFERENCE.md) | All 365 tools, auto-generated from the live registry — see `generate_tools_reference.py` below |
 | [WORKFLOW_FILES.md](WORKFLOW_FILES.md) | Sharing an analysis as a workflow file: export, open, what it can and cannot do, the file format |
 | [DASHBOARD.md](DASHBOARD.md) | The project status dashboard: what feeds it, how it is refreshed, how "verified by hand" is counted |
 | [HAND_TEST_PACKAGE_1.18.5.md](HAND_TEST_PACKAGE_1.18.5.md) | How to run the hand-test rows W1 to W12 for the 1.18.5 features: order, evidence layout, scripts, how each row is judged |

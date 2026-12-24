@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: ["E1", "E2", "E3", "E4", "E5"]
+        example: ["E4", "E5"]
     container:
       image: qgis/qgis@sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21
     services:

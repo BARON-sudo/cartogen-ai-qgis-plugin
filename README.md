@@ -915,6 +915,7 @@ the folder directly on GitHub.
 
 | Doc | Covers |
 |---|---|
+| [docs/EXAMPLES.md](docs/EXAMPLES.md) | Worked examples from real runs of the plugin: the request, every tool call, the reply, and the map or layout it made, with screenshots |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | The panel, chat, Task Manager, memory, file attachments, sensitive data, live hazard monitoring — with screenshots |
 | [docs/HUMANITARIAN_WALKTHROUGH.md](docs/HUMANITARIAN_WALKTHROUGH.md) | Start here for humanitarian work: a health-facility situation report for Yemen from public data, step by step, with the finished layout, bulletin and dashboard |
 | [docs/PROVIDERS_AND_CONNECTIONS.md](docs/PROVIDERS_AND_CONNECTIONS.md) | OpenRouter, Gemini, Ollama (offline), Claude Code / Codex / Antigravity logins, the chat router's status, how keys are stored |

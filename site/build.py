@@ -48,6 +48,7 @@ NAV = [
         {"slug": "install", "title": "Install", "kind": "content", "file": "install.md"},
         {"slug": "quick-start", "title": "Quick start", "kind": "content", "file": "quick-start.md"},
         {"slug": "user-guide", "title": "User guide", "kind": "repo", "path": "docs/USER_GUIDE.md"},
+        {"slug": "examples", "title": "Worked examples", "kind": "repo", "path": "docs/EXAMPLES.md"},
         {"slug": "troubleshooting", "title": "Troubleshooting", "kind": "content", "file": "troubleshooting.md"},
     ]),
     ("How it works", [

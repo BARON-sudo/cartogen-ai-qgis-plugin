@@ -25,6 +25,7 @@ The automated tests and the QGIS 4.2.2 live tests run on every change and pass, 
 <div class="cards">
 <a class="card" href="@install"><b>Install</b><span>Get the release zip into QGIS, the right way, and avoid the one install mistake that breaks it.</span></a>
 <a class="card" href="@quick-start"><b>Quick start</b><span>Pick a provider, paste a key, and run your first request in five minutes.</span></a>
+<a class="card" href="@examples"><b>Worked examples</b><span>Real requests run in the plugin: what was typed, which tools ran, and the map or layout that came out.</span></a>
 <a class="card" href="@user-guide"><b>User guide</b><span>The chat, task plans, project memory, attachments, destructive-action prompts and settings.</span></a>
 <a class="card" href="@tools/index"><b>Tool reference</b><span>Every tool, its arguments and what it does, generated from the live registry.</span></a>
 </div>
