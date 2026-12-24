@@ -4,3 +4,7 @@
 # The live-test fixtures are checksummed byte for byte (docs/FULL_LIVE_TEST_rc34_INPUTS.sha256). Without this, a Windows checkout
 # turns the LF in text fixtures (smoke_*.csv, *.aux.xml) into CRLF and every checksum fails (seen on the windows CI job).
 docs/release_smoke_assets/inputs/** -text
+
+# The three humanitarian fixtures are checksummed byte for byte in humanitarian-verification-manifest.json (tests/test_verification_manifest.py).
+# Same reason as above: on the windows CI job (PR 895, 2026-12-24) the CRLF checkout of fixture_cod_3w_yemen.json no longer matched its checksum.
+tests/fixtures/humanitarian/fixture_*.json -text
