@@ -31,9 +31,9 @@
     ]
   },
   "operational_fixtures": {
-    "fixture_cod_3w_yemen.json": "A3024070640B5B1D2E57C46552AAEB09180603B218F97733E886521CC8EAFC62",
-    "fixture_population_access.json": "4DD8A9B5A63B8DE542CD83A58D2439CD31BE72DD20CB612E50A62D2878BA3B7A",
-    "fixture_jiaf_needs.json": "FE50FCBB308CBC088710416C04DCD0C340073C7B6FA08730D590EED476B33692"
+    "fixture_cod_3w_yemen.json": "sha256:a3024070640b5b1d2e57c46552aaeb09180603b218f97733e886521cc8eafc62",
+    "fixture_population_access.json": "sha256:4dd8a9b5a63b8de542cd83a58d2439cd31be72dd20cb612e50a62d2878ba3b7a",
+    "fixture_jiaf_needs.json": "sha256:fe50fcbb308cbc088710416c04dcd0c340073c7b6fa08730d590eed476b33692"
   },
   "protection_policy": {
     "public": "Direct export permitted",

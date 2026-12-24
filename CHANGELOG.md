@@ -5,6 +5,10 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased (for 1.20.1)
+
+- **Secrets scan comes back clean (2026-12-24):** plugins.qgis.org's detect-secrets scan of the 1.20.0 upload reported five findings, and none was a real secret. The three fixture checksums in `humanitarian-verification-manifest.json` are now written as `sha256:<lowercase hex>`, and a docstring example in `copernicus_ems_tools.py` and a comment example in `data_source_tools.py` are reworded so they no longer look like a token or a password. No `.secrets.baseline` is shipped, so the scan is clean without any suppression. A new test checks each fixture against its checksum (nothing did before), and `tests/test_directory_validator.py` now runs detect-secrets on the built zip in CI.
+
 ## Release candidates rc12 to rc18 (2026-12-09 to 2026-12-16), now part of 1.20.0
 
 Added 2026-12-17. These candidates are private draft pre-releases; none is published. The newest, `cartogen-ai-v1.20.0-rc18`, is built from commit `6cb5a23`. Summary by pull request number:
