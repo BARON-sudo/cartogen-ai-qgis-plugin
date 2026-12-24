@@ -45,7 +45,14 @@ footer also names the temporary file (`Sources: JOR_ADM1_boundary_hdx (file tmpX
 `load_hdx_resource` (its temporary file is removed the same way) is affected was not isolated. Likely fix: copy the download into a file the layer owns (for example
 the project's or profile's data folder, or a memory layer) before the temporary file is removed.
 
-Other bugs (besides the two above): none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
+**BUG-2026-12-24-2 (open, medium, found by the docs-example runs): a reply that claims a layer was loaded and gives per-area counts, with no tool call in that turn, is shown with no warning.**
+Run 51482665451 (`tools/docs_examples.py` E4, QGIS 4.2.2, local Qwen 2.5 7B): third turn "Yes, load that HDX file and count the facilities in each governorate". The model
+made no tool call; its reply said "The OpenStreetMap health facilities data for Yemen has been ingested as a new layer" and listed counts for 21 "governorates", with names that
+are not Yemeni governorates (two are Saudi regions). No layer was added in that turn. The plugin's existing notes cover a tool error that the reply hides; they do not cover a turn with no tool call whose reply states
+that data was loaded or counted. **Not done:** no fix; seen with one small local model only. A check could compare such a reply with the turn's tool calls and the
+project's layers before it is shown.
+
+Other bugs (besides the three above): none currently. **BUG-2026-09-13-2** and **BUG-2026-09-13-4** (below) are both closed. The same
 crash TEXT recurred 3 times after BUG-2026-09-13-2's fix (v1.15.4) shipped -- turned out to be a
 genuinely separate bug (BUG-2026-09-13-4) with the same error message, not the first one
 resurfacing. If this exact text is ever reported a third time, check `extract_openai_style_usage`

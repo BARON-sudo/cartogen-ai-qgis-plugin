@@ -48,7 +48,6 @@ Real requests, what the plugin did, and what came out ([all examples, with every
 |---|---|---|
 | *Load the governorate (admin 1) boundaries of Jordan with their P-codes.* | `fetch_hdx_admin_boundaries` from OCHA's dataset on HDX | 12 governorates with P-codes, source and licence kept on the layer |
 | *What GDACS disaster alerts are there right now, worldwide? Put them on the map.* | `fetch_gdacs_disaster_alerts` | 76 Orange and Red alerts as a point layer, coloured by level |
-<!-- README-EXAMPLES-ROWS -->
 
 <p align="center">
   <img src="docs/images/example-jordan-admin1-map.png" alt="Jordan's 12 governorates with their names, as the plugin loaded and styled them" width="360">

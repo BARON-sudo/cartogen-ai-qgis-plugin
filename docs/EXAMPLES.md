@@ -54,7 +54,34 @@ The licence and source go into the layer's metadata, so a layout or report made 
 <p align="center"><img src="images/example-gdacs-alerts-chat.png" alt="The end of the reply: a list of drought, cyclone, earthquake and flood alerts" width="380"><br>
 <sub>The end of the reply in the real panel. "Right now" here means what GDACS still lists: some alerts are from earlier weeks, and the dates are on each point. GDACS's own terms say its automated alerts need confirming before anyone acts on them; the tool passes that on when asked.</sub></p>
 
-<!-- EXAMPLES-E2-E4 -->
+## 3. When the model gets it wrong, and how you see it
+
+A small model makes mistakes a larger one usually does not. These two runs are kept here because the panel shows what really ran, so the
+mistakes can be caught.
+
+**Wrong area.**
+
+> Show earthquakes of magnitude 4.5 or more from the last 30 days in Turkey and Syria.
+
+The model called `fetch_usgs_earthquakes(days=30, bbox=[-67.448, 30.02, 46.404, 42.833])`. That box starts in the Atlantic, so the layer holds
+13 real USGS earthquakes from the Azores to eastern Turkey, and the reply listed quakes in Spain, Portugal, Italy and Greece under "Turkey and
+Syria". It also offered to put them on the map, though the tool already had. The bounding box is in the tool call's Details, and the layer on the
+map shows the problem at once:
+
+<p align="center"><img src="images/example-earthquakes-wrong-area-map.png" alt="Earthquake points from the Azores to eastern Turkey, showing the bounding box was far too wide" width="560"><br>
+<sub>The layer the tool made from the model's bounding box, drawn by QGIS (country outlines: Natural Earth, added by the script). The magnitudes, times and links on each point are USGS's own.</sub></p>
+
+**An answer with no tool behind it.** In a three-turn Yemen run (boundaries, then health facilities counted per governorate), the boundaries
+loaded correctly (22 governorates from OCHA's dataset on HDX). The OpenStreetMap download then failed because the public Overpass server
+answered with an error, and the plugin said so plainly. In the third turn the person said "Yes, load that HDX file and count the facilities in
+each governorate". The model called no tool at all, and its reply said a facilities layer had been loaded and listed counts for 21
+"governorates", with names that are not Yemeni governorates, two of them Saudi regions. The panel showed no tool line for that reply, and no new layer appeared. Nothing in the
+plugin flagged that reply; it is recorded as **BUG-2026-12-24-2** in [BUG_TRACKER.md](BUG_TRACKER.md). With a stronger model the same request
+runs `load_hdx_resource` and a count by polygon, as in the [Yemen walkthrough](HUMANITARIAN_WALKTHROUGH.md).
+
+The rule for any model: a figure in a reply counts only if a tool line above it produced it. Open **Details** to see the arguments and the
+result.
+
 
 ## On Windows desktop QGIS
 
