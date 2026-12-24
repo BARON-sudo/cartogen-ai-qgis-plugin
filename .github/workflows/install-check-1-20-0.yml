@@ -43,7 +43,7 @@ jobs:
               req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}", "Accept": accept})
               return urllib.request.urlopen(req).read()
           rels = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=50"))
-          for tag, out in (("cartogen-ai-v1.18.5", "/tmp/z/old_1.18.5.zip"), ("cartogen-ai-v1.20.0-rc27", "/tmp/z/new_1.20.0.zip")):
+          for tag, out in (("cartogen-ai-v1.18.5", "/tmp/z/old_1.18.5.zip"), ("cartogen-ai-v1.20.0-rc28", "/tmp/z/new_1.20.0.zip")):
               rel = sorted([r for r in rels if r["tag_name"] == tag], key=lambda r: r["created_at"])[-1]
               asset = [a for a in rel["assets"] if a["name"].endswith(".zip")][0]
               open(out, "wb").write(get(asset["url"], "application/octet-stream"))
@@ -60,3 +60,8 @@ jobs:
           rm -rf /tmp/scan && mkdir /tmp/scan && cd /tmp/scan && python3 -m zipfile -e /tmp/z/new_1.20.0.zip .
           cd /tmp/scan && detect-secrets scan --all-files cartogen_ai_plugin > /tmp/scan.json
           python3 -c "import json; r=json.load(open('/tmp/scan.json'))['results']; n=sum(len(v) for v in r.values()); print('DETECT-SECRETS FINDINGS:', n); [print(' ', f, x['type'], x['line_number']) for f, v in r.items() for x in v]; raise SystemExit(1 if n else 0)"
+      - name: Bandit on the unpacked zip, as plugins.qgis.org runs it
+        run: |
+          python3 -m pip install --break-system-packages bandit==1.9.4 || python3 -m pip install bandit==1.9.4
+          cd /tmp/scan && (bandit -r cartogen_ai_plugin -f json --quiet -t B101,B102,B103,B104,B105,B106,B107,B108,B110,B111,B112,B113,B201,B202,B301,B302,B303,B304,B305,B306,B307,B308,B310,B311,B312,B313,B314,B315,B316,B317,B318,B319,B320,B321,B323,B324,B401,B402,B403,B405,B406,B407,B408,B409,B412,B413,B501,B502,B503,B504,B505,B506,B507,B508,B509,B601,B602,B603,B604,B605,B606,B607,B608,B609,B610,B611,B612,B613,B614,B615,B701,B702,B703,B704 > /tmp/bandit.json || true)
+          python3 -c "import json; r=json.load(open('/tmp/bandit.json'))['results']; print('BANDIT FINDINGS:', len(r)); [print(' ', x['filename'], x['line_number'], x['test_id']) for x in r]; raise SystemExit(1 if r else 0)"
