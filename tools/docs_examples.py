@@ -58,6 +58,15 @@ EXAMPLES = [
         ],
         "answers": {},
     },
+    {
+        "id": "E5-jordan-layout",
+        "title": "A print layout, exported",
+        "turns": [
+            "Load the governorate (admin 1) boundaries of Jordan with their P-codes.",
+            "Make an A4 print layout of the Jordan governorates with a title, legend, scale bar and the data source, and export it as a PNG.",
+        ],
+        "answers": {},
+    },
 ]
 
 
@@ -119,6 +128,7 @@ def set_settings(model):
 
 
 WARM = {"calls": 0, "seconds": 0.0, "prompt_tokens": []}
+CALLS = []
 
 
 def make_agent(ollama, model):
@@ -151,6 +161,20 @@ def make_agent(ollama, model):
             return super().complete(messages, tools=tools, max_tokens=max_tokens)
 
     agent = CartogenAi()
+    def recorder(real, confirmed):
+        def recorded(name, arguments, *a, **kw):
+            """Records each tool call (name, arguments, a short result) for the transcript; the call itself is unchanged."""
+            t = time.time()
+            res = real(name, arguments, *a, **kw)
+            CALLS.append({"tool": name, "arguments": arguments if isinstance(arguments, str) else json.dumps(arguments, default=str),
+                          "after_person_confirmed": confirmed, "seconds": round(time.time() - t, 1),
+                          "result": json.dumps(res, default=str)[:2500]})
+            return res
+        return recorded
+
+    # _execute_tool is the agent loop's single entry point for every tool call; execute_confirmed is what a confirm card runs.
+    agent._execute_tool = recorder(agent._execute_tool, False)
+    agent.execute_confirmed = recorder(agent.execute_confirmed, True)
     # The plugin reads the Ollama address from QGIS's credential store (a person types it in Connections). Here the server runs beside the
     # QGIS container under the host name "ollama", so the same client class is built with that address.
     agent.client = CacheWarmedOllamaClient(endpoint_url=ollama.rstrip("/") + "/v1/chat/completions", model=model)
@@ -235,7 +259,7 @@ def grab_chat(dock, path, max_h=2600):
     dock.grab().save(str(path))
 
 
-def render_map(path, with_osm=True, size=(1400, 1000)):
+def render_map(path, with_osm=False, size=(1400, 1000)):
     from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsMapRendererParallelJob, QgsMapSettings,
                            QgsProject, QgsRasterLayer, QgsRectangle)
     from qgis.PyQt.QtCore import QSize
@@ -326,6 +350,22 @@ def transcript_from_history(history):
     return out
 
 
+def copy_outputs(d):
+    """Copies the files the tools wrote (layout PNG/PDF, dashboard HTML...) that their results name, so the docs can show the real output."""
+    import re
+    import shutil
+    got = []
+    for c in CALLS:
+        for m in re.finditer(r"(/[^\s\"']+\.(?:png|pdf|html|jpg|svg))", c.get("result", "")):
+            src = Path(m.group(1))
+            if src.is_file() and src.stat().st_size < 15_000_000:
+                (d / "files").mkdir(exist_ok=True)
+                dst = d / "files" / src.name
+                shutil.copy2(src, dst)
+                got.append({"from": str(src), "saved_as": f"files/{src.name}", "bytes": src.stat().st_size})
+    return got
+
+
 def run_example(ex, args, out_root):
     from qgis.core import QgsProject
     d = out_root / ex["id"]
@@ -338,6 +378,7 @@ def run_example(ex, args, out_root):
     status = "done"
     t0 = time.time()
     WARM.update(calls=0, seconds=0.0, prompt_tokens=[])
+    CALLS.clear()
     try:
         for text in ex["turns"]:
             log(ex["id"], "turn:", text)
@@ -352,14 +393,15 @@ def run_example(ex, args, out_root):
         events.append({"error": traceback.format_exc()[-3000:]})
     grab_chat(dock, d / "chat.png")
     try:
-        m = render_map(d / "map.png", with_osm=not args.no_osm)
+        m = render_map(d / "map.png", with_osm=args.osm)
     except Exception:
         m = {"rendered": False, "why": traceback.format_exc()[-1500:]}
     hist = list(getattr(agent, "conversation_history", []) or [])
+    files = copy_outputs(d)
     rec = {
         "id": ex["id"], "title": ex["title"], "status": status, "model": args.model, "provider": "ollama (local, CPU)",
         "turns": ex["turns"], "turn_results": turns, "person_actions": events, "seconds_total": round(time.time() - t0),
-        "cache_warm": dict(WARM), "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_trace": transcript_from_history(hist), "layers": layer_table(), "map": m,
+        "cache_warm": dict(WARM), "chat_text": ct.chat_browser.toPlainText()[-12000:], "tool_calls": list(CALLS), "history": transcript_from_history(hist), "layers": layer_table(), "map": m, "files": files,
     }
     (d / "transcript.json").write_text(json.dumps(rec, indent=2, default=str), encoding="utf-8")
     log(ex["id"], "status", status, "layers", [r["name"] for r in rec["layers"]])
@@ -396,7 +438,7 @@ def main():
     ap.add_argument("--model", default="qwen2.5:7b")
     ap.add_argument("--only", default="")
     ap.add_argument("--turn-limit", type=int, default=5400, help="seconds per turn")
-    ap.add_argument("--no-osm", action="store_true")
+    ap.add_argument("--osm", action="store_true", help="draw OpenStreetMap tiles under the layers")
     ap.add_argument("--ui", action="store_true")
     args = ap.parse_args()
     out_root = Path(args.out)
