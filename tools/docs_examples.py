@@ -388,6 +388,8 @@ def main():
     QgsProject.instance().clear()
     pump(0.5)
     app.exitQgis()
+    sys.stdout.flush()
+    sys.stderr.flush()
     os._exit(0)
 
 

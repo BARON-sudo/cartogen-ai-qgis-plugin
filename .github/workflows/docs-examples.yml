@@ -68,7 +68,16 @@ jobs:
       - name: Run the examples
         run: |
           mkdir -p /tmp/docs_examples
-          python3 tools/docs_examples.py --out /tmp/docs_examples --ollama http://ollama:11434 --model "$MODEL" $( [ "$EXAMPLE" = UI ] && echo "--ui --only none" || echo "--only $EXAMPLE" ) 2>&1 | tee /tmp/docs_examples/run.log || true
+          python3 -u tools/docs_examples.py --out /tmp/docs_examples --ollama http://ollama:11434 --model "$MODEL" $( [ "$EXAMPLE" = UI ] && echo "--ui --only none" || echo "--only $EXAMPLE" ) 2>&1 | tee /tmp/docs_examples/run.log || true
+
+      - name: Print the output into the log (base64 tar), for sessions that cannot download artifacts
+        if: always()
+        run: |
+          cd /tmp && tar czf docs_examples.tgz docs_examples && ls -la docs_examples.tgz
+          echo "=====BEGIN-DOCS-EXAMPLES-TGZ====="
+          base64 -w 0 docs_examples.tgz | fold -w 20000
+          echo
+          echo "=====END-DOCS-EXAMPLES-TGZ====="
 
       - uses: actions/upload-artifact@v4
         if: always()
