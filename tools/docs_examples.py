@@ -298,6 +298,9 @@ def render_map(path, with_osm=False, size=(1400, 1000)):
             keep = getattr(render_map, "_keep", [])
             keep.append(osm)
             render_map._keep = keep
+    bg = world_background()
+    if bg is not None:
+        draw.append(bg)
     ms = QgsMapSettings()
     ms.setLayers(draw)
     ms.setDestinationCrs(crs)
@@ -318,7 +321,24 @@ def render_map(path, with_osm=False, size=(1400, 1000)):
         p.drawText(img.width() - 292, img.height() - 8, txt)
         p.end()
     img.save(str(path))
-    return {"rendered": True, "layers": [lyr.name() for lyr in layers], "osm_basemap": used_osm}
+    return {"rendered": True, "layers": [lyr.name() for lyr in layers], "osm_basemap": used_osm, "natural_earth_background": bg is not None}
+
+
+def world_background():
+    """Country outlines from the Natural Earth world map that ships with QGIS (public domain), drawn under the layers so points have context.
+    Not part of the plugin's output; the docs say so."""
+    from qgis.core import QgsApplication, QgsFillSymbol, QgsVectorLayer
+    path = os.path.join(QgsApplication.pkgDataPath(), "resources", "data", "world_map.gpkg")
+    if not os.path.isfile(path):
+        return None
+    lyr = QgsVectorLayer(path + "|layername=countries", "countries", "ogr")
+    if not lyr.isValid():
+        return None
+    lyr.renderer().setSymbol(QgsFillSymbol.createSimple({"color": "#eceff2", "outline_color": "#a9b1ba", "outline_width": "0.3"}))
+    keep = getattr(world_background, "_keep", [])
+    keep.append(lyr)
+    world_background._keep = keep
+    return lyr
 
 
 def layer_table():
