@@ -395,7 +395,7 @@ def main():
     ap.add_argument("--ollama", default="http://ollama:11434")
     ap.add_argument("--model", default="qwen2.5:7b")
     ap.add_argument("--only", default="")
-    ap.add_argument("--turn-limit", type=int, default=1800, help="seconds per turn")
+    ap.add_argument("--turn-limit", type=int, default=5400, help="seconds per turn")
     ap.add_argument("--no-osm", action="store_true")
     ap.add_argument("--ui", action="store_true")
     args = ap.parse_args()
