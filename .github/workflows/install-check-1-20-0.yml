@@ -58,5 +58,5 @@ jobs:
         run: |
           python3 -m pip install --break-system-packages detect-secrets==1.5.0 || python3 -m pip install detect-secrets==1.5.0
           rm -rf /tmp/scan && mkdir /tmp/scan && cd /tmp/scan && python3 -m zipfile -e /tmp/z/new_1.20.0.zip .
-          cd /tmp/scan && detect-secrets scan cartogen_ai_plugin > /tmp/scan.json
+          cd /tmp/scan && detect-secrets scan --all-files cartogen_ai_plugin > /tmp/scan.json
           python3 -c "import json; r=json.load(open('/tmp/scan.json'))['results']; n=sum(len(v) for v in r.values()); print('DETECT-SECRETS FINDINGS:', n); [print(' ', f, x['type'], x['line_number']) for f, v in r.items() for x in v]; raise SystemExit(1 if n else 0)"
