@@ -77,6 +77,27 @@ class TestZipPassesTheDirectoryChecks(unittest.TestCase):
             self.assertIn(f'version = "{meta["version"]}"', fh.read())
         self.assertIn(meta["version"], os.path.basename(self.path))
 
+    def test_secrets_scan_finds_nothing(self):
+        """plugins.qgis.org runs detect-secrets on every upload (`detect-secrets scan <plugin folder>`, default plugins and filters) and shows each
+        finding on the version's page. The 1.20.0 upload (2026-12-24) got five false findings: three fixture checksums in
+        humanitarian-verification-manifest.json, a docstring example in copernicus_ems_tools.py and a comment example in
+        data_source_tools.py. All five were reworded so the scan is clean without a .secrets.baseline (which the directory honours, but which
+        marks the version "Validated (configured)"). This test keeps it clean. CI installs detect-secrets for it; without it the test skips."""
+        try:
+            from detect_secrets import SecretsCollection
+            from detect_secrets.settings import default_settings
+        except ImportError:
+            self.skipTest("detect-secrets is not installed (pip install detect-secrets==1.5.0)")
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            self.zip.extractall(folder)
+            paths = [os.path.join(dirpath, name) for dirpath, _dirs, files in os.walk(folder) for name in files]
+            found = SecretsCollection(root=folder)
+            with default_settings():
+                found.scan_files(*paths)
+            findings = sorted(f"{filename}:{secret.line_number} {secret.type}" for filename, secret in found)
+        self.assertEqual(findings, [])
+
     def _metadata(self):
         parser = configparser.ConfigParser()
         parser.optionxform = str

@@ -352,8 +352,10 @@ def replacement_source(old_source, new_file):
 # Audit 2026-12-10 (AUD-28 / BUG-2026-12-10-6): find_broken_layers returned the raw layer.source(). Tool results go to the model provider and,
 # for this tool (mcp_policy.ALLOWED_TOOLS), to an MCP client with no approval, and nothing on that path redacts them (logger._redact runs on
 # logs, evidence folders and the API trace only). A database or WMS layer whose server is down is "broken", and its URI can hold the
-# password ("password='...'", "https://user:pass@host"); and a RESTRICTED layer's path is exactly what the egress gate keeps from a cloud
-# model. So the password is masked here, and a protected layer is named without its source.
+# password ("password='...'", or a user:pass@ part before the host of a web address); and a RESTRICTED layer's path is exactly what the
+# egress gate keeps from a cloud model. So the password is masked here, and a protected layer is named without its source.
+# (The URI example above is written without a scheme and quotes on purpose: written as a quoted https URL it was reported as "Basic Auth
+# Credentials" by plugins.qgis.org's detect-secrets scan of the 1.20.0 upload, 2026-12-24.)
 _PASSWORD_KV = re.compile(r"(?i)\b(password|passwd|pwd|api[_-]?key|apikey|access_token|token|secret)(\s*=\s*)('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|[^\s&|]+)")
 _URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)([^/@\s:]+):([^/@\s]+)@")
 _WITHHELD = "(source withheld: the layer is marked {level})"

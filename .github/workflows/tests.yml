@@ -69,6 +69,8 @@ jobs:
           grep -v -E "^ultralytics|^#|^$" requirements.txt | xargs -r pip install
           # Only for tests/test_site_build.py (the documentation site generator); not a plugin dependency, so not in requirements.txt.
           pip install markdown==3.7
+          # Only for tests/test_directory_validator.py: the same secrets scanner plugins.qgis.org runs on an upload (not a plugin dependency).
+          pip install detect-secrets==1.5.0
         shell: bash
 
       - name: Run test suite
