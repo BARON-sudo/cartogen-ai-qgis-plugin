@@ -135,6 +135,8 @@ jobs:
         run: |
           docker run --rm -v /tmp/unz:/plugin:ro ghcr.io/qgis/pyqgis4-checker:main-ubuntu /usr/local/bin/pyqt5_to_pyqt6.py /plugin --dry_run > /tmp/qt6.log 2>&1 || true
           cat /tmp/qt6.log
+          # The script prints this banner when it runs; without it the image or the script failed, and no findings would mean nothing.
+          grep -q "dry_run mode" /tmp/qt6.log || { echo "The enum check did not run"; exit 1; }
           n=$(grep -c "/plugin/" /tmp/qt6.log || true)
           echo "Findings about the plugin's files: $n"
           test "$n" -eq 0
