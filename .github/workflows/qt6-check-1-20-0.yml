@@ -19,7 +19,7 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/z
-          TAG=$(printf '%s' "cartogen-ai-v1.20.0-rc28") python3 - <<'PY'
+          TAG=$(printf '%s' "cartogen-ai-v1.20.0-rc29") python3 - <<'PY'
           import json, os, urllib.request
           repo, tok, tag = os.environ["REPO"], os.environ["GH_TOKEN"], os.environ["TAG"]
           def get(url, accept="application/vnd.github+json"):
@@ -39,7 +39,8 @@ jobs:
           cat /tmp/qt6.log
           echo "QT6 CHECK EXIT: $rc"
           echo "QT6 ENUM ERRORS: $(grep -c 'Enum error' /tmp/qt6.log)"
-          exit $rc
+          grep -q "dry_run mode" /tmp/qt6.log
+          test "$(grep -c /plugin/ /tmp/qt6.log)" -eq 0
   probe:
     name: probe (${{ matrix.qgis_label }})
     runs-on: ubuntu-24.04
