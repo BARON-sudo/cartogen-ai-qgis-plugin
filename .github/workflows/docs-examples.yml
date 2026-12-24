@@ -9,9 +9,6 @@ on:
       model:
         description: "Ollama model"
         default: "qwen2.5:7b"
-  push:
-    branches: ["claude/docs-pictures-examples"]
-    paths: ["tools/docs_examples.py", ".github/workflows/docs-examples.yml"]
 
 permissions:
   contents: read
@@ -23,12 +20,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: ["E2", "E3"]
+        example: ["E1", "E2", "E3", "E4", "E5"]
     container:
       image: qgis/qgis@sha256:6ffe6b31646247f2e179cb2cc32bb4df215eedc99f387ad59a6cc88ebfe23e21
     services:
       ollama:
-        image: ollama/ollama:latest
+        image: ollama/ollama:0.40.25
         env:
           OLLAMA_CONTEXT_LENGTH: "32768"
           OLLAMA_KEEP_ALIVE: "24h"
