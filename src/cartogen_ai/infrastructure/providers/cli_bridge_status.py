@@ -9,7 +9,7 @@ import contextlib
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 (argument lists only, never a shell)
 import sys
 import time
 
@@ -318,7 +318,7 @@ def open_signin_terminal(provider, configured=""):
         return {"launched": False, "command": command_text,
                 "message": f"Open a terminal yourself and run: {command_text}"}
     try:
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # noqa: S603 -- list, no shell
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # noqa: S603  # nosec B603 (argument list, no shell)
                          env=cb.scrubbed_environment(), close_fds=True)
     except OSError as e:
         return {"launched": False, "command": command_text, "message": f"Could not open a terminal ({type(e).__name__}). Run: {command_text}"}

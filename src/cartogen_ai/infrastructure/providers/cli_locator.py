@@ -14,7 +14,7 @@ cloud sandbox: the registry read and the shell call are covered by tests with st
 import contextlib
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 (argument lists only, never a shell)
 import threading
 from typing import Any
 
@@ -54,7 +54,7 @@ def login_shell_path(timeout=6):
     if os.name == "nt" or not shell or not os.path.isabs(shell) or not os.path.isfile(shell) or os.path.basename(shell) not in _SHELLS:
         return []
     try:
-        proc = subprocess.run([shell, "-l", "-i", "-c", f'printf "%s" "{_START}$PATH{_END}"'], stdin=subprocess.DEVNULL,  # noqa: S603 -- fixed command line, shell vetted above
+        proc = subprocess.run([shell, "-l", "-i", "-c", f'printf "%s" "{_START}$PATH{_END}"'], stdin=subprocess.DEVNULL,  # noqa: S603  # nosec B603 (fixed command line, shell vetted above)
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=False, start_new_session=True)
     except (OSError, subprocess.SubprocessError):
         return []
@@ -72,7 +72,7 @@ def npm_global_bin(search_dirs, timeout=10):
         return []
     kwargs = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
     try:
-        proc = subprocess.run([npm, "prefix", "-g"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603 -- fixed arguments, no shell
+        proc = subprocess.run([npm, "prefix", "-g"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # noqa: S603  # nosec B603 (fixed arguments, no shell)
                               timeout=timeout, check=False, **kwargs)
     except (OSError, subprocess.SubprocessError):
         return []
@@ -93,7 +93,7 @@ def windows_where(names, path_dirs, timeout=8):
     found, said = {}, {}
     for name in names:
         try:
-            proc = subprocess.run([where, name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,  # noqa: S603 -- fixed system binary, fixed program names
+            proc = subprocess.run([where, name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,  # noqa: S603  # nosec B603 (fixed system binary, fixed program names)
                                   timeout=timeout, check=False, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.SubprocessError) as e:
             said[name] = f"where.exe could not be run ({type(e).__name__})"

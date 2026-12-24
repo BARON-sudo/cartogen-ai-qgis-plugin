@@ -14,7 +14,7 @@ list, and the refusal names the first one that is not. In detail:
 The tool then checks the ids a SECOND time from QGIS's own parse of the file and refuses on any disagreement with this parse. Known answers (the tests): a model of native:buffer then
 native:centroids is accepted; a model with script:anything is refused naming it; a child that calls eval() is refused naming the child."""
 import re
-from xml.etree import ElementTree
+from xml.etree import ElementTree  # nosec B405 (entity declarations refused and size capped before parsing; no defusedxml in QGIS Python)
 
 from ...validators.expression_screen import screen_expression
 from ._processing_allowlist import ALLOWED_ALGORITHM_IDS, MUTATES_INPUT_ALGORITHM_IDS, parameter_violation
@@ -45,7 +45,7 @@ def parse_model(text):
     if _ENTITY.search(text):
         return None, "The model file declares an XML entity, which a model made by QGIS never does; it is not read."
     try:
-        root = ElementTree.fromstring(text)  # noqa: S314 -- entity declarations were refused above, the size is capped, and expat fetches no external entity or DTD; defusedxml is not shipped with QGIS
+        root = ElementTree.fromstring(text)  # noqa: S314  # nosec B314 (entity declarations refused and size capped above)
     except ElementTree.ParseError as e:
         return None, f"The model file is not valid XML ({str(e)[:80]})."
     if root.tag != "Option" or root.get("type") != "Map":

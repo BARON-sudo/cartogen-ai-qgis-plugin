@@ -71,6 +71,8 @@ jobs:
           pip install markdown==3.7
           # Only for tests/test_directory_validator.py: the same secrets scanner plugins.qgis.org runs on an upload (not a plugin dependency).
           pip install detect-secrets==1.5.0
+          # Only for tests/test_directory_validator.py: the Bandit check plugins.qgis.org runs on an upload (not a plugin dependency).
+          pip install bandit==1.9.4
         shell: bash
 
       - name: Run test suite

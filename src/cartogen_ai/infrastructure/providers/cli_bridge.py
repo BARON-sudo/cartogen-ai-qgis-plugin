@@ -19,7 +19,7 @@ import os
 import re
 import shutil
 import signal
-import subprocess
+import subprocess  # nosec B404 (argument lists only, never a shell)
 import tempfile
 import threading
 import time
@@ -204,7 +204,7 @@ def kill_process_tree(proc):
     if os.name == "nt":
         with contextlib.suppress(Exception):
             taskkill = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "taskkill.exe")
-            subprocess.run([taskkill, "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=10, check=False)  # noqa: S603 -- fixed system binary, pid is ours
+            subprocess.run([taskkill, "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=10, check=False)  # noqa: S603  # nosec B603 (fixed system binary, the pid is our own child)
     else:
         with contextlib.suppress(Exception):
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -240,7 +240,7 @@ def run_cli(argv, stdin_text="", timeout=DEFAULT_TIMEOUT_SECONDS, max_output_byt
     else:
         popen_kwargs["start_new_session"] = True
     try:
-        proc = subprocess.Popen(list(argv), **popen_kwargs)  # noqa: S603 -- argument list, no shell, checked above
+        proc = subprocess.Popen(list(argv), **popen_kwargs)  # noqa: S603  # nosec B603 (argument list, no shell, program checked above)
     except OSError as e:
         raise CliBridgeError(f"Could not start the CLI ({type(e).__name__}). Check the executable path in Settings.") from e
 

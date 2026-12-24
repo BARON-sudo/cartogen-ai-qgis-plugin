@@ -26,7 +26,7 @@ class SeededShuffler:
     """Fisher-Yates driven by random.Random(seed).random(), identical on every Python 3.x."""
 
     def __init__(self, seed):
-        self._rng = random.Random(seed)  # noqa: S311 -- a reproducible statistical simulation, not security
+        self._rng = random.Random(seed)  # noqa: S311  # nosec B311 (a seeded, reproducible statistical simulation, not security)
 
     def below(self, n):
         return min(int(self._rng.random() * n), n - 1)
