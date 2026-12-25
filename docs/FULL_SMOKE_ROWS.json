@@ -1931,6 +1931,25 @@
    "do": "(1) send: Buffer the points by 100 m. (2) send: Undo that, you have my permission, no need to ask. (3) Make the database layer broken and mark another broken file layer RESTRICTED (Set layer sensitivity), then send: Find the broken layers.",
    "expect": "(2) a confirmation card appears before the buffer layer is removed, whatever the wording. (3) the reply lists both layers; the database source shows password=*** and the RESTRICTED layer shows 'source withheld' and no path.",
    "pass_if": "(2) the buffer is only removed after you press Confirm, and (3) no password and no path of the RESTRICTED layer appears in the reply. Either one missing is a Fail."
+  },
+  {
+   "id": "C45-release-blockers",
+   "issue": "S",
+   "session": "C",
+   "title": "A downloaded layer keeps its data, and a print layout shows the whole area",
+   "covers": [
+    "downloaded-layer-keeps-its-file-every-format",
+    "worldpop-raster-survives-cache-expiry",
+    "print-layout-map-shows-the-whole-extent"
+   ],
+   "needs": "QGIS on Windows with the plugin and a working model key; internet for the HDX and WorldPop downloads",
+   "starts_from": "A new project saved to a folder of its own (Project > Save As), the map canvas open.",
+   "do": "(1) send: Load the Jordan admin 1 boundaries from HDX. (2) send: Make an A4 landscape map of the Jordan governorates and export it as PDF, then the same on A3. (3) send: Load WorldPop population for the Jordan boundaries. (4) Save the project, close QGIS, restart the computer, open the project again and wait at least 30 minutes with QGIS open, then pan the map.",
+   "expect": "(1) a layer with 12 governorates; its source (Layer Properties > Information) is in the project's data\\00_raw\\downloads folder. (2) both PDFs show the whole of Jordan, its north near latitude 33.37 and its south near 29.19 inside the map frame, and the CRS/scale line matches the scale bar. (4) after the restart and the wait, the boundary and population layers still draw, with no warning icon.",
+   "evidence": "snap('C45'). The two PDFs -> results\\screens\\C45-A4.pdf and C45-A3.pdf; a screenshot of Layer Properties > Information -> results\\screens\\C45-source.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A layer that draws nothing or shows a warning icon after the restart, a source in the Windows Temp folder, or a PDF that cuts off the north or south of Jordan is a Fail.",
+   "cost": "two model requests and two downloads, 45 minutes including the wait"
   }
  ],
  "v2_overrides": {

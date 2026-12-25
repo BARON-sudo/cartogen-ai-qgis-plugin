@@ -21,6 +21,20 @@ PACKAGE = {"name": "cod-ab-yem", "title": "Yemen - Subnational Administrative Bo
            "license_id": "cc-by-igo", "organization": {"title": "OCHA Yemen"}, "last_modified": "2026-11-02T10:00:00"}
 
 
+
+def _downloaded(test, name="y.geojson"):
+    """A real file standing in for the temporary download: since R01 (1.20.1, PLAN-117) the add phase copies it before making the layer and fails
+    when there is nothing to copy, so a made-up path such as C:/x/y.geojson no longer reaches the (mocked) layer."""
+    import os
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="cg_dl_test_")
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write('{"type":"FeatureCollection","features":[]}')
+    import shutil
+    test.addCleanup(shutil.rmtree, folder, True)
+    return path
+
 class _Project:
     def mapLayersByName(self, name):
         return []
@@ -42,7 +56,7 @@ class TestBoundarySourceRecordCarriesTheDatasetLicence(unittest.TestCase):
 
     def test_the_source_record_names_the_licence_publisher_and_date(self):
         facts = ht._hdx_dataset_facts(PACKAGE)
-        res = self.phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": "C:/x/yem_admin1.geojson", "hdx_facts": facts, "file_name": "yem_admin1.geojson"})
+        res = self.phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": _downloaded(self, "yem_admin1.geojson"), "hdx_facts": facts, "file_name": "yem_admin1.geojson"})
         record = source_record.build("fetch_hdx_admin_boundaries", {"iso3": "YEM", "admin_level": "ADM1"}, res)
         self.assertEqual(record["licence"], facts["licence"])
         self.assertNotIn("differs per dataset", record["licence"])
@@ -52,7 +66,7 @@ class TestBoundarySourceRecordCarriesTheDatasetLicence(unittest.TestCase):
         self.assertEqual(record["url"], "https://data.humdata.org/dataset/cod-ab-yem")
 
     def test_without_the_dataset_facts_the_generic_record_stays(self):
-        res = self.phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": "C:/x/y.geojson"})
+        res = self.phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": _downloaded(self)})
         self.assertNotIn("source_record_override", res)
         record = source_record.build("fetch_hdx_admin_boundaries", {"iso3": "YEM"}, res)
         self.assertIn("differs per dataset", record["licence"])

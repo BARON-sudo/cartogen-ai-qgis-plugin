@@ -883,7 +883,12 @@ class TestAddLayerFromPathDownloadDiagnostics(unittest.TestCase):
 
             add_layer_from_path(local, source_label="https://example.org/data/districts.geojson?x=1")
 
-            self.assertEqual(mock_layer_cls.call_args[0][0], local)
+            # R01 (1.20.1): a download is opened from its kept copy, never from the temporary file the caller deletes next.
+            opened = mock_layer_cls.call_args[0][0]
+            from cartogen_ai.core.agent.tools import _kept_downloads as kd
+            self.addCleanup(kd.drop_kept, opened)
+            self.assertNotEqual(opened, local)
+            self.assertEqual(os.path.basename(opened), "districts.geojson")
             self.assertEqual(mock_layer_cls.call_args[0][1], "districts")
 
     @patch("cartogen_ai.core.agent.tools.vector_tools.QGIS_AVAILABLE", True)

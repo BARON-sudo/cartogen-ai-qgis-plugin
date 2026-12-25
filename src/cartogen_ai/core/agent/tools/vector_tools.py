@@ -873,31 +873,15 @@ def archive_source(local_path, ext, member=None):
     return local_path
 
 
-def _keep_downloaded_archive(local_path, source):
-    """A downloaded zip is deleted as soon as the layer is added (this function's `finally`, and the orchestrator's two-phase cleanup), but a layer opened through
-    /vsizip/ re-reads that zip every time features are asked for, so it showed its feature count (read once at open) and then ZERO features: found 2026-12-18 by driving
-    L1 through the chat path in CI (tests/test_l1_yemen_chat_path_live.py): the 4,199 HOT health facilities counted 0 in every governorate, `next(layer.getFeatures())`
-    raised StopIteration. The archive is unpacked into its own folder that stays for the session and the layer reads the unpacked file. Only for a DOWNLOADED zip; a zip the
-    person points at on disk stays where it is. Returns the unpacked path, or `source` unchanged if the unpacking fails (then behaviour is as before)."""
-    import tempfile
-    import zipfile
-    try:
-        member = source[len("/vsizip/" + str(local_path).replace("\\", "/")):].lstrip("/")
-        if not member:
-            return source
-        with zipfile.ZipFile(local_path) as z:
-            # The download is capped, but a small archive can unpack to many gigabytes. zipfile stops each member at its declared size, so this sum
-            # bounds what extractall can write; over the cap the layer is opened read-only through /vsizip/ instead.
-            if sum(i.file_size for i in z.infolist()) > _MAX_UNPACKED_BYTES:
-                log_event("download_archive_too_large_to_unpack", tag="Tools", error=True)
-                return source
-            folder = tempfile.mkdtemp(prefix="cartogen_dl_")
-            z.extractall(folder)       # zipfile drops absolute and ".." parts of a member name, so nothing lands outside `folder`
-        unpacked = os.path.join(folder, *member.split("/"))
-        return unpacked if os.path.isfile(unpacked) else source
-    except (OSError, zipfile.BadZipFile, ValueError) as _exc:
-        log_event("swallowed_exception", tag="Tools", tool="_keep_downloaded_archive", error_class=type(_exc).__name__, error=True)
-        return source
+def _keep_downloaded_archive(local_path, source, layer_name=None):
+    """(source, None) for a layer made from a DOWNLOADED zip, read from a kept copy, or (None, reason). See _kept_downloads.keep_archive.
+
+    History: added 2026-12-18 after the 4,199 HOT health facilities counted 0 in every governorate (tests/test_l1_yemen_chat_path_live.py): the
+    layer read /vsizip/ of a zip the caller then deleted. That version still fell back to the deleted zip whenever unpacking failed, went over
+    the 2 GiB cap or did not find the member (register R01/A04, 1.20.1); it now keeps the zip itself in those cases, and fails instead of
+    pointing into the temporary download."""
+    from . import _kept_downloads as kd
+    return kd.keep_archive(local_path, source, layer_name, _MAX_UNPACKED_BYTES)
 
 
 def _other_sublayers_note(layer):
@@ -960,35 +944,54 @@ def add_layer_from_path(file_path, layer_name=None, source_label=None, sublayer=
 
         encoding_note = None
         sublayer_note = None
+        # R01 (1.20.1): a downloaded file is copied to the kept-downloads folder BEFORE the layer is made, and the layer reads that copy. The
+        # temporary download is deleted after this call (the finally below, or the two-phase caller), so a layer built on it lost its file and
+        # read zero features once OGR/GDAL reopened it (native Linux, Baron's audit A01). A zip is kept by _keep_downloaded_archive below.
+        from . import _kept_downloads as kd
+        read_path = local_path
+        kept = None
+        if downloaded and ext != ".zip":
+            kept, keep_reason = kd.keep_file(local_path, name, ext=ext or None)
+            if kept is None:
+                return {"error": f"{kd.KEEP_FAILED} ({keep_reason})"}
+            read_path = kept
         if ext in raster_exts or ext in MESH_EXTENSIONS:
-            layer = QgsRasterLayer(local_path, name) if ext in raster_exts else None
+            layer = QgsRasterLayer(read_path, name) if ext in raster_exts else None
             if ext in MESH_EXTENSIONS and (layer is None or not layer.isValid() or layer.bandCount() == 0):
-                mesh = QgsMeshLayer(local_path, name, "mdal")
+                mesh = QgsMeshLayer(read_path, name, "mdal")
                 if mesh.isValid() or layer is None:
                     layer = mesh
         else:
             member = zip_member_named(local_path, sublayer) if ext == ".zip" and sublayer else None      # sublayer names a FILE inside the zip (PLAN-113)
-            source = archive_source(local_path, ext, member)
+            source = archive_source(read_path, ext, member)
             if ext == ".zip" and source.startswith("/vsizip/"):
                 sublayer_note = zip_archive_note(local_path, source.rsplit("/", 1)[-1])
-            if downloaded and ext == ".zip" and source.startswith("/vsizip/"):
-                source = _keep_downloaded_archive(local_path, source)
+            if downloaded and ext == ".zip":
+                source, keep_reason = _keep_downloaded_archive(local_path, source, name)
+                if source is None:
+                    return {"error": f"{kd.KEEP_FAILED} ({keep_reason})"}
+                kept = source
             layer = QgsVectorLayer(source, name, "ogr")
-            if layer_name is None and source != local_path and layer.isValid():
+            if layer_name is None and source != read_path and layer.isValid():
                 layer.setName(os.path.splitext(os.path.basename(clean_path.rstrip("/")))[0] or "layer")
             if sublayer and not member:
                 layer = QgsVectorLayer(f"{source}|layername={sublayer}", layer_name or str(sublayer), "ogr")
             elif not sublayer_note:
                 sublayer_note = _other_sublayers_note(layer)
             if ext == ".shp":
-                encoding_note = _ensure_shapefile_encoding(layer, local_path)
+                encoding_note = _ensure_shapefile_encoding(layer, read_path)
 
         if not layer.isValid():
             error = f"Invalid layer: {label}"
             if downloaded:
                 reason = _describe_unreadable_download(local_path)
                 error += f" -- {reason}" if reason else " -- the downloaded file could not be read as a vector or raster layer."
+                kd.drop_kept(kept)
             return {"error": error}
+        if downloaded and kd.reads_path(layer.source(), local_path):
+            # Last check before success (R01): the caller deletes local_path next, so a layer still reading it would lose its data.
+            kd.drop_kept(kept)
+            return {"error": f"Internal check failed: the layer from {label} still reads the temporary download, so it was not added."}
 
         QgsProject.instance().addMapLayer(layer)
         result = {"success": True, "layer_name": layer.name()}

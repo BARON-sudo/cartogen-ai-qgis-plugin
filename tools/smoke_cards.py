@@ -29,6 +29,7 @@ HUMAN_IDS = {
     "C12-run-processing-model": "it asks you to BUILD two models in the Graphical Modeler (dragging steps and wiring them), which is not something a click-by-click agent can do reliably; a person builds them in about ten minutes",
     "W12-guide": "it needs a second person who has not seen the guide, and a stopwatch: there is no such reader in an agent run",
     "W10-import-bad": "its terminal command is now run by the program as row H21 (the validator's six refusal sentences); only clicking each file in the Open workflow dialog is left to a person",
+    "C45-release-blockers": "it needs a restart of the computer, a 30-minute wait and a reopened project, which an agent run in one QGIS session cannot do (PLAN-117)",
 }
 SLOW = re.compile(r"overpass|osm|download|geofabrik|worldpop|stac|sentinel|isochrone|service area|large|mirror", re.I)
 RESULT_FIELDS = ["row", "status", "note", "started", "finished", "seconds", "evidence_error"]

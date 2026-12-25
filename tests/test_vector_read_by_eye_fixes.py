@@ -68,16 +68,21 @@ class TestDownloadedArchiveUnpacking(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = self._zip(folder)
             source = "/vsizip/" + path.replace("\\", "/") + "/health.geojson"
-            unpacked = vt._keep_downloaded_archive(path, source)
+            unpacked, reason = vt._keep_downloaded_archive(path, source)
+            self.assertIsNone(reason)
             self.assertNotEqual(unpacked, source)
             self.assertTrue(os.path.isfile(unpacked))
 
-    def test_an_archive_that_would_unpack_past_the_cap_stays_read_only_in_place(self):
+    def test_an_archive_that_would_unpack_past_the_cap_is_kept_as_a_zip_not_left_in_the_download(self):
+        # R01/A04 (1.20.1): this used to return the /vsizip/ path of the download itself, which is deleted after the layer is added.
         with tempfile.TemporaryDirectory() as folder:
             path = self._zip(folder)
             source = "/vsizip/" + path.replace("\\", "/") + "/health.geojson"
             with patch.object(vt, "_MAX_UNPACKED_BYTES", 10):
-                self.assertEqual(vt._keep_downloaded_archive(path, source), source)
+                kept, reason = vt._keep_downloaded_archive(path, source)
+            self.assertIsNone(reason)
+            self.assertTrue(kept.startswith("/vsizip/") and kept.endswith("/health.geojson"), kept)
+            self.assertNotIn(path.replace("\\", "/"), kept)
 
 
 class TestObfuscationDoesNotPublishItsSeed(unittest.TestCase):

@@ -47,13 +47,28 @@ def _cleanup_cached_local_path(key, value):
     nothing else references that path any more, so it's safe to delete here. Not every cached
     value has a local_path (the tile-index CSV, location lookups, etc. don't) -- silently a
     no-op for those. Deliberately does NOT touch a fresh call's OWN new local_path (that's a
-    different dict, only the evicted OLD one is passed in here)."""
-    import os
-    if isinstance(value, dict):
-        local_path = value.get("local_path")
-        if local_path and os.path.exists(local_path):
-            with contextlib.suppress(OSError):
-                os.remove(local_path)
+    different dict, only the evicted OLD one is passed in here).
+
+    R03 (1.20.1): "nothing else references that path" was wrong for WorldPop. Its local_path IS the file the raster layer reads (the add phase
+    keeps it on purpose), including the whole-country raster kept in <project>/data/00_raw/worldpop, so the first lookup after the 30-minute
+    expiry deleted a layer's data and, if the re-download then failed, the file was gone for good (probe: a simulated expiry deleted the file).
+    Two rules now, either one enough to keep the file: an entry whose result says layer_reads_local_path is never cleaned, and nothing outside
+    the system temporary folder is ever deleted by a cache."""
+    if not isinstance(value, dict) or value.get("layer_reads_local_path"):
+        return
+    local_path = value.get("local_path")
+    if not local_path or not os.path.exists(local_path) or not _inside_temp_folder(local_path):
+        return
+    with contextlib.suppress(OSError):
+        os.remove(local_path)
+
+
+def _inside_temp_folder(path, temp_dir=None):
+    """True when `path` is inside the system temporary folder (symlinks resolved). Pure apart from realpath."""
+    import tempfile
+    root = os.path.normcase(os.path.realpath(temp_dir or tempfile.gettempdir()))
+    target = os.path.normcase(os.path.realpath(str(path)))
+    return target.startswith(root + os.sep)
 
 
 # Session-scoped cache for repeated identical lookups -- HDX/OSM/geoBoundaries
@@ -63,33 +78,35 @@ _LOOKUP_CACHE = TTLCache(ttl_seconds=1800, on_evict=_cleanup_cached_local_path)
 
 
 def _layer_owned_copy(local_path, layer_name):
-    """Copy a downloaded temporary file into a folder of its own that stays for the session, and return the copy's path for the layer to read.
+    """Copy a downloaded temporary file into the kept-downloads folder and return the copy's path for the layer to read, or None when the copy
+    could not be made (the caller then fails, see _kept_downloads.KEEP_FAILED).
 
     BUG-2026-12-24-1 (docs-example runs, QGIS 4.2.2 on Linux, GitHub runs 51478609259 and 51482665451): the boundary, footprint and OSM fetches built the layer on the
     temporary download and the caller then deleted that file. On Linux the open handle kept the first draw working; once OGR reopened the source the file was gone,
     so the map and a print layout made from the layer came out empty while the layer still reported its feature count. On Windows the delete of an open file fails
     quietly, which is why the Windows runs never showed it. The callers keep deleting their temporary file (it is also what the lookup cache tracks); the layer reads
-    this copy instead, named after the layer so a report footer names a readable file. Returns `local_path` unchanged if the copy fails (behaviour as before)."""
-    import shutil
-    import tempfile
-    try:
-        ext = os.path.splitext(str(local_path))[1] or ".geojson"
-        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(layer_name or "download")).strip("._") or "download"
-        folder = tempfile.mkdtemp(prefix="cartogen_dl_")
-        target = os.path.join(folder, safe[:80] + ext)
-        shutil.copyfile(local_path, target)
-        return target
-    except (OSError, ValueError) as _exc:
-        log_event("swallowed_exception", tag="Tools", tool="_layer_owned_copy", error_class=type(_exc).__name__, error=True)
-        return local_path
+    this copy instead, named after the layer so a report footer names a readable file.
+
+    R01/N3 (1.20.1): a failed copy used to return `local_path`, the very file the caller deletes next, so the layer still lost its data. It now
+    returns None. The copy also moved from the OS temporary folder to the kept-downloads folder (see _kept_downloads.kept_downloads_root)."""
+    from . import _kept_downloads as kd
+    ext = os.path.splitext(str(local_path))[1] or ".geojson"
+    kept, _reason = kd.keep_file(local_path, layer_name, ext=ext)     # keep_file logs the failure (error class only, no path)
+    return kept
 
 
 def _drop_owned_copy(path, local_path):
-    """Remove the session copy again when the layer could not be made from it (only the copy, never the caller's file)."""
+    """Remove the kept copy again when the layer could not be made from it (only the copy, never the caller's file)."""
     if path and path != local_path:
-        with contextlib.suppress(OSError):
-            os.remove(path)
-            os.rmdir(os.path.dirname(path))
+        from . import _kept_downloads as kd
+        kd.drop_kept(path)
+
+
+def _keep_failed(suffix=""):
+    """The reply when a downloaded file could not be kept for its layer (R01): nothing is added, and the reason says why."""
+    from . import _kept_downloads as kd
+    return {"error": kd.KEEP_FAILED + suffix}
+
 
 try:
     from qgis.core import (
@@ -831,6 +848,8 @@ def add_osm_layer_main_thread_phase(fetch_result: dict) -> dict:
         return result
 
     owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    if owned_path is None:
+        return _keep_failed()
     layer = QgsVectorLayer(owned_path, layer_name, "ogr")
     if not layer.isValid():
         _drop_owned_copy(owned_path, local_path)
@@ -1159,6 +1178,8 @@ def add_geoboundaries_layer_main_thread_phase(fetch_result: dict) -> dict:
 
     layer_name = f"{fetch_result['iso3']}_{fetch_result['admin_level']}_boundary"
     owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    if owned_path is None:
+        return _keep_failed(BOUNDARY_NO_SUBSTITUTE)
     layer = QgsVectorLayer(owned_path, layer_name, "ogr")
     if not layer.isValid():
         _drop_owned_copy(owned_path, local_path)
@@ -1370,6 +1391,8 @@ def add_hdx_admin_boundaries_layer_main_thread_phase(fetch_result: dict) -> dict
 
     layer_name = f"{fetch_result['iso3']}_{fetch_result['admin_level']}_boundary_hdx"
     owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    if owned_path is None:
+        return _keep_failed(BOUNDARY_NO_SUBSTITUTE)
     layer = QgsVectorLayer(owned_path, layer_name, "ogr")
     if not layer.isValid():
         _drop_owned_copy(owned_path, local_path)
@@ -1727,6 +1750,8 @@ def add_building_footprints_layer_main_thread_phase(fetch_result):
 
     layer_name = f"{fetch_result['location']}_building_footprints"
     owned_path = _layer_owned_copy(local_path, layer_name)   # BUG-2026-12-24-1: the caller deletes local_path
+    if owned_path is None:
+        return _keep_failed()
     layer = QgsVectorLayer(owned_path, layer_name, "ogr")
     if not layer.isValid():
         _drop_owned_copy(owned_path, local_path)
@@ -2110,7 +2135,7 @@ def fetch_worldpop_population_network_phase(iso3: str, year: str | None = None, 
                     "download the whole country (large and slow).")}
             result = {
                 "success": True, "iso3": iso3, "year": dataset.get("popyear"),
-                "download_url": file_urls[0], "local_path": tmp_path,
+                "download_url": file_urls[0], "local_path": tmp_path, "layer_reads_local_path": True,
                 "clipped_to_bbox": list(size.get("window") or window),
                 "clipped_pixels": [size["width"], size["height"]],
                 "bytes_on_disk": os.path.getsize(tmp_path),
@@ -2135,7 +2160,7 @@ def fetch_worldpop_population_network_phase(iso3: str, year: str | None = None, 
                 _download_to_file(file_urls[0], country_file)
             result = {
                 "success": True, "iso3": iso3, "year": dataset.get("popyear"),
-                "download_url": file_urls[0], "local_path": country_file,
+                "download_url": file_urls[0], "local_path": country_file, "layer_reads_local_path": True,
                 "bytes_on_disk": os.path.getsize(country_file),
                 "country_file_cache": "reused" if reused else "downloaded", "country_file": country_file,
                 "note": "The WHOLE-country raster is kept at country_file and reused; pass extent_layer (or bbox) to clip "
@@ -2154,7 +2179,7 @@ def fetch_worldpop_population_network_phase(iso3: str, year: str | None = None, 
 
         result = {
             "success": True, "iso3": iso3, "year": dataset.get("popyear"),
-            "download_url": file_urls[0], "local_path": tmp_path,
+            "download_url": file_urls[0], "local_path": tmp_path, "layer_reads_local_path": True,
             "bytes_on_disk": len(raster_bytes),
             "note": "The WHOLE-country raster was downloaded. Pass extent_layer (or bbox) to fetch only the "
                     "area needed -- far smaller and faster.",

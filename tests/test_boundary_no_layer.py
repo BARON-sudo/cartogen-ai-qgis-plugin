@@ -7,6 +7,20 @@ from unittest.mock import patch
 from cartogen_ai.core.agent.tools import humanitarian_tools as ht
 
 
+
+def _downloaded(test, name="y.geojson"):
+    """A real file standing in for the temporary download: since R01 (1.20.1, PLAN-117) the add phase copies it before making the layer and fails
+    when there is nothing to copy, so a made-up path such as C:/x/y.geojson no longer reaches the (mocked) layer."""
+    import os
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="cg_dl_test_")
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write('{"type":"FeatureCollection","features":[]}')
+    import shutil
+    test.addCleanup(shutil.rmtree, folder, True)
+    return path
+
 class _Resp:
     def __init__(self, body):
         self.body = body
@@ -49,7 +63,7 @@ class TestAddPhasesSayWhenNoLayerWasAdded(unittest.TestCase):
 
     def test_geoboundaries_with_a_file_qgis_cannot_open_is_an_error(self):
         with patch.object(ht, "QGIS_AVAILABLE", True), patch.object(ht, "QgsVectorLayer", lambda *a, **k: _fake_layer(False), create=True):
-            res = ht.add_geoboundaries_layer_main_thread_phase({"success": True, "local_path": "C:/x/y.geojson", "iso3": "YEM", "admin_level": "ADM1", "boundary": "b", "download_url": "u"})
+            res = ht.add_geoboundaries_layer_main_thread_phase({"success": True, "local_path": _downloaded(self), "iso3": "YEM", "admin_level": "ADM1", "boundary": "b", "download_url": "u"})
         self.assertIn("error", res)
         self.assertIn("could not open it as a layer", res["error"])
         self.assertNotIn("success", res)
@@ -59,7 +73,7 @@ class TestAddPhasesSayWhenNoLayerWasAdded(unittest.TestCase):
             res = ht.add_hdx_admin_boundaries_layer_main_thread_phase({"success": True, "iso3": "YEM", "admin_level": "ADM1"})
         self.assertIn("error", res)
         with patch.object(ht, "QGIS_AVAILABLE", True), patch.object(ht, "QgsVectorLayer", lambda *a, **k: _fake_layer(False), create=True):
-            res = ht.add_hdx_admin_boundaries_layer_main_thread_phase({"success": True, "local_path": "C:/x/y.geojson", "iso3": "YEM", "admin_level": "ADM1"})
+            res = ht.add_hdx_admin_boundaries_layer_main_thread_phase({"success": True, "local_path": _downloaded(self), "iso3": "YEM", "admin_level": "ADM1"})
         self.assertIn("could not open it as a layer", res["error"])
 
     def test_without_qgis_the_offline_behaviour_is_unchanged(self):

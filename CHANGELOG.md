@@ -5,6 +5,14 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: release blockers for 1.20.1 (2026-12-25, PLAN-117, not released)
+
+The three P0 items of the 1.20.0 merged findings register. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Downloaded layers keep their file (R01):** a web-address GeoJSON, GeoPackage, GeoTIFF or zip, and the OSM, boundary, footprint and HDX fetches, now read a copy kept in the project's data/00_raw/downloads folder (the QGIS profile for an unsaved project), made before the layer. On 1.20.0 the layer read the temporary download that was deleted next, and in QGIS 4.2.2 on Linux it then read 0 of 3 features. A copy that cannot be made is now an error, not a success.
+- **WorldPop raster survives the lookup cache (R03):** the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
+- **Print layouts show the whole area (R02):** the main map is zoomed to its area after its frame has its final size and checked; a map that would still leave part out fails instead of reporting success. On 1.20.0 a Jordan-sized layer printed latitudes 29.52 to 33.04 of 29.19 to 33.37. The CRS and scale line now gives the scale the map prints at, also on A3.
+
 ## Folded into 1.20.0 (rebuilt 2026-12-24)
 
 The owner chose on 2026-12-24 to rebuild 1.20.0 with this fix instead of a 1.20.1; the [1.20.0] entry lists these as "Clean secrets, code and QGIS 4 scans" and "A grouped menu and the new repository address".

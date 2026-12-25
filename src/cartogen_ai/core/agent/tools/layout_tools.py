@@ -401,15 +401,94 @@ def _page_geometry(page_orientation, report=False):
         footer_y=footer_y, footer_h=footer_h)
 
 
+def _info_label_text(map_item):
+    """'EPSG:4326 (WGS 84)   |   Scale 1:N' from the map item as it is now. Re-run by _fit_main_map once the map has its final size (R02)."""
+    map_crs = map_item.crs()
+    crs_text = f"{map_crs.authid()} ({map_crs.description()})" if map_crs and map_crs.isValid() else "CRS unknown"
+    return f"{crs_text}   |   Scale {_format_scale_denominator(map_item.scale())}"
+
+
+def extent_fully_shown(shown, target, tolerance=1e-6):
+    """True when the bounds `target` lie inside the bounds `shown`, both (xmin, ymin, xmax, ymax). Pure.
+
+    `tolerance` is a share of the target's larger side, so a fit that is exact up to floating-point rounding still counts as shown. R02 (1.20.1):
+    nothing compared the printed map's extent with the data before, so a clipped map was reported as a success."""
+    if not shown or not target:
+        return False
+    sx0, sy0, sx1, sy1 = shown
+    tx0, ty0, tx1, ty1 = target
+    if not all(math.isfinite(v) for v in (sx0, sy0, sx1, sy1, tx0, ty0, tx1, ty1)):
+        return False
+    slack = max(tx1 - tx0, ty1 - ty0, 0.0) * tolerance
+    return sx0 <= tx0 + slack and sy0 <= ty0 + slack and sx1 >= tx1 - slack and sy1 >= ty1 - slack
+
+
+def _bounds(rect):
+    return rect.xMinimum(), rect.yMinimum(), rect.xMaximum(), rect.yMaximum()
+
+
+def _map_shows_extent(map_item, target):
+    """True when the map item, as it will print, shows all of `target` (a QgsRectangle in the map's CRS). A rotated map is checked against its
+    visible polygon, an unrotated one against its extent."""
+    rotation = 0.0
+    with contextlib.suppress(Exception):
+        rotation = float(map_item.mapRotation() or 0.0)
+    if abs(rotation) < 1e-9:
+        return extent_fully_shown(_bounds(map_item.extent()), _bounds(target))
+    from qgis.core import QgsGeometry
+    shown = QgsGeometry.fromQPolygonF(map_item.visibleExtentPolygon())
+    slack = max(target.width(), target.height()) * 1e-6
+    return shown.buffer(slack, 4).contains(QgsGeometry.fromRect(target))
+
+
+def _fit_main_map(layout, map_item, target, bar_width_mm):
+    """R02 (1.20.1): zoom the main map to `target` once the frame has its FINAL size, then check that the whole target is shown. Returns an
+    error string, or None when the map shows all of it (or no target extent is known, in which case nothing can be checked).
+
+    What broke (Baron's native audit A02 on Windows and Linux; code audit B1): _add_main_map sets the extent while the item is a 20 x 20 mm
+    placeholder, the frame is then resized to the page geometry without re-zooming, the footer step (layout_style._reclaim_from_map) shortens it
+    by up to 25%, and scale_layout re-applies the extent it recorded. Each step keeps the scale, not the area, so Jordan ADM1 printed latitudes
+    29.56-33.00 of the real 29.19-33.37 and the tool said success. The scale bar is re-planned and the CRS/scale line rewritten for the final
+    scale, since both were worked out from the placeholder-era scale. Not run in a real QGIS session from this sandbox: the CI live job
+    (tests/test_layout_extent_fit_live.py) is its first run there, and atlas pages (driven by QGIS's own atlas fit) are not changed here."""
+    if target is None or target.isNull():
+        return None
+    map_item.zoomToExtent(target)
+    if not _map_shows_extent(map_item, target):
+        b = _bounds(map_item.extent())
+        t = _bounds(target)
+        return ("The print layout's map would leave out part of the area (it shows "
+                f"{b[0]:.4f}, {b[1]:.4f} to {b[2]:.4f}, {b[3]:.4f}; the data runs {t[0]:.4f}, {t[1]:.4f} to {t[2]:.4f}, {t[3]:.4f}), so the layout was "
+                "not made. Report this; do not describe the map as complete.")
+    scalebar = layout.itemById("SCALEBAR")
+    if scalebar is not None:
+        _fit_scalebar_labels(scalebar, map_item, bar_width_mm)
+    info = layout.itemById("MAP_INFO")
+    if info is not None:
+        with contextlib.suppress(Exception):
+            info.setText(with_scale(info.text(), map_item.scale()))
+    map_item.refresh()
+    return None
+
+
+def with_scale(info_text, scale):
+    """`info_text` with its 'Scale 1:N' part replaced by the scale given; the rest (the CRS, the 'Prepared <date>' that layout_style adds) is kept. Pure.
+
+    The first version of the R02 fit rewrote the whole line and so dropped 'Prepared <date>' (found by tests/test_output_style_live.py in the QGIS
+    4.2.2 live run, 2026-12-25)."""
+    import re
+    new = f"Scale {_format_scale_denominator(scale)}"
+    text = str(info_text or "")
+    replaced, count = re.subn(r"Scale (?:1:[\d,]+|unavailable)", new, text, count=1)
+    return replaced if count else text
+
+
 def _add_info_label(layout, map_item, g):
     """CRS/datum + representative-fraction scale label; returns a warning string or None."""
     info_warning = None
     try:
-        map_crs = map_item.crs()
-        crs_text = f"{map_crs.authid()} ({map_crs.description()})" if map_crs and map_crs.isValid() else "CRS unknown"
-        scale_text = _format_scale_denominator(map_item.scale())
         info_label = QgsLayoutItemLabel(layout)
-        info_label.setText(f"{crs_text}   |   Scale {scale_text}")
+        info_label.setText(_info_label_text(map_item))
         layout.addLayoutItem(info_label)
         info_label.setId("MAP_INFO")
         info_label.attemptMove(QgsLayoutPoint(g.map_x, g.info_y, LAYOUT_MM))
@@ -878,10 +957,11 @@ def choose_map_layers(layers, template, key_figures_from, zoom_to_layer):
 
 
 def _add_main_map(layout, project, target_layer, canvas):
-    """The page's main map item, sized later by the caller's page geometry. (item, None), or (None, error result) when the extent cannot be worked out."""
+    """The page's main map item, sized later by the caller's page geometry. (item, None, target extent), or (None, error result, None) when the
+    extent cannot be worked out. The target extent is what _fit_main_map zooms to and checks once the frame has its final size (R02)."""
     map_extent, extent_error = _layout_map_extent(target_layer, canvas)
     if extent_error:
-        return None, extent_error
+        return None, extent_error, None
     map_item = QgsLayoutItemMap(layout)
     # A freshly constructed QgsLayoutItemMap has a zero-size rect, and
     # setExtent() on a zero-size item produces a degenerate scale --
@@ -903,7 +983,11 @@ def _add_main_map(layout, project, target_layer, canvas):
         map_item.setMapRotation(rotation)
     layout.addLayoutItem(map_item)
     map_item.setId("MAP_MAIN")
-    return map_item, None
+    target = map_extent
+    if target is None and canvas:
+        with contextlib.suppress(Exception):
+            target = QgsRectangle(canvas.extent())
+    return map_item, None, target
 
 
 def _add_title_legend_and_scalebar(layout, map_item, title, g):
@@ -1115,7 +1199,7 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         layout_manager.addLayout(layout)
 
         canvas = iface.mapCanvas() if iface else None
-        map_item, extent_error = _add_main_map(layout, project, target_layer, canvas)
+        map_item, extent_error, map_target = _add_main_map(layout, project, target_layer, canvas)
         if extent_error:
             return extent_error
         map_layers, layers_error = choose_map_layers(layers, template, key_figures_from, zoom_to_layer)
@@ -1195,8 +1279,13 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
             style_report = {"warnings": [f"layout styling failed: {style_error}"]}
 
         # PLAN-014 phase 2: a page larger than A4 is the finished A4 layout scaled (layout_page_scale.py); A4 is untouched.
-        from .layout_page_scale import scale_layout, validate_page_size
+        from .layout_page_scale import scale_factor, scale_layout, validate_page_size
         page_warnings = scale_layout(layout, page_size, page_orientation, LAYOUT_MM)
+        # R02: the frame now has its final size (after the footer step and the page scaling), so zoom to the target and check it is all shown.
+        page_key = validate_page_size(page_size)[0] or "a4"
+        fit_error = _fit_main_map(layout, map_item, map_target, min(90, g.map_w - 15) * scale_factor(page_key, page_orientation))
+        if fit_error:
+            return {"error": fit_error}
         _remember_profile(layout, request["profile"], request.get("profile_name"))
         style_report = {**style_report, "warnings": [*style_report.get("warnings", []), *page_warnings]}
 
