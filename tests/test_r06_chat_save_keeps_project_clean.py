@@ -43,5 +43,21 @@ class TestChatSaveKeepsTheProjectClean(unittest.TestCase):
         project.setDirty.assert_not_called()
 
 
+class TestTurnOffWarning(unittest.TestCase):
+    """Owner decision 2026-12-26: turning saving off deletes the saved chat, after this warning."""
+
+    def test_the_warning_says_what_is_deleted_and_what_is_not(self):
+        from cartogen_ai.core.agent.chat_persistence import turn_off_warning
+        text = turn_off_warning(12)
+        self.assertIn("12 messages", text)
+        self.assertIn("cannot be brought back", text)
+        self.assertIn("already shared, keep their own copy", text)
+        self.assertTrue(text.endswith("?"))
+
+    def test_no_qgis_means_nothing_stored(self):
+        from cartogen_ai.core.agent.chat_persistence import stored_chat_count
+        self.assertEqual(stored_chat_count(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

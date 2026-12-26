@@ -3,7 +3,7 @@ from qgis.PyQt.QtCore import Qt, pyqtSignal, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QApplication,
     QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QWidget, QCheckBox, QHBoxLayout, QPushButton, QSpinBox,
-    QScrollArea, QFrame, QToolButton, QPlainTextEdit,
+    QScrollArea, QFrame, QToolButton, QPlainTextEdit, QMessageBox,
 )
 from qgis.core import QgsSettings
 
@@ -157,8 +157,8 @@ class CartogenAiSettingsDialog(QDialog):
             "for the life of the project, so it is still there -- and exportable -- next time you open it "
             "(very long projects are bounded; the oldest messages are dropped first). The project file "
             "may be shared, emailed, or committed elsewhere, and the conversation travels with it: turn "
-            "this off for projects that discuss sensitive material. Turning it off does not remove what is "
-            "already saved; use 'Clear Saved Chat' in the Memory window for that.")
+            "this off for projects that discuss sensitive material. Turning it off deletes what this project "
+            "already holds, after asking you first.")
         )
         privacy_keep_col.addWidget(self.persist_history_checkbox)
 
@@ -617,7 +617,31 @@ QPushButton#settingsCancelButton {{
         except (TypeError, ValueError):
             return default
 
+    def _confirm_chat_saving_off(self):
+        """R06 (owner decision 2026-12-26): turning off 'Save the conversation in the project file' deletes the chat the open project already
+        holds, after a warning the person confirms. False means they said No: the option stays on and the dialog stays open."""
+        was_on = bool(self.settings.value(PERSIST_SETTING_KEY, PERSIST_DEFAULT, type=bool))
+        if not was_on or self.persist_history_checkbox.isChecked():
+            return True
+        from ..agent import chat_persistence
+        count = chat_persistence.stored_chat_count()
+        if not count:
+            return True
+        reply = QMessageBox.question(
+            self, QCoreApplication.translate("CartogenAI", "Stop saving the conversation"),
+            chat_persistence.turn_off_warning(count),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            self.persist_history_checkbox.setChecked(True)
+            return False
+        result = chat_persistence.clear_saved_chat_history()
+        log_event("chat_saving_turned_off", tag="Settings", status="deleted" if result.get("success") else "delete_failed", error=not result.get("success"))
+        return True
+
     def accept(self):
+        if not self._confirm_chat_saving_off():
+            return
         self.settings.setValue(PERSIST_SETTING_KEY, self.persist_history_checkbox.isChecked())
         self.settings.setValue(PERSIST_PROJECT_MEMORY_KEY, self.persist_project_memory_checkbox.isChecked())
         self.settings.setValue(SETTINGS_EVIDENCE_ENABLED, self.evidence_checkbox.isChecked())

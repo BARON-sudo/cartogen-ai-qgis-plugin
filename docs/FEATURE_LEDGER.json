@@ -5480,6 +5480,23 @@
   ],
   "hand_verified": "not verified: offline tests and a CI-live test (QGIS 4.2.2 docker, Linux). Closing QGIS after a chat (no save prompt) has not been checked by hand.",
   "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "chat-saving-off-deletes-after-warning",
+  "feature": "No question on first use: the Settings option 'Save the conversation in the project file' is the control. Turning it off and pressing OK warns first; Yes deletes the chat the open project holds and turns saving off, No keeps both and leaves the dialog open; with nothing saved there is no warning (register R06, owner decision 2026-12-26; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/settings_dialog.py",
+   "src/cartogen_ai/core/agent/chat_persistence.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_chat_saving_off_deletes_after_warning_live.py::TestChatSavingOffDeletesAfterAWarning::test_yes_deletes_the_saved_chat_and_turns_saving_off",
+   "tests/test_chat_saving_off_deletes_after_warning_live.py::TestChatSavingOffDeletesAfterAWarning::test_no_keeps_the_chat_and_the_setting"
+  ],
+  "hand_verified": "not verified: CI-live test (QGIS 4.2.2 docker, Linux) with the warning answered by the test. The real Settings window has not been used by hand.",
+  "hand_row": "C46-data-persistence"
  }
 ]
 }

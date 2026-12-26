@@ -533,7 +533,7 @@
     </message>
     <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="156"/>
-        <source>On by default. The full conversation for this project is saved inside its .qgz file and kept for the life of the project, so it is still there -- and exportable -- next time you open it (very long projects are bounded; the oldest messages are dropped first). The project file may be shared, emailed, or committed elsewhere, and the conversation travels with it: turn this off for projects that discuss sensitive material. Turning it off does not remove what is already saved; use 'Clear Saved Chat' in the Memory window for that.</source>
+        <source>On by default. The full conversation for this project is saved inside its .qgz file and kept for the life of the project, so it is still there -- and exportable -- next time you open it (very long projects are bounded; the oldest messages are dropped first). The project file may be shared, emailed, or committed elsewhere, and the conversation travels with it: turn this off for projects that discuss sensitive material. Turning it off deletes what this project already holds, after asking you first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -751,6 +751,11 @@ This cannot be undone.</source>
     <message>
         <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="790"/>
         <source>Still not signed in after 5 minutes. Press Sign in... to try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="631"/>
+        <source>Stop saving the conversation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

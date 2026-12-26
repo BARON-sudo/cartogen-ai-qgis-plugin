@@ -21,7 +21,7 @@ Phase 2 of the 1.20.0 task list, stacked on the release blockers above. Built on
 - **Downloads and outputs live in the project folder (R04):** WorldPop clips, Copernicus EMS products and raster-analysis results are no longer written to the system temporary folder; the first save copies an unsaved project's downloads and outputs into its data folder; a save names any layer that still reads a temporary file.
 - **Notes stay with their project (R07):** after opening another project, the earlier project's notes are no longer shown or written into the new project's file.
 - **Saving asks before replacing another file (R08):** a save to a file that is not this project's own shows a confirmation card first, and a failed save keeps the project's file name.
-- **A chat turn no longer marks the project as changed (R06, part):** QGIS no longer asks to save after a chat that changed nothing on the map; the chat still goes into the project file when you save. Asking on first use whether to keep the chat waits on the owner's decision.
+- **Chat in the project file (R06):** a chat turn no longer marks the project as changed, so QGIS no longer asks to save after a chat that changed nothing on the map; the chat still goes into the project file when you save. There is no question on first use (owner decision, 2026-12-26): the Settings option is the control, and turning it off now deletes the chat this project holds, after a warning you confirm.
 - **Layer properties are written on the main thread (R32):** the success log of the download and fetch tools, which writes the lineage tag the cloud data check reads, no longer runs on the background thread.
 
 ## Folded into 1.20.0 (rebuilt 2026-12-24)

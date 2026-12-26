@@ -48,7 +48,8 @@ def is_persist_enabled() -> bool:
     the conversation can reference sensitive data (humanitarian incident/security details, internal
     notes) that then travels with the map file. That risk is unchanged; it is now accepted by default
     and the user can turn it off in Settings > 'Save the conversation in the project file', and delete
-    what is already saved from the Memory dialog."""
+    what is already saved from the Memory dialog. Owner decision 2026-12-26 (task list R06): no question on first use, the Settings
+    option stays the control, and turning it off deletes the open project's saved chat after a warning the person confirms."""
     if not QGIS_AVAILABLE:
         return False
     try:
@@ -328,6 +329,28 @@ def save_chat_transcript(history, user_ts=None) -> bool:
     except Exception as e:
         log_event("failed_to_save_chat_transcript", tag="ChatPersistence", error_class=type(e).__name__, error=True)
         return False
+
+
+def stored_chat_count() -> int:
+    """How many messages the open project holds, in its transcript or its rolling window, whatever the setting says. 0 without QGIS."""
+    if not QGIS_AVAILABLE:
+        return 0
+    window = 0
+    try:
+        raw = get_project_custom_property(QgsProject.instance(), CHAT_HISTORY_KEY, "")
+        loaded = json.loads(raw) if isinstance(raw, str) and raw.strip() else []
+        window = len([e for e in loaded if isinstance(e, dict) and e.get("role") in ("user", "assistant") and e.get("content")])
+    except Exception as e:
+        log_event("failed_to_count_chat_history", tag="ChatPersistence", error_class=type(e).__name__, error=True)
+    return max(len(load_chat_transcript()), window)
+
+
+def turn_off_warning(count) -> str:
+    """R06 (owner decision 2026-12-26): what Settings says before turning off 'Save the conversation in the project file' deletes the chat already
+    saved in the open project. Pure."""
+    return (f"Turning this off deletes the conversation saved in this project's file ({count} messages). It cannot be brought back.\n\n"
+            "The conversation on screen stays. Other project files, and copies of this one that were already shared, keep their own copy. "
+            "The project file changes when you next save it.\n\nTurn off saving and delete the saved conversation?")
 
 
 def clear_saved_chat_history() -> dict:
