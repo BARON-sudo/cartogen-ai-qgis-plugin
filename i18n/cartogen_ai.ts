@@ -147,7 +147,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="360"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="366"/>
         <source>Approximate token usage for this session, from provider-reported counts. Not shown for providers/models that don't report usage. "Served from cache" (2026-09-13) is how many of those tokens were a provider-side prompt-cache hit -- billed at a steep discount rather than full price. Claude sends explicit cache breakpoints; Gemini 2.5+/3.x models cache repeated content automatically, no setup needed, as long as the request stays above the model's own minimum cacheable size. No dollar-cost estimate is shown -- accurate per-model pricing across 5 providers isn't something this plugin can keep reliably current.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -287,7 +287,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="325"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="329"/>
         <source>Conversation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -679,22 +679,22 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1532"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1539"/>
         <source>Reply download or online, or use the buttons above...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1383"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1390"/>
         <source>Reply run to continue with the rest, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1341"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1348"/>
         <source>Reply run, first, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1651"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1658"/>
         <source>Reply to confirm, or type what to change... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -844,7 +844,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1294"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1301"/>
         <source>Type your answer... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>

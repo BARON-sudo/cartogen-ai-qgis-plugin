@@ -2130,6 +2130,24 @@
    "files": [],
    "pass_if": "every Expect line holds. A starter that sends, a button named Confirm or Apply edit, a card that Enter approves, a Stopped card before the step ended, or the wrong Jordan ADM1 in the row is a Fail.",
    "cost": "three model requests, 25 minutes"
+  },
+  {
+   "id": "C54-result-cards",
+   "issue": "S",
+   "session": "C",
+   "title": "Result cards: what was really added, saved or written",
+   "covers": [
+    "receipt-contract",
+    "result-card"
+   ],
+   "needs": "QGIS on Windows with the plugin and a model key; a saved project in a folder you can write to; a GeoPackage of Jordan ADM1 inside that folder",
+   "starts_from": "New chat (History > New chat). The panel about 360 px wide.",
+   "do": "(1) Send: Load the Jordan ADM1 GeoPackage from the project folder. (2) Save the project (Ctrl+S) and send: How many features does it have? (3) Send: Export Jordan ADM1 to CSV in the project folder. (4) In Windows Explorer, rename the GeoPackage, then send: Load it again. (5) Send: Buffer Jordan ADM1 by 1 km.",
+   "expect": "(1) a card Jordan ADM1 · Added to map with the layer's own count, source and geometry lines and Zoom to layer, Details, Print map; until the project is saved it does not say verified & saved. (2) the earlier card has become a quiet block with no buttons. (3) a card jordan... · Exported with File, Open file and Show in folder; Open file opens it. (4) a red Failure card for Jordan ADM1 that gives the reason (Source file is missing, or the error from the tool), and Retry puts a request in the box without sending it. (5) a card for the buffer that says Temporary layer, not saved if the result is a memory layer.",
+   "evidence": "snap('C54'). The card of step 1 -> results\\screens\\C54-added.png; the failure of step 4 -> results\\screens\\C54-failure.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A Success card for a missing file or 0 features, verified & saved for an unsaved project or a temporary folder, a count that differs from the layer's own, or a button that sends a message is a Fail.",
+   "cost": "five model requests, 20 minutes"
   }
  ],
  "v2_overrides": {

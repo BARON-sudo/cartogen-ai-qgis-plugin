@@ -6256,6 +6256,47 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C53-dock-cards-context"
+ },
+ {
+  "id": "receipt-contract",
+  "feature": "Each tool call that adds a layer, writes a file or edits a layer gets a receipt from its own result, checked against the project: count read back, source on disk, storage kind, project saved (UI-13, R17/R18; PLAN-126)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/receipt.py",
+   "docs/plans/PLAN-126-1.20.1-dock-ui-receipts-result-card.md"
+  ],
+  "guards": [
+   "tests/test_result_receipts.py::TestVerifyReceipt::test_the_count_is_read_from_the_layer_not_taken_from_the_tool",
+   "tests/test_result_receipts.py::TestVerifyReceipt::test_a_missing_source_file_turns_success_into_failure",
+   "tests/test_result_receipts.py::TestVerifyReceipt::test_a_layer_that_was_there_before_the_turn_gets_no_added_card",
+   "tests/test_result_receipts.py::TestTurnReceipts::test_a_retried_load_shows_only_the_retry_and_pending_steps_get_none"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C54-result-cards"
+ },
+ {
+  "id": "result-card",
+  "feature": "After a turn, a Success, Warning, Partial or Failure card shows what was added, written or edited, from the checked receipt only; 'verified & saved' only for a saved project-folder source (UI-14; PLAN-126)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/result_model.py",
+   "src/cartogen_ai/core/ui/result_card.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-126-1.20.1-dock-ui-receipts-result-card.md"
+  ],
+  "guards": [
+   "tests/test_result_receipts.py::TestResultCardText::test_success",
+   "tests/test_result_receipts.py::TestResultCardText::test_a_temporary_folder_is_a_warning_and_never_verified",
+   "tests/test_result_receipts.py::TestVerifyReceipt::test_an_unsaved_project_is_never_verified_and_saved",
+   "tests/test_result_card_live.py::TestResultCards::test_a_saved_layer_shows_the_count_read_from_the_layer_and_verified_and_saved",
+   "tests/test_result_card_live.py::TestResultCards::test_a_missing_source_turns_the_card_into_a_failure_and_retry_only_fills_the_box",
+   "tests/test_result_card_live.py::TestResultCards::test_sending_the_next_message_freezes_the_card_into_the_transcript_with_no_buttons",
+   "tests/test_result_card_live.py::TestResultCards::test_a_confirmed_edit_shows_a_result_card_instead_of_the_text_line"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C54-result-cards"
  }
 ]
 }
