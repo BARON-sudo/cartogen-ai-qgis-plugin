@@ -2,7 +2,8 @@
 with Cloud data protection = Block, through the real dispatcher (`CartogenAi._real_execute_tool`, `execute_confirmed`):
   * a rename of a SENSITIVE layer returns a confirmation card and the layer keeps its name;
   * two such cards pending, only the first confirmed: only the first layer is renamed;
-  * a rename of an untagged layer runs with no card (by design: a name is not protected data).
+  * a rename of an untagged layer runs with no card (by design: a name is not protected data). Changed 2026-12-26 by the owner's R29 decision:
+    it now asks once per conversation (PLAN-123).
 It found no run-without-click path, so LR-1 is cleared at the tool level. What it cannot show: what the model did in the tester's chat, and the Windows build."""
 import os
 import tempfile
@@ -67,7 +68,12 @@ class TestRenameNeverRunsPastTheGate(unittest.TestCase):
         self.assertTrue(done.get("success"), done)
         self.assertEqual(self._names(), ["first_new", "plain_src", "second_src"])
 
-    def test_an_untagged_layer_renames_with_no_card(self):
+    def test_an_untagged_layer_asks_once_then_renames(self):
+        # Owner decision 2026-12-26 (R29, phase 6b, PLAN-123): an untagged layer's first call to a cloud provider waits for the person's confirmation;
+        # it renamed with no card before. Confirmed once, the layer is not asked about again in the conversation.
         out = self.agent._real_execute_tool("rename_layer", {"old_name": "plain_src", "new_name": "plain_new"})
-        self.assertTrue(out.get("success"), out)
+        self.assertEqual(out.get("status"), "PREVIEW_REQUIRED", out)
+        self.assertIn("plain_src", self._names())
+        done = self.agent.execute_confirmed("rename_layer", {"old_name": "plain_src", "new_name": "plain_new"})
+        self.assertTrue(done.get("success"), done)
         self.assertIn("plain_new", self._names())

@@ -40,6 +40,7 @@ class TestResultsKeptWithTheProject(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         QgsProject.instance().addMapLayer(_strata())
         self.agent = agent_mod.CartogenAi()
+        self.agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
 
     def _sample(self):
         res = self.agent._real_execute_tool("design_sampling_frame", dict(_SAMPLE))

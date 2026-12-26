@@ -74,6 +74,7 @@ class TestWorkflowImportLive(unittest.TestCase):
         steps, problems = workflow_import.apply_mapping(doc, {"facilities": "Clinics"})
         self.assertEqual(problems, [])
         agent = _make_bare_agent(MagicMock())
+        agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
         agent.dispatcher = None                       # no worker thread here: the tools run inline on this (main) thread
         agent._on_dispatcher_thread = lambda: True
         agent._turn_project_session = None

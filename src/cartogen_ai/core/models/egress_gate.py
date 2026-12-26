@@ -242,19 +242,38 @@ def find_protected(names, get_level, get_sources, strict):
     return protected
 
 
+def touched_layer_names(tool_name, arguments, project_layer_names, visible_layer_names=None):
+    """The project layers a call reads: every layer for a whole-project tool, the visible ones for a picture of the map, else the ones its
+    arguments name (inside SQL too). Pure."""
+    known = set(project_layer_names)
+    if tool_name in WHOLE_PROJECT_TOOLS:
+        return known
+    if tool_name in VISIBLE_LAYER_TOOLS:
+        return known if visible_layer_names is None else (known & set(visible_layer_names)) | argument_layer_names(tool_name, arguments, known)[0]
+    return argument_layer_names(tool_name, arguments, known)[0]
+
+
+def untagged_layer_names(*, mode, provider_is_local, strict, tool_name, arguments, project_layer_names, get_level, get_sources,
+                         visible_layer_names=None):
+    """Owner decision 2026-12-26 (register R29, phase 6b): "warn the user and ask the confirmation of the user". The layers a call reads that have
+    no sensitivity tag of their own and no protected source, when their data would go to a cloud provider. agent_orchestrator asks the person on
+    a confirm card before the first call that sends such a layer, and does not ask again about that layer in the same conversation. Empty when
+    the gate is Off, the provider is local, or strict mode already protects untagged layers (it blocks them). A layer tagged PUBLIC or INTERNAL is
+    a declaration and is not asked about. Pure."""
+    if mode not in (MODE_WARN, MODE_ENFORCE) or provider_is_local or strict or tool_name in EXEMPT_TOOLS:
+        return []
+    touched = touched_layer_names(tool_name, arguments, project_layer_names, visible_layer_names)
+    return sorted(name for name in touched
+                  if get_level(name) is None and not _protection_reason(name, get_level, get_sources, strict, set(), 0))
+
+
 def evaluate(*, mode, provider_is_local, tool_name, arguments, project_layer_names,
              get_level, get_sources, strict, visible_layer_names=None):
     """The decision for one tool call. Returns None when the call may proceed untouched, else
     {"action": "block" | "warn", "layers": {name: reason}, "result": <dict to hand the model>}."""
     if mode not in (MODE_WARN, MODE_ENFORCE) or provider_is_local or tool_name in EXEMPT_TOOLS:
         return None
-    known = set(project_layer_names)
-    if tool_name in WHOLE_PROJECT_TOOLS:
-        touched = known
-    elif tool_name in VISIBLE_LAYER_TOOLS:
-        touched = known if visible_layer_names is None else (known & set(visible_layer_names)) | argument_layer_names(tool_name, arguments, known)[0]
-    else:
-        touched, _unresolved = argument_layer_names(tool_name, arguments, known)
+    touched = touched_layer_names(tool_name, arguments, project_layer_names, visible_layer_names)
     protected = find_protected(touched, get_level, get_sources, strict)
     if not protected:
         return None
@@ -339,6 +358,14 @@ def _block_result(tool_name, protected):
     }
 
 
+def untagged_decision(tool_name, names):
+    """The block decision for a call that would send untagged layers (`names`) to a cloud provider before the person has confirmed them. It goes
+    through preview_required like any overridable block, so only the card's button can let it through. Pure."""
+    layers = dict.fromkeys(names, "no sensitivity tag")
+    return {"action": "block", "layers": layers, "untagged": True, "result": _block_result(tool_name, layers),
+            "warning": _warning_text(tool_name, layers)}
+
+
 def preview_required(tool_name, arguments, decision, downloads=False):
     """Wraps a normal block decision (one with known `layers` -- not a check-failure block,
     see below) as a PREVIEW_REQUIRED response, so agent_orchestrator.py's `_real_execute_tool`
@@ -361,6 +388,14 @@ def preview_required(tool_name, arguments, decision, downloads=False):
     # owner chose to say so on the card rather than move Apply to a worker. `downloads` is passed by the caller (this module may not import the agent).
     download_note = (" This tool downloads data: after you confirm, QGIS may pause until the download finishes (it can take a while for a large area)."
                      if downloads else "")
+    if decision.get("untagged"):
+        rationale = (
+            f"'{tool_name}' would send layers with no sensitivity tag ({', '.join(repr(n) for n in sorted(layers))}) to the currently-selected "
+            "cloud AI provider. Confirm only if this data may leave this computer. You won't be asked again about these layers in this "
+            "conversation. To stop this question for a layer, give it a tag with the Sensitivity button: PUBLIC or INTERNAL to allow it, "
+            "RESTRICTED or SENSITIVE to protect it." + download_note)
+        return {"status": "PREVIEW_REQUIRED", "rationale": rationale, "code_snippet": "", "is_destructive": True, "egress_override": True,
+                "arguments": dict(arguments)}
     return {
         "status": "PREVIEW_REQUIRED",
         "rationale": (

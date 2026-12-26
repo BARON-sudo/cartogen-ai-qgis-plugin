@@ -553,6 +553,7 @@ class CartogenAi:
         self._grounding_texts = []
         self._succeeded_tools = set()      # R17: tools that succeeded in this conversation
         self._recent_tools = ((), 0)       # a new conversation does not inherit the last one's tools
+        self._untagged_approved = set()    # phase 6b: a new conversation asks again before an untagged layer goes to the cloud
         self.task_manager.clear_plan()
 
     def _accumulate_usage(self, usage):
@@ -698,7 +699,7 @@ class CartogenAi:
             # A client with no readable endpoint (OpenRouter's, for one) counts as non-local --
             # the safe direction for a privacy gate.
             base_url = getattr(getattr(self, "client", None), "base_url", None)
-            return egress_gate.evaluate(
+            decision = egress_gate.evaluate(
                 mode=mode,
                 provider_is_local=egress_gate.is_local_endpoint(base_url),
                 tool_name=name,
@@ -709,6 +710,15 @@ class CartogenAi:
                 strict=egress_gate.read_strict(),
                 visible_layer_names=self._visible_layer_names(project) if name in egress_gate.VISIBLE_LAYER_TOOLS else None,
             )
+            if decision is not None and decision["action"] == "block":
+                return decision
+            # Owner decision 2026-12-26 (R29, phase 6b): an untagged layer the person has not confirmed in this conversation waits for the card.
+            pending = self._unconfirmed_untagged(name, filtered_args)
+            if not pending:
+                return decision
+            if decision is not None and decision.get("warning"):
+                self.__dict__.setdefault("_turn_cloud_warnings", []).append(decision["warning"])
+            return egress_gate.untagged_decision(name, pending)
         except Exception as _exc:
             log_event("swallowed_exception", tag="Tools", tool="_egress_gate_decision", error_class=type(_exc).__name__, error=True)
             if mode == egress_gate.MODE_ENFORCE:
@@ -825,7 +835,34 @@ class CartogenAi:
             return egress["result"], egress, False
         if egress_override_applied:
             log_event("egress_override_confirmed", tag="Agent", tool=name, layer_count=len(egress["layers"]))
+        if egress is not None and egress.get("action") == "warn" and egress.get("warning"):
+            self.__dict__.setdefault("_turn_cloud_warnings", []).append(egress["warning"])
+        if egress_override_applied and egress.get("untagged"):
+            self.__dict__.setdefault("_untagged_approved", set()).update(egress["layers"])     # not asked again in this conversation
         return None, egress, bool(egress_override_applied)
+
+    def _unconfirmed_untagged(self, name, filtered_args):
+        """Owner decision 2026-12-26 (R29, phase 6b): the untagged layers this call would send to a cloud provider that the person has not yet
+        confirmed in this conversation (clear_history forgets the confirmations). An empty list when the gate is Off or the check cannot run:
+        the egress gate itself already blocks a failed check in Enforce mode. MAIN THREAD."""
+        mode = egress_gate.read_mode()
+        if mode == egress_gate.MODE_OFF:
+            return []
+        try:
+            from qgis.core import QgsProject
+            from .protection import lookups
+            project = QgsProject.instance()
+            get_level, get_sources = lookups(list(project.mapLayers().values()))
+            names = egress_gate.untagged_layer_names(
+                mode=mode, provider_is_local=egress_gate.is_local_endpoint(getattr(getattr(self, "client", None), "base_url", None)),
+                strict=egress_gate.read_strict(), tool_name=name, arguments=filtered_args,
+                project_layer_names=[lyr.name() for lyr in project.mapLayers().values()], get_level=get_level, get_sources=get_sources,
+                visible_layer_names=self._visible_layer_names(project) if name in egress_gate.VISIBLE_LAYER_TOOLS else None)
+        except Exception as _exc:
+            log_event("swallowed_exception", tag="Tools", tool="_unconfirmed_untagged", error_class=type(_exc).__name__, error=True)
+            return []
+        approved = getattr(self, "_untagged_approved", set())
+        return [n for n in names if n not in approved]
 
     def _stray_fragment_block(self, name, user_confirmed):
         """The refusal for a tool that would change something on a stray-fragment turn, else None (GitHub #130: a stray pasted fragment such as
@@ -901,7 +938,8 @@ class CartogenAi:
                 res["egress_warning"] = egress["warning"]
             if egress_override_applied and isinstance(res, dict):
                 res["egress_override_note"] = (
-                    "User confirmed sending protected data ({}) to a cloud provider for this call.".format(", ".join(sorted(egress["layers"])))
+                    "User confirmed sending {} ({}) to a cloud provider for this call.".format(
+                        "layers with no sensitivity tag" if egress.get("untagged") else "protected data", ", ".join(sorted(egress["layers"])))
                 )
             if name == "create_plan" and isinstance(res, dict) and res.get("success"):
                 self._plan_gate.mark_plan_created()
@@ -1741,6 +1779,7 @@ class CartogenAi:
         final_text = response_guard.apply_unbacked_action_banner(final_text, succeeded, "\n".join(getattr(self, "_grounding_texts", [])))
         final_text = response_guard.apply_failed_checks_note(final_text, response_guard.failed_checks(getattr(self, "_turn_calls", None)))
         final_text = response_guard.apply_osm_credit_note(final_text, response_guard.osm_credits(getattr(self, "_turn_calls", None)))
+        final_text = response_guard.apply_cloud_data_note(final_text, getattr(self, "_turn_cloud_warnings", []))
         if pending:
             # F14: the app shows its own confirmation card for a pending call; drop the model's look-alike.
             final_text = response_guard.strip_confirmation_prose(final_text)
@@ -2019,6 +2058,7 @@ class CartogenAi:
         self._stray_fragment_turn = False
         self._turn_calls = []
         self._turn_unverified_points = 0
+        self._turn_cloud_warnings = []
         self._workflow_context = {"workflow": dict(workflow)} if workflow else None
         token = cancel_signal.begin(stop_or_stale, getattr(self.client, "_emit_status", None))
         try:
@@ -2205,6 +2245,7 @@ class CartogenAi:
         turn_tool_log = []
         self._turn_calls = []
         self._turn_unverified_points = 0
+        self._turn_cloud_warnings = []
         look_nudged = False
         empty_nudged = False        # one-shot: a blank final reply after tool calls gets one request to answer (see EMPTY_ANSWER_NUDGE)
         # Tools whose call this turn did NOT run (waiting for the user's Confirm, or blocked) and

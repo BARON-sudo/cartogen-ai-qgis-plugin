@@ -1283,6 +1283,16 @@ MARKERCLUSTER_VERSION = "1.5.3"
 _MARKERCLUSTER_CDN = f"https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/{MARKERCLUSTER_VERSION}/"
 
 
+def _with_bundled_libraries(html, warnings):
+    """R36 (owner decision 2026-12-26): the page with its web libraries inside it, so it opens offline apart from the map tiles. A library this
+    plugin has no copy of stays on its CDN, and `warnings` says so."""
+    from ...services.offline_web import inline_libraries
+    html, left = inline_libraries(html)
+    if left:
+        warnings.append(f"{len(left)} web librar{'y' if len(left) == 1 else 'ies'} still load from the internet when the page opens.")
+    return html
+
+
 def _is_plain_number(value):
     """True for a real, finite int/float. bool is an int subclass and NaN/inf are floats, so the bare isinstance(value, (int, float)) test the colour scales
     used let a True/False flag or a NaN reach branca's min/max and colour scale (a NaN bound made every colour NaN). Found by the 2026-12-19 line-by-line read."""
@@ -1469,7 +1479,7 @@ def _build_dashboard_html(layers, title=None, basemap=None, backdrop=None):
     if freshness_html:
         m.get_root().html.add_child(folium.Element(freshness_html))
 
-    return {"html": m.get_root().render(), "warnings": warnings}
+    return {"html": _with_bundled_libraries(m.get_root().render(), warnings), "warnings": warnings}
 
 
 def _date_to_epoch_ms(date_obj):
@@ -2230,7 +2240,7 @@ def _build_temporal_dashboard_html(layers, title=None, step_days=30, basemap=Non
     if freshness_html:
         m.get_root().html.add_child(folium.Element(freshness_html))
 
-    return {"html": m.get_root().render(), "warnings": warnings}
+    return {"html": _with_bundled_libraries(m.get_root().render(), warnings), "warnings": warnings}
 
 
 _DASHBOARD_MAX_FEATURES = 2500

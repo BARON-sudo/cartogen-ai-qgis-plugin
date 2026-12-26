@@ -4,6 +4,8 @@ clustered markers. The HTML tests need folium (skipped without it, like the rest
 from typing import ClassVar
 import unittest
 
+from cartogen_ai.core.services.offline_web import without_bundled
+
 from cartogen_ai.core.agent.tools import export_tools as et
 
 
@@ -55,7 +57,7 @@ class TestDashboardHtml(unittest.TestCase):
     def test_a_large_point_layer_is_clustered_and_says_so(self):
         res = et._build_dashboard_html([_layer("Health Facilities", _points(150))])
         self.assertNotIn("error", res, res)
-        self.assertIn("markerClusterGroup", res["html"])
+        self.assertIn("markerClusterGroup", without_bundled(res["html"]))
         self.assertTrue(any("150 points are drawn as clusters" in w for w in res["warnings"]), res["warnings"])
 
     def test_a_tile_free_map_still_declares_a_max_zoom(self):
@@ -76,7 +78,7 @@ class TestDashboardHtml(unittest.TestCase):
 
     def test_only_the_large_point_layer_in_a_mixed_dashboard_is_clustered(self):
         res = et._build_dashboard_html([_layer("Districts", [_polygon()]), _layer("Facilities", _points(150))])
-        self.assertEqual(res["html"].count("L.markerClusterGroup"), 1)
+        self.assertEqual(without_bundled(res["html"]).count("L.markerClusterGroup"), 1)
 
     def test_color_field_on_a_clustered_layer_is_dropped_with_a_warning(self):
         res = et._build_dashboard_html([_layer("Facilities", _points(150), color_field="score")])
@@ -117,7 +119,7 @@ class TestTemporalDashboardClustering(unittest.TestCase):
     def test_a_large_temporal_point_layer_is_clustered_and_says_so(self):
         res = self._build(self._timed_points(150))
         self.assertNotIn("error", res, res)
-        self.assertEqual(res["html"].count("L.markerClusterGroup"), 1)
+        self.assertEqual(without_bundled(res["html"]).count("L.markerClusterGroup"), 1)
         self.assertTrue(any("150 points are drawn as clusters" in w for w in res["warnings"]), res["warnings"])
 
     def test_the_frame_update_rebuilds_the_cluster_from_active_markers_only(self):
@@ -161,7 +163,7 @@ class TestTemporalDashboardClustering(unittest.TestCase):
         temporal = _layer("Incidents", self._timed_points(150), start_field="start", category_field="group")
         res = et._build_temporal_dashboard_html([static, temporal])
         self.assertNotIn("error", res, res)
-        self.assertEqual(res["html"].count("L.markerClusterGroup"), 1)
+        self.assertEqual(without_bundled(res["html"]).count("L.markerClusterGroup"), 1)
 
 
 class TestPinnedClusterLibraryAndSliderEnd(unittest.TestCase):

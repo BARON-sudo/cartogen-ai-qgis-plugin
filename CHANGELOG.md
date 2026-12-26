@@ -5,6 +5,15 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: your choices on cloud data and offline dashboards for 1.20.1 (2026-12-26, PLAN-123, not released)
+
+The owner's answers to the open questions of phases 5 and 6, stacked on the readable panel changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Untagged layers ask first (R29):** before a layer with no sensitivity tag first goes to a cloud AI provider in a conversation, a card asks you to confirm. Layers tagged PUBLIC or INTERNAL, local providers and Off mode are not asked about; New chat asks again.
+- **Warn mode tells you (R29):** a protected layer that went to the cloud in Warn mode is now named in the reply, not only to the model.
+- **Dashboards work offline (R36):** HTML dashboards carry their own copies of Leaflet, jQuery, Bootstrap, Font Awesome, the marker plugins, d3 and Chart.js (licences in core/web_libraries/LICENSES), so they open with no internet apart from the map tiles. Each dashboard is about 2.4 MB larger.
+- **Code quality guard (R38, R39):** tests stop large modules from growing and broad error handlers from increasing. No plugin behaviour changes.
+
 ## Unreleased: readable panel and setup steps for 1.20.1 (2026-12-26, PLAN-122, not released)
 
 Phase 6 of the 1.20.0 task list, stacked on the safe defaults changes below. The panel rebuild (phase 7) is separate. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
