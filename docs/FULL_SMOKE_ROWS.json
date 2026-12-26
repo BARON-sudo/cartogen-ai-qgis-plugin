@@ -2046,6 +2046,31 @@
    "files": [],
    "pass_if": "every Expect line holds. A layer sent with the invalid mode, a download through the proxy, the GDAL line in the log, an error on unload, or qgis-bin.exe in the command is a Fail.",
    "cost": "three model requests, 25 minutes"
+  },
+  {
+   "id": "C50-visual-findings",
+   "issue": "S",
+   "session": "C",
+   "title": "Readable panel text, right-to-left Arabic, named controls and platform setup steps",
+   "covers": [
+    "panel-text-in-points",
+    "panel-text-contrast",
+    "arabic-messages-right-to-left",
+    "input-box-grows",
+    "provider-tooltip-names-model",
+    "no-colour-emoji-in-panel",
+    "accessible-names",
+    "setup-steps-per-platform",
+    "security-defaults-from-code"
+   ],
+   "needs": "QGIS on Windows with the plugin and a working model key; Windows display scaling at 100% and 150%; QGIS light and dark (Night Mapping) themes; Narrator",
+   "starts_from": "A saved project with any layer, the Cartogen panel open.",
+   "do": "(1) At 100% and then 150% Windows scaling, read the chat text, timestamps and the Settings and Connections windows. (2) Switch QGIS to the Night Mapping theme (Settings > Options > General) and restart QGIS; read the same text. (3) Send: اكتب جملة واحدة عن الخريطة. (4) Drag the panel narrow, hover the provider list, type six lines in the input box. (5) Turn on Narrator and tab through the panel header and the Settings window. (6) Uninstall pypdf from QGIS's Python if you can, restart QGIS twice and read the welcome.",
+   "expect": "(1) text grows with the scaling and nothing is cut. (2) every line of text is easy to read on its background. (3) the Arabic reply starts at the right edge and its punctuation sits at the left end. (4) the tooltip names the provider and the model; the box grows to about six lines and the hint is short; no empty boxes where icons were. (5) Narrator reads a name for every button, including the icon-only header buttons. (6) the notice is three short lines naming the OSGeo4W Shell and saying to restart QGIS, and it is not shown again on the second restart.",
+   "evidence": "snap('C50'). The chat at 150% scaling in the dark theme -> results\\screens\\C50-dark-150.png; the Arabic reply -> results\\screens\\C50-arabic.png; the notice of step 6 -> results\\screens\\C50-notice.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. Tiny text at 150%, a grey line that is hard to read in either theme, Arabic laid out from the left, Narrator saying only button, or a notice that mentions Plugin Reloader is a Fail.",
+   "cost": "one model request, 30 minutes"
   }
  ],
  "v2_overrides": {

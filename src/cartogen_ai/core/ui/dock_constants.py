@@ -27,9 +27,9 @@ CLI_PROVIDER_LABELS = {
 # example prompts as the Chat tab's quick suggestion chips without a second, driftable
 # copy of the text.
 QUICK_SUGGESTION_CHIPS = [
-    ("💡 List layers", "List all layers in the project."),
-    ("💡 Calculate area", "Calculate the area for the active layer."),
-    ("💡 Style by attribute", "Suggest and apply a colorblind-safe style for the active layer based on its attributes."),
-    ("💡 Style raster layer", "Apply a color ramp or contrast stretch to the active raster layer so it isn't flat/unstretched."),
-    ("💡 Export to GeoJSON", "Export the active layer to GeoJSON."),
+    ("List layers", "List all layers in the project."),
+    ("Calculate area", "Calculate the area for the active layer."),
+    ("Style by attribute", "Suggest and apply a colorblind-safe style for the active layer based on its attributes."),
+    ("Style raster layer", "Apply a color ramp or contrast stretch to the active raster layer so it isn't flat/unstretched."),
+    ("Export to GeoJSON", "Export the active layer to GeoJSON."),
 ]

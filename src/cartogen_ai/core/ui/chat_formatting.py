@@ -101,7 +101,7 @@ def _linkify_output_paths(text):
         path = m.group(0)
         filename = re.split(r'[\\/]', path)[-1]
         file_url = "file:///" + path.replace("\\", "/")
-        return f'<a href="{file_url}">\U0001F4C4 {filename}</a>'
+        return f'<a href="{file_url}">{filename}</a>'
 
     return _OUTPUT_PATH_RE.sub(_replace, text)
 
@@ -168,7 +168,7 @@ def _single_line_block(stripped, border_color):
         return f'<hr style="border:none;border-top:1px solid {border_color};margin:6px 0;">'
     h = re.match(r'^(#{1,6})\s+(.*)$', stripped)
     if h:
-        size = {1: "15px", 2: "14px", 3: "13.5px"}.get(len(h.group(1)), "13px")
+        size = {1: "11pt", 2: "10.5pt", 3: "10pt"}.get(len(h.group(1)), "10pt")     # V9: points follow display scaling; pixels did not
         return f'<div style="font-weight:bold;font-size:{size};margin:8px 0 3px;">{h.group(2)}</div>'
     n = re.match(r'^(\d+)\.\s+(.*)$', stripped)
     if n:
@@ -332,7 +332,7 @@ def render_markdown(text, colors=None):
                 f"display: inline-block; padding: 2px 8px; margin: 2px 2px; "
                 f"border: 1px solid {border_color}; border-radius: 6px; "
                 f"background-color: {colors.get('agent_bg', '#eef0f2')}; "
-                f"color: {text_color}; text-decoration: none; font-size: 11.5px; font-weight: 500;"
+                f"color: {text_color}; text-decoration: none; font-size: 8.5pt; font-weight: 500;"
             )
             return f'<a href="{url}" style="{chip_style}">{label}</a>'
         return f'<a href="{url}">{label}</a>'
@@ -347,7 +347,7 @@ def render_markdown(text, colors=None):
         f"display: inline-block; padding: 2px 8px; margin: 2px 2px; "
         f"border: 1px solid {border_color}; border-radius: 6px; "
         f"background-color: {colors.get('agent_bg', '#eef0f2')}; "
-        f"color: {text_color}; text-decoration: none; font-size: 11.5px; font-weight: 500;"
+        f"color: {text_color}; text-decoration: none; font-size: 8.5pt; font-weight: 500;"
     )
     text = re.sub(r'<a href="(cartogen://[^"]+)">', rf'<a href="\1" style="{chip_css}">', text)
 
@@ -365,6 +365,27 @@ def render_markdown(text, colors=None):
 
 def now_iso():
     return datetime.datetime.now().isoformat()
+
+
+_RTL_RANGES = ((0x0590, 0x08FF), (0xFB1D, 0xFDFF), (0xFE70, 0xFEFF))       # Hebrew, Arabic, Syriac, Thaana, NKo, Arabic presentation forms
+
+
+def text_direction(text):
+    """'rtl' when most of the letters in `text` are Arabic or Hebrew script, else 'ltr'. Pure.
+
+    V10 (task list phase 6): Arabic prompts and replies were laid out left to right, so a sentence started at the left edge and its
+    punctuation landed on the wrong side. Counted on letters only, so a reply that is mostly Arabic with a layer name in Latin still reads
+    right to left."""
+    rtl = ltr = 0
+    for ch in str(text or ""):
+        if not ch.isalpha():
+            continue
+        code = ord(ch)
+        if any(lo <= code <= hi for lo, hi in _RTL_RANGES):
+            rtl += 1
+        else:
+            ltr += 1
+    return "rtl" if rtl > ltr else "ltr"
 
 
 def escape_plain_text(text):
@@ -427,6 +448,43 @@ def _blend_hex(hex_a, hex_b, t):
     g = round(ag + (bg - ag) * t)
     bl = round(ab + (bb - ab) * t)
     return f"#{r:02x}{g:02x}{bl:02x}"
+
+
+# V4 (task list phase 6, register A19): WCAG 2.x contrast. Muted text came from the palette's Disabled role, which reads as greyed-out and
+# measured below 4.5:1 on the light theme's bubble backgrounds. Every text colour the panel derives is now held to MIN_TEXT_CONTRAST on the
+# backgrounds it is drawn on: a colour that falls short is moved toward the theme's own text colour until it passes.
+MIN_TEXT_CONTRAST = 4.5
+
+
+def _relative_luminance(hex_colour):
+    h = hex_colour.lstrip("#")
+    channels = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast_ratio(fg, bg):
+    """WCAG contrast ratio of two '#RRGGBB' colours, 1 to 21. Pure."""
+    a, b = _relative_luminance(fg), _relative_luminance(bg)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def readable_on(fg, backgrounds, toward, minimum=MIN_TEXT_CONTRAST):
+    """`fg`, or the first blend of `fg` toward `toward` (the theme's text colour) that reaches `minimum` on every background; `toward` itself
+    when no blend does. Pure."""
+    for step in range(21):
+        candidate = _blend_hex(fg, toward, step / 20)
+        if all(contrast_ratio(candidate, bg) >= minimum for bg in backgrounds):
+            return candidate
+    return toward
+
+
+def readable_colour(hex_colour, palette_dict=None):
+    """A fixed brand or status colour made readable (4.5:1) on the theme's window, for labels drawn straight on a dialog. Pure."""
+    palette_dict = palette_dict or {}
+    window = palette_dict.get("window", "#f0f0f0")
+    text = palette_dict.get("text", "#000000")
+    return readable_on(hex_colour, (window,), text)
 
 
 # branding/Cartogen_Brand_Guidelines.html's documented palette -- teal is the primary accent,
@@ -499,11 +557,14 @@ def derive_bubble_colors(palette_dict):
     window = palette_dict.get("window", "#f0f0f0")
     highlight = _brand_accent(palette_dict.get("highlight", "#3daee9"))
     danger = _brand_danger(palette_dict.get("highlight", "#3daee9"))
+    text = palette_dict.get("text", "#000000")
+    user_bg, agent_bg = _blend_hex(window, highlight, 0.22), palette_dict.get("alt_base", window)
     return {
-        "user_bg": _blend_hex(window, highlight, 0.22),
-        "agent_bg": palette_dict.get("alt_base", window),
-        "text": palette_dict.get("text", "#000000"),
-        "subtle": palette_dict.get("muted_text", "#808080"),
+        "user_bg": user_bg,
+        "agent_bg": agent_bg,
+        "text": readable_on(text, (user_bg, agent_bg, window), "#000000" if _relative_luminance(window) > 0.5 else "#ffffff"),
+        # V4: muted text held to 4.5:1 on both bubbles and the window
+        "subtle": readable_on(palette_dict.get("muted_text", "#808080"), (user_bg, agent_bg, window), text),
         "border": palette_dict.get("mid", "#c0c0c0"),
         # Exposed for _add_message's left-accent bubble stripe (UI real-session-feedback
         # fixes, 2026-09-12) -- same brand-blended value already computed for user_bg's
@@ -566,7 +627,7 @@ def render_tool_step_html(name, status, error, colors):
     if status == "failed" and error:
         text += f" &mdash; {escape_plain_text(str(error))}"
     return (
-        f'<div style="font-size:11px;color:{color};margin:1px 0 1px 8px;">'
+        f'<div style="font-size:8pt;color:{color};margin:1px 0 1px 8px;">'
         f'{meta["icon"]}&nbsp;{text}</div>'
     )
 
@@ -592,7 +653,7 @@ def render_welcome_html(intro, capabilities, starters, colors):
     teal = _brand_accent(colors.get("highlight", "#3daee9"))
 
     hero = (
-        f'<div style="font-style:italic;font-size:13.5px;color:{text_color};margin-bottom:12px;">'
+        f'<div style="font-style:italic;font-size:10pt;color:{text_color};margin-bottom:12px;">'
         f'{escape_plain_text(intro)}</div>'
     )
 
@@ -601,10 +662,10 @@ def render_welcome_html(intro, capabilities, starters, colors):
         rows.append(
             '<tr>'
             f'<td style="width:22px;vertical-align:top;padding:3px 6px 3px 0;'
-            f'color:{teal};font-weight:bold;font-size:13px;">{i:02d}</td>'
-            f'<td style="vertical-align:top;padding:3px 0;font-size:12.5px;">'
+            f'color:{teal};font-weight:bold;font-size:10pt;">{i:02d}</td>'
+            f'<td style="vertical-align:top;padding:3px 0;font-size:9.5pt;">'
             f'<b>{escape_plain_text(title)}</b><br>'
-            f'<span style="color:{subtle_color};font-size:11.5px;">{escape_plain_text(desc)}</span>'
+            f'<span style="color:{subtle_color};font-size:8.5pt;">{escape_plain_text(desc)}</span>'
             '</td></tr>'
         )
     plate_table = (
@@ -619,12 +680,12 @@ def render_welcome_html(intro, capabilities, starters, colors):
             'style="margin-bottom:6px;"><tr>'
             f'<td style="border:1px solid {border_color};padding:7px 10px;">'
             f'<a href="cartogen://starter/{i}" style="text-decoration:none;color:{text_color};'
-            f'font-size:12px;">{escape_plain_text(prompt)}</a>'
+            f'font-size:9pt;">{escape_plain_text(prompt)}</a>'
             '</td></tr></table>'
         )
 
     starters_heading = (
-        f'<div style="font-size:12px;font-weight:bold;color:{text_color};margin:2px 0 6px;">'
+        f'<div style="font-size:9pt;font-weight:bold;color:{text_color};margin:2px 0 6px;">'
         'Try one of these</div>'
     )
     return hero + plate_table + starters_heading + "".join(starter_cards)
@@ -648,11 +709,11 @@ def render_preview_html(reasoning_lines, composed_prompt, colors):
     teal = _brand_accent(colors.get("highlight", "#3daee9"))
 
     heading = (
-        f'<div style="font-weight:bold;font-size:12.5px;color:{teal};margin-bottom:6px;">'
+        f'<div style="font-weight:bold;font-size:9.5pt;color:{teal};margin-bottom:6px;">'
         'Why this prompt</div>'
     )
     reasoning_rows = "".join(
-        f'<div style="font-size:12px;color:{subtle_color};margin:2px 0;">'
+        f'<div style="font-size:9pt;color:{subtle_color};margin:2px 0;">'
         f'&bull;&nbsp;{escape_plain_text(line)}</div>'
         for line in reasoning_lines
     )
@@ -660,11 +721,11 @@ def render_preview_html(reasoning_lines, composed_prompt, colors):
         '<table border="0" cellspacing="0" cellpadding="0" width="100%" '
         'style="margin:10px 0;"><tr>'
         f'<td style="border:1px solid {border_color};padding:8px 10px;'
-        f'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:{text_color};">'
+        f'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8.5pt;color:{text_color};">'
         f'{escape_plain_text(composed_prompt)}</td></tr></table>'
     )
     cta = (
-        f'<div style="font-size:11.5px;font-style:italic;color:{subtle_color};">'
+        f'<div style="font-size:8.5pt;font-style:italic;color:{subtle_color};">'
         'Reply to send this, or tell me what to change.</div>'
     )
     return heading + reasoning_rows + prompt_card + cta
@@ -688,11 +749,11 @@ def render_refinement_html(recommendations, colors):
     teal = _brand_accent(colors.get("highlight", "#3daee9"))
 
     heading = (
-        f'<div style="font-weight:bold;font-size:12.5px;color:{teal};margin-bottom:6px;">'
+        f'<div style="font-weight:bold;font-size:9.5pt;color:{teal};margin-bottom:6px;">'
         'Suggested rewordings</div>'
     )
     hint = (
-        f'<div style="font-size:11.5px;color:{subtle_color};margin-bottom:8px;">'
+        f'<div style="font-size:8.5pt;color:{subtle_color};margin-bottom:8px;">'
         'Click one to edit it in the input box, or just send your own wording as typed.</div>'
     )
     cards = []
@@ -701,17 +762,17 @@ def render_refinement_html(recommendations, colors):
         prompt = rec.get("refined_prompt", "")
         rationale = rec.get("rationale", "")
         rationale_html = (
-            f'<div style="font-size:11px;color:{subtle_color};margin-top:4px;">'
+            f'<div style="font-size:8pt;color:{subtle_color};margin-top:4px;">'
             f'{escape_plain_text(rationale)}</div>'
         ) if rationale else ""
         cards.append(
             '<table border="0" cellspacing="0" cellpadding="0" width="100%" '
             'style="margin-bottom:8px;"><tr>'
             f'<td style="border:1px solid {border_color};padding:8px 10px;">'
-            f'<div style="font-size:11px;font-weight:bold;color:{text_color};margin-bottom:3px;">'
+            f'<div style="font-size:8pt;font-weight:bold;color:{text_color};margin-bottom:3px;">'
             f'{escape_plain_text(label)}</div>'
             f'<a href="cartogen://refine/{i}" style="text-decoration:none;color:{text_color};'
-            f'font-size:12px;">{escape_plain_text(prompt)}</a>'
+            f'font-size:9pt;">{escape_plain_text(prompt)}</a>'
             f'{rationale_html}'
             '</td></tr></table>'
         )
@@ -778,8 +839,8 @@ def render_safety_gate_html(task, colors):
     new_field = pending_args.get("new_field")
 
     heading = (
-        f'<div style="font-weight:bold;font-size:11px;letter-spacing:0.04em;color:{danger};'
-        'margin-bottom:6px;">&#128737;&nbsp;CONFIRMATION REQUIRED</div>'
+        f'<div style="font-weight:bold;font-size:8pt;letter-spacing:0.04em;color:{danger};'
+        'margin-bottom:6px;">CONFIRMATION REQUIRED</div>'
     )
     summary_rows = []
     if layer_name:
@@ -787,19 +848,19 @@ def render_safety_gate_html(task, colors):
     if new_field:
         summary_rows.append(("Adds field", new_field))
     summary_html = "".join(
-        f'<div style="font-size:11.5px;color:{text_color};margin:2px 0;">'
+        f'<div style="font-size:8.5pt;color:{text_color};margin:2px 0;">'
         f'<span style="color:{subtle_color};">{escape_plain_text(label)}:</span>&nbsp;'
         f'<b>{escape_plain_text(str(value))}</b></div>'
         for label, value in summary_rows
     )
     rationale_html = (
-        f'<div style="font-size:11.5px;color:{text_color};margin:6px 0;">'
+        f'<div style="font-size:8.5pt;color:{text_color};margin:6px 0;">'
         f'{escape_plain_text(rationale)}</div>'
     ) if rationale else ""
     code_html = (
         '<table border="0" cellspacing="0" cellpadding="0" width="100%" style="margin:6px 0;"><tr>'
         f'<td style="border:1px solid {danger};padding:8px 10px;'
-        f'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:{text_color};">'
+        f'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8pt;color:{text_color};">'
         f'{escape_plain_text(code_snippet)}</td></tr></table>'
     ) if code_snippet else ""
     # A real gap between the two links, not CSS margin -- Qt's rich-text engine doesn't
@@ -821,16 +882,16 @@ def render_safety_gate_html(task, colors):
     else:
         confirm_label = "Apply edit"
     typed_hint = "" if task.get("egress_override") else (
-        f'<div style="font-size:11px;color:{subtle_color};margin-top:6px;">Or type <b>confirm</b> in the box below.</div>')
+        f'<div style="font-size:8pt;color:{subtle_color};margin-top:6px;">Or type <b>confirm</b> in the box below.</div>')
     actions = (
         f'<a href="cartogen://confirm/{task_id}" style="text-decoration:none;'
         f'display:inline-block;padding:5px 14px;'
-        f'background-color:{danger};color:#ffffff;font-weight:600;font-size:12px;">'
+        f'background-color:{danger};color:#ffffff;font-weight:600;font-size:9pt;">'
         f'&#10003;&nbsp;{confirm_label}</a>'
         '&nbsp;&nbsp;&nbsp;'
         f'<a href="cartogen://cancel/{task_id}" style="text-decoration:none;'
         f'display:inline-block;padding:5px 14px;border:1px solid {subtle_color};'
-        f'color:{text_color};font-size:12px;">Cancel</a>'
+        f'color:{text_color};font-size:9pt;">Cancel</a>'
     )
     return (
         '<table border="0" cellspacing="0" cellpadding="0" width="100%" '
@@ -895,8 +956,8 @@ def render_task_progress_html(plan_data, colors, spinner_frame=0):
     done = sum(1 for t in tasks if t.get("status") == "DONE")
 
     heading = (
-        f'<div style="font-size:11px;font-weight:bold;letter-spacing:0.04em;color:{subtle_color};'
-        f'text-transform:uppercase;margin-bottom:4px;">&#128203;&nbsp;{escape_plain_text(title) or "Plan"}'
+        f'<div style="font-size:8pt;font-weight:bold;letter-spacing:0.04em;color:{subtle_color};'
+        f'text-transform:uppercase;margin-bottom:4px;">{escape_plain_text(title) or "Plan"}'
         f'&nbsp;&middot;&nbsp;{done}/{total} done</div>'
     )
 
@@ -910,37 +971,37 @@ def render_task_progress_html(plan_data, colors, spinner_frame=0):
         if task.get("pending_tool"):
             chip = (
                 f'<span style="background-color:{danger};color:#ffffff;border-radius:2px;'
-                'padding:0 5px;font-size:9.5px;margin-left:6px;">needs you</span>'
+                'padding:0 5px;font-size:7pt;margin-left:6px;">needs you</span>'
             )
         if status == "IN_PROGRESS":
             glyph = PLAN_SPINNER_FRAMES[spinner_frame % len(PLAN_SPINNER_FRAMES)]
             rows.append(
-                f'<div style="font-size:12px;color:{accent};font-weight:600;margin:3px 0;">'
+                f'<div style="font-size:9pt;color:{accent};font-weight:600;margin:3px 0;">'
                 f'<a href="{href}" style="text-decoration:none;color:{accent};">'
                 f'{glyph}&nbsp;{desc}</a>{chip}</div>'
             )
         elif status == "DONE":
             glyph, color_key = _PLAN_TASK_STATUS_STYLE["DONE"]
             rows.append(
-                f'<div style="font-size:11px;color:{colors.get(color_key, subtle_color)};margin:1px 0;">'
+                f'<div style="font-size:8pt;color:{colors.get(color_key, subtle_color)};margin:1px 0;">'
                 f'<a href="{href}" style="text-decoration:none;color:inherit;">{glyph}&nbsp;{desc}</a></div>'
             )
         elif status == "FAILED":
             glyph, color_key = _PLAN_TASK_STATUS_STYLE["FAILED"]
             rows.append(
-                f'<div style="font-size:11.5px;color:{colors.get(color_key, danger)};margin:2px 0;">'
+                f'<div style="font-size:8.5pt;color:{colors.get(color_key, danger)};margin:2px 0;">'
                 f'<a href="{href}" style="text-decoration:none;color:inherit;">{glyph}&nbsp;{desc}</a>{chip}</div>'
             )
         else:
             glyph, color_key = _PLAN_TASK_STATUS_STYLE["TODO"]
             rows.append(
-                f'<div style="font-size:11.5px;color:{colors.get(color_key, subtle_color)};margin:2px 0;">'
+                f'<div style="font-size:8.5pt;color:{colors.get(color_key, subtle_color)};margin:2px 0;">'
                 f'<a href="{href}" style="text-decoration:none;color:inherit;">{glyph}&nbsp;{desc}</a>{chip}</div>'
             )
 
     footer = (
         f'<div style="margin-top:4px;text-align:right;">'
-        f'<a href="cartogen://clearplan" style="font-size:10px;color:{subtle_color};">Clear plan</a></div>'
+        f'<a href="cartogen://clearplan" style="font-size:7.5pt;color:{subtle_color};">Clear plan</a></div>'
     )
 
     return (
@@ -969,20 +1030,20 @@ def render_tool_steps_toggle_html(steps, block_id, colors, expanded):
     if not expanded:
         names = ", ".join(friendly_tool_name(s["name"]) for s in steps)
         return (
-            f'<div style="font-size:11px;color:{color};margin:2px 0;">'
-            f'&#128295;&nbsp;{n} tool call{plural} &middot; {names}'
+            f'<div style="font-size:8pt;color:{color};margin:2px 0;">'
+            f'{n} tool call{plural} &middot; {names}'
             f'&nbsp;<a href="{href}">Details&nbsp;&#9662;</a></div>'
         )
     lines = [
-        (f'<div style="font-size:11px;color:{color};margin:2px 0;">'
-        f'&#128295;&nbsp;{n} tool call{plural}'
+        (f'<div style="font-size:8pt;color:{color};margin:2px 0;">'
+        f'{n} tool call{plural}'
         f'&nbsp;<a href="{href}">Hide details&nbsp;&#9652;</a></div>')
     ]
     for s in steps:
         icon = _STEP_STATUS.get(s["status"], _STEP_STATUS["done"])["icon"]
         friendly = friendly_tool_name(s["name"])
         lines.append(
-            f'<div style="font-size:11px;color:{color};margin:1px 0 1px 16px;">'
+            f'<div style="font-size:8pt;color:{color};margin:1px 0 1px 16px;">'
             f'{icon}&nbsp;{friendly}</div>'
         )
     return "".join(lines)
@@ -1006,7 +1067,7 @@ def render_tool_steps_failure_details_html(steps, colors):
         if s.get("error"):
             text += f" &mdash; {escape_plain_text(str(s['error']))}"
         parts.append(
-            f'<div style="font-size:11px;color:{color};margin:1px 0 1px 8px;">'
+            f'<div style="font-size:8pt;color:{color};margin:1px 0 1px 8px;">'
             f'{icon}&nbsp;{text}</div>'
         )
     return "".join(parts)
@@ -1073,10 +1134,11 @@ def _dock_colour_tokens(palette_dict):
     base = palette_dict.get("base", "#ffffff")
     alt_base = palette_dict.get("alt_base", window)
     text = palette_dict.get("text", "#000000")
-    subtle = palette_dict.get("muted_text", "#808080")
+    subtle = readable_on(palette_dict.get("muted_text", "#808080"), (window, base, alt_base), text)       # V4
     border = palette_dict.get("mid", "#c0c0c0")
     highlight = _brand_accent(palette_dict.get("highlight", "#3daee9"))
-    highlighted_text = palette_dict.get("highlighted_text", "#ffffff")
+    highlighted_text = readable_on(palette_dict.get("highlighted_text", "#ffffff"), (highlight,),
+                                   "#ffffff" if _relative_luminance(highlight) < 0.4 else "#000000")       # V4: button text on the accent
     highlight_hover = _blend_hex(highlight, "#000000", 0.12)
     highlight_pressed = _blend_hex(highlight, "#000000", 0.22)
     # Broadsheet redesign, 2026-09-16: magenta reserved for the one thing that mutates data.
@@ -1171,7 +1233,7 @@ QPushButton#chipButton {{
     border: 1px solid {border};
     border-radius: 11px;
     padding: 2px 10px;
-    font-size: 11px;
+    font-size: 8pt;
     font-weight: 500;
 }}
 QPushButton#chipButton:hover {{
@@ -1181,7 +1243,7 @@ QPushButton#chipButton:hover {{
 QPushButton#iconButton {{
     padding: 2px;
     border-radius: 15px;
-    font-size: 14px;
+    font-size: 10.5pt;
 }}
 QPushButton#iconButton:checked {{
     background-color: {alt_base};
@@ -1193,7 +1255,7 @@ QPushButton#providerPill {{
     border: 1px solid {border};
     border-radius: 5px;
     padding: 6px 10px;
-    font-size: 11px;
+    font-size: 8pt;
     font-weight: 600;
     text-align: left;
 }}
@@ -1210,7 +1272,7 @@ QPushButton#linkButton {{
     color: {highlight};
     border: none;
     padding: 0;
-    font-size: 11px;
+    font-size: 8pt;
     font-weight: 600;
     text-decoration: underline;
 }}

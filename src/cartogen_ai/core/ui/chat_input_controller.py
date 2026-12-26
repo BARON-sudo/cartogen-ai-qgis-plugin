@@ -90,7 +90,7 @@ class ChatInputController:
         name = os.path.basename(path)
         disclosure = self.attachment_disclosure_note()
         w._dock.receiveMessageSignal.emit(
-            "ai", f"📎 **Attaching:** {name}\n\n_{disclosure}_\n\nReading...")
+            "ai", f"**Attaching:** {name}\n\n_{disclosure}_\n\nReading...")
         w._dock.statusSignal.emit("Reading file...")
 
         agent = None
@@ -136,7 +136,7 @@ class ChatInputController:
         kind = file_io.classify(path)
         carried = (f" It will also be used with your next message as a {kind} input.") if kind else ""
         w._dock.receiveMessageSignal.emit(
-            "ai", f"📎 **File attached:** {name}{carried}\n\nAnalyzing...")
+            "ai", f"**File attached:** {name}{carried}\n\nAnalyzing...")
         w._dock.statusSignal.emit("Analyzing...")
 
         self.analyze_file(agent, name, path, data, should_stop=should_stop)

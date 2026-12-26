@@ -17,6 +17,7 @@ def extract_theme_palette():
         "text": p.color(QPalette.ColorRole.WindowText).name(),
         "highlight": p.color(QPalette.ColorRole.Highlight).name(),
         "highlighted_text": p.color(QPalette.ColorRole.HighlightedText).name(),
-        "muted_text": p.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText).name(),
+        # V4: a normal role, not the Disabled one; chat_formatting.readable_on holds it to 4.5:1.
+        "muted_text": p.color(QPalette.ColorRole.PlaceholderText).name(),
         "mid": p.color(QPalette.ColorRole.Mid).name(),
     }

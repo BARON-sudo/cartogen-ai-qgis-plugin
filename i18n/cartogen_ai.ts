@@ -77,17 +77,17 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="195"/>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="200"/>
         <source> Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="210"/>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="215"/>
         <source> Sensitivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="200"/>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="205"/>
         <source> Settings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -102,8 +102,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="496"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="497"/>
         <source>&lt;a href="https://firms.modaps.eosdis.nasa.gov/api/area/"&gt;Get a free key →&lt;/a&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="174"/>
+        <source>&lt;b&gt;Cartogen AI&lt;/b&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -112,13 +117,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="169"/>
-        <source>&lt;b&gt;🗺️ Cartogen AI&lt;/b&gt;</source>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="482"/>
+        <source>A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire monitoring; every other tool works without it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="481"/>
-        <source>A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire monitoring; every other tool works without it.</source>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="231"/>
+        <source>AI provider</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -167,7 +172,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="385"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="420"/>
         <source>Approximate token usage for this session, from provider-reported counts. Not shown for providers/models that don't report usage. "Served from cache" (2026-09-13) is how many of those tokens were a provider-side prompt-cache hit -- billed at a steep discount rather than full price. Claude sends explicit cache breakpoints; Gemini 2.5+/3.x models cache repeated content automatically, no setup needed, as long as the request stays above the model's own minimum cacheable size. No dollar-cost estimate is shown -- accurate per-model pricing across 5 providers isn't something this plugin can keep reliably current.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -177,8 +182,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="95"/>
+        <source>Ask about your layers (Enter sends)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="330"/>
         <source>Ask before downloads larger than:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="91"/>
+        <source>Ask me anything about your layers... (Enter to send, Shift+Enter for new line)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -192,7 +207,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="478"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="513"/>
         <source>Attach a file (PDF, Word, image, CSV, or Excel)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -207,7 +222,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="358"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="359"/>
         <source>Browse...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -217,7 +232,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="736"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="737"/>
         <source>Cartogen AI</source>
         <translation type="unfinished"></translation>
     </message>
@@ -257,22 +272,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="384"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="385"/>
         <source>Check connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="827"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="828"/>
         <source>Checking... (this asks the model one short question and can take a minute)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="461"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="496"/>
         <source>Choose which layers' schema Cartogen can see for this question</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="188"/>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="51"/>
         <source>Clear Global Memory</source>
         <translation type="unfinished"></translation>
     </message>
@@ -282,12 +297,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="175"/>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="48"/>
         <source>Clear Project Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="154"/>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="54"/>
         <source>Clear Saved Chat</source>
         <translation type="unfinished"></translation>
     </message>
@@ -302,6 +317,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="63"/>
+        <source>Confirm and Apply Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="110"/>
         <source>Connections…</source>
         <translation type="unfinished"></translation>
@@ -312,8 +332,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="389"/>
+        <source>Conversation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="545"/>
         <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="56"/>
+        <source>Copy Snippet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -347,7 +377,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="320"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="321"/>
         <source>Detect again</source>
         <translation type="unfinished"></translation>
     </message>
@@ -377,6 +407,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="78"/>
+        <source>Edit and Resend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/account_dialog.py" line="54"/>
         <source>Email:</source>
         <translation type="unfinished"></translation>
@@ -387,12 +422,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="40"/>
+        <source>Export My Data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="43"/>
         <source>Export everything Cartogen AI has stored for this project and this machine -- project memory, global memory, and the saved conversation (if saving it is enabled) -- as one JSON file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="386"/>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="69"/>
+        <source>Filter memory notes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="387"/>
         <source>Finds the program, then asks the model one tiny question through your own login (a few tokens of your plan).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -409,6 +454,11 @@
     <message>
         <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="231"/>
         <source>Forget Learned Item</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="85"/>
+        <source>Forget Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -432,12 +482,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="758"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="759"/>
         <source>Install command copied. Paste it into a terminal, wait for it to finish, then press Detect again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="1031"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="1032"/>
         <source>Key kept for this session only</source>
         <translation type="unfinished"></translation>
     </message>
@@ -462,17 +512,17 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="315"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="316"/>
         <source>Looking...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="322"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="323"/>
         <source>Looks for the Claude Code and Codex programs and whether you are signed in. Runs only their version and sign-in status commands: no question is asked of any model.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="302"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="303"/>
         <source>Makes this the connection the assistant uses. Nothing changes until you press OK.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -502,12 +552,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="478"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="479"/>
         <source>NASA FIRMS (active fires)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="494"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="495"/>
         <source>NASA FIRMS API Key:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -517,7 +567,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="470"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="505"/>
         <source>New chat: start an empty conversation. The saved conversation of this project is replaced when you send your next message.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -582,12 +632,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="391"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="392"/>
         <source>Opens a terminal running the program's own sign-in. Your login stays with that program.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="491"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="492"/>
         <source>Optional -- only needed for live active-fire monitoring</source>
         <translation type="unfinished"></translation>
     </message>
@@ -619,12 +669,12 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="360"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="361"/>
         <source>Pick the program yourself if it was not found automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="492"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="493"/>
         <source>Powers fetch_nasa_active_fires (NASA FIRMS active fire/thermal-anomaly detections).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -669,6 +719,16 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="276"/>
+        <source>Provider: {provider}. Model: the provider's default.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/dock_widget.py" line="275"/>
+        <source>Provider: {provider}. Model: {model}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="400"/>
         <source>Recommended: set this to “Block” once your deployment has completed the DPIA sign-off for protection, incident, or displacement data (see SECURITY.md, “DPIA determination and deployment constraints”). Warn only is the default for a new profile: it changes nothing until you tag a layer. This plugin cannot detect on its own whether your deployment's DPIA is complete, so it is not switched automatically.</source>
         <translation type="unfinished"></translation>
@@ -679,28 +739,33 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1588"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1637"/>
         <source>Reply download or online, or use the buttons above...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1439"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1488"/>
         <source>Reply run to continue with the rest, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1397"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1446"/>
         <source>Reply run, first, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1707"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1756"/>
         <source>Reply to confirm, or type what to change... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/cartogen_ai/core/ui/settings_dialog.py" line="265"/>
         <source>Require a stated plan before destructive or export/report actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="73"/>
+        <source>Retry</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -729,12 +794,12 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="505"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="539"/>
         <source>Send (Enter)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="489"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="524"/>
         <source>Show the model the map: your next message also asks it to look at the current map. Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -754,7 +819,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="389"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="390"/>
         <source>Sign in...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -764,7 +829,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="803"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="804"/>
         <source>Signed in. Testing the connection...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -779,7 +844,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="790"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="791"/>
         <source>Still not signed in after 5 minutes. Press Sign in... to try again.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -789,7 +854,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="513"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="547"/>
         <source>Stop the current request</source>
         <translation type="unfinished"></translation>
     </message>
@@ -814,12 +879,12 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="407"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="408"/>
         <source>Test</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="875"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="876"/>
         <source>Testing... (lists the models, then asks one short question; can take a minute)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -854,7 +919,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1350"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1399"/>
         <source>Type your answer... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -864,12 +929,12 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="300"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="301"/>
         <source>Use this connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="409"/>
+        <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="410"/>
         <source>Uses what is typed above (it does not have to be saved yet): lists the provider's models, then asks the chosen model one tiny question (a few tokens of your own key).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -944,174 +1009,119 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="63"/>
-        <source>✅ Confirm and Apply Edit</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="78"/>
-        <source>✏️ Edit and Resend</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/cartogen_ai/core/ui/connections_dialog.py" line="288"/>
         <source>✓ In use</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="68"/>
-        <source>❌ Cancel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="40"/>
-        <source>💾 Export My Data</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="56"/>
-        <source>📋 Copy Snippet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/task_inspector_dialog.py" line="73"/>
-        <source>🔁 Retry</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="69"/>
-        <source>🔎 Filter memory notes...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="51"/>
-        <source>🗑 Clear Global Memory</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="48"/>
-        <source>🗑 Clear Project Memory</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="54"/>
-        <source>🗑 Clear Saved Chat</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/cartogen_ai/core/ui/memory_dialog.py" line="85"/>
-        <source>🗑 Forget Selected</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>CartogenAi</name>
     <message>
-        <location filename="../plugin_main.py" line="100"/>
+        <location filename="../plugin_main.py" line="101"/>
         <source>&amp;Cartogen AI</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="560"/>
+        <location filename="../plugin_main.py" line="571"/>
         <source>Address: %s
 
 The token below works only until you stop the server or close QGIS. Do not share it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="120"/>
+        <location filename="../plugin_main.py" line="121"/>
         <source>An older Cartogen AI install is still present (%s). Two copies load together; uninstall or delete the old folder and restart QGIS.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="157"/>
+        <location filename="../plugin_main.py" line="164"/>
         <source>Cartogen AI</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="615"/>
+        <location filename="../plugin_main.py" line="626"/>
         <source>Cartogen AI Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="573"/>
+        <location filename="../plugin_main.py" line="584"/>
         <source>Cartogen workflow (*.cgworkflow.json);;JSON (*.json)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="175"/>
+        <location filename="../plugin_main.py" line="182"/>
         <source>Connections...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="562"/>
+        <location filename="../plugin_main.py" line="573"/>
         <source>Copy command</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="588"/>
+        <location filename="../plugin_main.py" line="599"/>
         <source>Could not read the file: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="554"/>
+        <location filename="../plugin_main.py" line="565"/>
         <source>Could not start the server: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="561"/>
+        <location filename="../plugin_main.py" line="572"/>
         <source>For Claude Code, run:
 
 %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="213"/>
+        <location filename="../plugin_main.py" line="220"/>
         <source>Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="554"/>
+        <location filename="../plugin_main.py" line="565"/>
         <source>MCP server</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="197"/>
+        <location filename="../plugin_main.py" line="204"/>
         <source>MCP server (local)...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="559"/>
+        <location filename="../plugin_main.py" line="570"/>
         <source>MCP server running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="528"/>
+        <location filename="../plugin_main.py" line="539"/>
         <source>MCP server stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="572"/>
+        <location filename="../plugin_main.py" line="583"/>
         <source>Open a workflow file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="190"/>
+        <location filename="../plugin_main.py" line="197"/>
         <source>Open workflow file...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="182"/>
+        <location filename="../plugin_main.py" line="189"/>
         <source>Settings...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="531"/>
+        <location filename="../plugin_main.py" line="542"/>
         <source>Start the MCP server?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="532"/>
+        <location filename="../plugin_main.py" line="543"/>
         <source>This lets another AI program on THIS computer (for example Claude Code or Claude Desktop) work with your open QGIS project.
 
 It can look at layer names, field names, feature counts, numeric statistics, extents, metadata and QA status; layers marked RESTRICTED or SENSITIVE are never returned. Whatever it reads is sent to that program's own AI service.
@@ -1122,7 +1132,7 @@ It stops when you choose this menu item again or close QGIS. Start it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="588"/>
+        <location filename="../plugin_main.py" line="599"/>
         <source>Workflow file</source>
         <translation type="unfinished"></translation>
     </message>

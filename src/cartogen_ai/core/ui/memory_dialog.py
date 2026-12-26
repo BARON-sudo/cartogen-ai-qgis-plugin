@@ -37,7 +37,7 @@ class CartogenAiMemoryDialog(QDialog):
         layout = QVBoxLayout(self)
 
         actions_row = QHBoxLayout()
-        self.export_data_btn = QPushButton(QCoreApplication.translate("CartogenAI", "💾 Export My Data"))
+        self.export_data_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Export My Data"))
         self.export_data_btn.setObjectName("secondaryButton")
         self.export_data_btn.setToolTip(
             QCoreApplication.translate("CartogenAI", "Export everything Cartogen AI has stored for this project and this machine -- project "
@@ -45,13 +45,13 @@ class CartogenAiMemoryDialog(QDialog):
             "JSON file.")
         )
         self.export_data_btn.clicked.connect(self._export_stored_data_clicked)
-        self.clear_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Project Memory"))
+        self.clear_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Clear Project Memory"))
         self.clear_memory_btn.setObjectName("dangerButton")
         self.clear_memory_btn.clicked.connect(self._clear_project_memory_clicked)
-        self.clear_global_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Global Memory"))
+        self.clear_global_memory_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Clear Global Memory"))
         self.clear_global_memory_btn.setObjectName("dangerButton")
         self.clear_global_memory_btn.clicked.connect(self._clear_global_memory_clicked)
-        self.clear_saved_chat_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Clear Saved Chat"))
+        self.clear_saved_chat_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Clear Saved Chat"))
         self.clear_saved_chat_btn.setObjectName("dangerButton")
         self.clear_saved_chat_btn.setToolTip(
             QCoreApplication.translate("CartogenAI", "Delete the conversation saved inside this project's file (the full transcript and the short "
@@ -66,7 +66,7 @@ class CartogenAiMemoryDialog(QDialog):
         layout.addLayout(actions_row)
 
         self.memory_search_edit = QLineEdit()
-        self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "🔎 Filter memory notes..."))
+        self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Filter memory notes..."))
         self.memory_search_edit.textChanged.connect(self._on_memory_search_changed)
         layout.addWidget(self.memory_search_edit)
 
@@ -82,7 +82,7 @@ class CartogenAiMemoryDialog(QDialog):
         forget_row = QHBoxLayout()
         self.learned_items_combo = QComboBox()
         self.learned_items_combo.setPlaceholderText(QCoreApplication.translate("CartogenAI", "(no learned preferences or rules yet)"))
-        self.forget_learned_btn = QPushButton(QCoreApplication.translate("CartogenAI", "🗑 Forget Selected"))
+        self.forget_learned_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Forget Selected"))
         self.forget_learned_btn.setObjectName("dangerButton")
         self.forget_learned_btn.clicked.connect(self._forget_selected_learned_item_clicked)
         forget_row.addWidget(self.learned_items_combo, stretch=1)

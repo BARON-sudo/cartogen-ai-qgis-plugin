@@ -92,6 +92,7 @@
   "C38-second-surface": "1 feature(s) never seen live (watershed-second-surface-check). Added 2026-12-06; not yet run.",
   "C39-national-streams": "1 feature(s) never seen live (national-stream-network). Added 2026-12-07; not yet run.",
   "C40-dem-responsive": "1 feature(s) never seen live (fetch-dem-off-gui-thread). Added 2026-12-09; not yet run.",
-  "C41-audit-safety": "1 feature(s) never seen live (audit-2026-12-10-safety-fixes). Added 2026-12-10 (audit AUD-25, AUD-27, AUD-28); not yet run."
+  "C41-audit-safety": "1 feature(s) never seen live (audit-2026-12-10-safety-fixes). Added 2026-12-10 (audit AUD-25, AUD-27, AUD-28); not yet run.",
+  "C50-visual-findings": "9 feature(s) never seen live (panel-text-in-points, panel-text-contrast, arabic-messages-right-to-left, input-box-grows, provider-tooltip-names-model, no-colour-emoji-in-panel, accessible-names, setup-steps-per-platform, security-defaults-from-code). Added 2026-12-26 (PLAN-122, register V1 to V10, R41); not yet run. A person runs it: it needs display scaling, a theme change, Narrator and a restart."
  }
 }

@@ -85,7 +85,7 @@ class TestR19OneOutcomeRule(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             source = handle.read()
         self.assertIn("outcome = outcome_of(exec_res)", source)
-        self.assertIn('"partial": "⚠️ **Confirmed, but only part of it was applied"', source)
+        self.assertIn('"partial": "**Confirmed, but only part of it was applied"', source)
         self.assertNotIn('failed = isinstance(exec_res, dict) and bool(exec_res.get("error"))', source)
 
 
