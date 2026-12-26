@@ -17,6 +17,7 @@ Pure logic is unit tested offline; the layer work needs QGIS (tests/test_survey_
 import math
 import statistics
 
+from ._layer_lookup import find_layer
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._layer_checks import require_valid_layer
@@ -161,8 +162,7 @@ def aggregate(records, kind="proportion", min_n=DEFAULT_MIN_N, confidence=0.95, 
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(

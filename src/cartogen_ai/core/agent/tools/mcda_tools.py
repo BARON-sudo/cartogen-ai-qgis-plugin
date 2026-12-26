@@ -18,6 +18,7 @@ import numbers
 import random
 from decimal import Decimal
 
+from ._layer_lookup import find_layer
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._edit_session import EditError, add_numeric_field, edit_command, set_value
@@ -159,8 +160,7 @@ def evaluate(rows, criteria, trials=DEFAULT_TRIALS, perturbation=0.2, seed=0, to
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(

@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
+from ._memory_layer import with_crs
 from ...logger import log_event
 from ...models.confidence import set_layer_confidence
 from ...net import build_request as _net_build_request
@@ -492,7 +493,7 @@ def add_hapi_layer_main_thread_phase(fetch_result, layer_name=None, boundary_lay
         code_of_name = {fold_name(v["name"]): code for code, v in areas.items() if v.get("name")} if by_name else {}
         schema = "&field=code:string(40)&field=name:string(120)" + "".join(f"&field={k}:double" for k in value_fields) + "&field=period_end:string(10)"
         if boundary is not None:
-            layer = QgsVectorLayer(f"Polygon?crs={boundary.crs().authid()}{schema}", name, "memory")
+            layer = with_crs(QgsVectorLayer(f"Polygon?crs={boundary.crs().authid()}{schema}", name, "memory"), boundary.crs())
             features = []
             for src in boundary.getFeatures():
                 raw = src[field]

@@ -16,6 +16,7 @@ Not done on purpose or not possible from here: map decorations (grid, copyright,
 canvas / interface features with no stable scripting API, so they stay MISSING in the coverage matrix. zoom_history needs the canvas
 and is not exercised in CI (no canvas there). Everything else is read back from real project objects by
 tests/test_project_ops_tools_live.py, whose first CI run is its first execution."""
+from ._layer_lookup import find_layer
 from .project_ops_options import (check_annotation_text, check_metadata, check_snapping, check_time_range, relation_id)
 from .registry import register_tool
 
@@ -31,8 +32,7 @@ except ImportError:
 
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _member(owner_names, member):

@@ -7,6 +7,8 @@ native:difference), so these are thin, checked wrappers that add what Processing
 metadata, and a styled result."""
 import os
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from ._paths import temp_location_note
 from .registry import register_tool
@@ -36,8 +38,7 @@ STATUS_COLOURS = {"compromised": "#d7191c", "clear": "#1a9641"}
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def utm_epsg_for(lon, lat):
@@ -144,7 +145,7 @@ def split_lines_by_zones(line_layer, zone_layer, output_name=None):
         bad_len = [measure.measureLength(part) for part in bad_parts]
 
         out_name = output_name or f"{line_layer}_by_zones"
-        result_layer = QgsVectorLayer(f"LineString?crs={lines_layer.crs().authid()}", out_name, "memory")
+        result_layer = with_crs(QgsVectorLayer(f"LineString?crs={lines_layer.crs().authid()}", out_name, "memory"), lines_layer.crs())
         require_valid_layer(result_layer)
         provider = result_layer.dataProvider()
         provider.addAttributes([QgsField("status", QMetaType.Type.QString), QgsField("length_km", QMetaType.Type.Double), QgsField("segment", QMetaType.Type.Int)])

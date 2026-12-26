@@ -19,6 +19,8 @@ import math
 import random
 import statistics
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._layer_checks import require_valid_layer
@@ -102,8 +104,7 @@ def design_text(confidence, margin_of_error, expected_proportion, design_effect,
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _to_crs(geom, src, dst):
@@ -302,8 +303,8 @@ def design_sampling_frame(strata_layer, stratum_field=None, units_layer=None, po
         result["plan_only"] = True
         return result
 
-    out = QgsVectorLayer(f"Point?crs={strata.crs().authid()}&field=sample_id:string&field=stratum:string&field=source:string",
-                         output_layer_name, "memory")
+    out = with_crs(QgsVectorLayer(f"Point?crs={strata.crs().authid()}&field=sample_id:string&field=stratum:string&field=source:string",
+                         output_layer_name, "memory"), strata.crs())
     require_valid_layer(out)
     feats = _draw_sample_features(out, rows, groups, unit_points, units, seed, warnings)
     out.dataProvider().addFeatures(feats)

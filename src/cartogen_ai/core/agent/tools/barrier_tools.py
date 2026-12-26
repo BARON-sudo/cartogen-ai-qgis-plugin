@@ -17,6 +17,8 @@ the layer work needs real QGIS and is covered by tests/test_barrier_tools_live.p
 """
 import math
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._edit_session import EditError, add_numeric_field, edit_command, set_value
@@ -93,8 +95,7 @@ def _result_notes(mode, speed_field_used):
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _local_metric_crs(layer):
@@ -151,8 +152,8 @@ def _affected_layer(network, hit, mode, speed_field, name):
         for old in QgsProject.instance().mapLayersByName(name):
             if _lt.is_plugin_result(old):
                 QgsProject.instance().removeMapLayer(old.id())
-        out = QgsVectorLayer(f"{QgsWkbTypes.displayString(network.wkbType())}?crs={network.crs().authid()}"
-                             f"&field=source_id:integer&field={speed_field}:double", name, "memory")
+        out = with_crs(QgsVectorLayer(f"{QgsWkbTypes.displayString(network.wkbType())}?crs={network.crs().authid()}"
+                             f"&field=source_id:integer&field={speed_field}:double", name, "memory"), network.crs())
         require_valid_layer(out)
         feats = []
         for fid in sorted(hit):

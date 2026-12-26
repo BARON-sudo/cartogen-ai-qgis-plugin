@@ -14,6 +14,7 @@ routable_network() applies it: if any segment is closed it returns a scratch cop
 is never edited), and says how many were removed. The same rule applies whatever the routing strategy, because a closed road is
 closed whether the user asked for the shortest or the fastest route.
 """
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 
 CLOSED_SPEED_KMH = -1.0
@@ -46,7 +47,7 @@ def routable_network(network, speed_field):
     from qgis.core import QgsFeature, QgsVectorLayer, QgsWkbTypes
     geometry = QgsWkbTypes.displayString(network.wkbType())
     from ._layer_checks import require_valid_layer
-    scratch = QgsVectorLayer(f"{geometry}?crs={network.crs().authid()}", f"{network.name()}_open_roads", "memory")
+    scratch = with_crs(QgsVectorLayer(f"{geometry}?crs={network.crs().authid()}", f"{network.name()}_open_roads", "memory"), network.crs())
     require_valid_layer(scratch)
     provider = scratch.dataProvider()
     provider.addAttributes(list(network.fields()))

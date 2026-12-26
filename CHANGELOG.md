@@ -5,6 +5,18 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: output accuracy and print layout for 1.20.1 (2026-12-26, PLAN-119, not released)
+
+Phase 3 of the 1.20.0 task list, stacked on the data persistence changes above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Counts per district are real counts (R11):** "how many in each district" gives one count per district; it used to copy one facility's attributes and count nothing.
+- **Joins say what they did (R15):** a join with several rows per key says that only the first row was copied, and a one-row-per-match join is offered. The old warning said the opposite.
+- **No more 5000-degree buffers (R14):** a buffer distance over 2 on a latitude/longitude layer is refused before anything is made.
+- **Filters and selections are named (R12):** counts, statistics and exports say when a layer filter or a selection changed what they covered, with the total without the filter. An export with no instruction now writes every feature.
+- **Results keep a CRS with no EPSG code (R16):** 27 kinds of result layer used to come out with no CRS when the input's CRS had no code.
+- **Two layers with one name (R10):** a tool now asks which one is meant, and accepts the layer's ID.
+- **Printed scale (R09), checks on the final page and the legend panel (R13), full credits (V8):** atlas pages print their own scale; the footer and legend are checked on the page as it prints; a short legend no longer sits in a mostly empty panel; every source is named in full.
+
 ## Unreleased: data persistence for 1.20.1 (2026-12-26, PLAN-118, not released)
 
 Phase 2 of the 1.20.0 task list, stacked on the release blockers above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

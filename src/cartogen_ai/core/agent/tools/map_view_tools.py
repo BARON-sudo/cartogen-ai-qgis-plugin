@@ -8,6 +8,7 @@ tests/test_map_view_tools_live.py, whose first CI run is its first execution (wr
 canvas need the QGIS interface and say so when there is none."""
 import math
 
+from ._layer_lookup import find_layer
 from .registry import register_tool
 
 try:
@@ -72,8 +73,7 @@ def _crs(text, fallback):
 
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _group(root, name):

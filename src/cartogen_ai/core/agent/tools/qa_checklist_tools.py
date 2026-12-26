@@ -31,6 +31,7 @@ TRANSITIONS entry for "map_qa")."""
 
 import os
 
+from ._layer_lookup import find_layer
 from ...logger import log_event
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -51,10 +52,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 _MANDATORY_LAYOUT_ELEMENTS = MANDATORY_LAYOUT_ELEMENTS   # shared with the layout export report (layout_export_checks.py)

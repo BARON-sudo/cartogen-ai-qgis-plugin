@@ -6,6 +6,7 @@ own docstring for the full design and why this is advisory, not a hard
 export-blocking gate.
 """
 
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ...models import sensitivity as _sens
 from ...models import egress_gate as _egress
@@ -20,10 +21,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(

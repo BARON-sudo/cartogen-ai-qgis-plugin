@@ -8,6 +8,9 @@ import os
 import json
 import tempfile
 import datetime
+from ._layer_lookup import find_layer
+from ._scope import add_scope
+from ._memory_layer import keep_crs
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._paths import fit_file_stem, resolve_output_path, temp_location_note
@@ -44,10 +47,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _check_shapefile_field_names(layer):
@@ -183,7 +183,9 @@ def _write_vector(layer, output_path, driver_name, layer_options=None, only_sele
                 "currently selected. Select features first, or omit only_selected to export "
                 "the full layer intentionally."
             }
-        use_selection = only_selected if only_selected is not None else has_selection
+        # R12 (merged register N10): with no instruction an export now writes every feature the layer shows. It used to write only the
+        # selection whenever one existed, while the reply read as a full export; the result now says what was written either way.
+        use_selection = bool(only_selected)
         if use_selection and has_selection:
             options.onlySelectedFeatures = True
 
@@ -222,6 +224,7 @@ def _write_vector(layer, output_path, driver_name, layer_options=None, only_sele
             "feature_count": exported_count,
             "only_selected_features": bool(use_selection and has_selection),
         }
+        add_scope(result, layer, exported_count, used_selection=bool(use_selection and has_selection))
         if shp_warning:
             result["shapefile_truncation_warning"] = shp_warning
             result["field_name_mapping"] = shp_mapping
@@ -2273,6 +2276,7 @@ def _build_capped_simplified_layer(layer, max_features, total, tolerance):
         f"{QgsWkbTypes.displayString(layer.wkbType())}?crs={layer.crs().authid()}",
         layer.name(), "memory",
     )
+    keep_crs(mem_layer, layer.crs())      # R16: a CRS with no EPSG code has an empty authid, so the URI alone loses it
     require_valid_layer(mem_layer)
     mem_provider = mem_layer.dataProvider()
     mem_provider.addAttributes(layer.fields())

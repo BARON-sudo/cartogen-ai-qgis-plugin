@@ -20,6 +20,7 @@ preference, not a replacement.
 import contextlib
 import difflib
 import re
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ._layer_checks import degrees_value_problem
 from ... import _background_processing as _bg
@@ -79,8 +80,7 @@ def table_preview(field_names, rows, cap=TABLE_PREVIEW_ROWS, cell_chars=TABLE_PR
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def unknown_parameters(supplied_keys, defined_names):

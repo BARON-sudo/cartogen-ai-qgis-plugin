@@ -30,6 +30,8 @@ class TestScalebarFitsItsFrame(unittest.TestCase):
         self.addCleanup(QgsProject.instance().clear)
 
     def _layout_for(self, half_degrees):
+        # One 'area' layer per sub-test: since R10 (PLAN-119) a name two layers share is asked about, not resolved to the first one.
+        QgsProject.instance().removeMapLayers([lyr.id() for lyr in QgsProject.instance().mapLayersByName("area")])
         layer = QgsVectorLayer("Polygon?crs=EPSG:4326&field=n:string", "area", "memory")
         feature = QgsFeature(layer.fields())
         h = half_degrees

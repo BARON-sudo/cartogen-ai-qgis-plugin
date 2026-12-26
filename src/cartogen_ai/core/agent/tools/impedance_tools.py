@@ -15,6 +15,7 @@ those two tools' side, matching the strategy doc's own stated integration
 path.
 """
 
+from ._layer_lookup import find_layer
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._edit_session import EditError, add_numeric_field, edit_command, set_value
@@ -30,8 +31,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 # OSM highway=* tag -> baseline speed (km/h). D of the HU-3b decision (2026-11-23): this tool no longer carries its own table. It reads the one shared with

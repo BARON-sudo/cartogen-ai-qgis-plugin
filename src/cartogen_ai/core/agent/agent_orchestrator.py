@@ -54,6 +54,7 @@ from ..models.transactions import TurnTransactionLog
 from ..models.plan_gate import PlanValidationGate
 from ..models import egress_gate
 from ..services import canvas_capture, coordinate_provenance, learning, response_guard
+from .tools._layer_lookup import AmbiguousLayerNameError
 from . import onboarding_profile
 from ..logger import log_event
 from ...infrastructure.settings_keys import (
@@ -884,6 +885,9 @@ class CartogenAi:
                 message += (" -- a required argument was not sent. If your last reply was cut off while writing a long value, "
                             "send a shorter one, or use a dedicated tool for this task.")
             return {"error": message, "error_class": type(e).__name__}
+        except AmbiguousLayerNameError as e:
+            # R10: a layer name that two layers share is a question for the person, not a failure of the tool.
+            return {"error": str(e), "ambiguous_layer": True}
         except Exception as e:
             return {"error": f"Tool {name} failed: {e}", "error_class": type(e).__name__}
 

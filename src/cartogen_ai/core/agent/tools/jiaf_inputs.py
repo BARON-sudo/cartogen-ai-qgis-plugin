@@ -27,6 +27,7 @@ import json
 import os
 import re
 
+from ._layer_lookup import find_layer
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._edit_session import EditError, add_numeric_field, edit_command, set_value
@@ -544,8 +545,7 @@ def detect_format(sheets):
 
 # --------------------------------------------------------------- the tool --
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def load_units(file_path, input_format="auto", sheet_name=None, sector=None, template_kind=None, extras=None):

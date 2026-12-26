@@ -9,6 +9,7 @@ is written without a QGIS install: tests/test_symbology_tools_live.py reads each
 first execution). The enum for each option key is looked up in the scoped Qt6 form first (see _qgis_enum_compat.py)."""
 import contextlib
 
+from ._layer_lookup import find_layer
 from ._qgis_enum_compat import resolve_qgis_enum
 from .plain_colour import resolve_colour
 from .registry import register_tool
@@ -27,8 +28,7 @@ except ImportError:
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _colour(text):

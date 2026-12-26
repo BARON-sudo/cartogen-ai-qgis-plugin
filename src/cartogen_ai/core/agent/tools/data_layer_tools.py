@@ -12,6 +12,7 @@ a QGIS install: tests/test_data_layer_tools_live.py reads everything back from r
 add_postgis_layer needs the PostGIS service of the live job)."""
 import os
 
+from ._memory_layer import keep_crs
 from ._paths import resolve_output_path
 from .data_layer_options import (identifier_violation, layer_definition_path_violation, package_path_violation, virtual_sql_violation)
 from .registry import register_tool
@@ -154,6 +155,8 @@ def _snapshot_layer(layer, name):
         geom = "None" if not layer.isSpatial() else QgsWkbTypes.displayString(layer.wkbType())
         crs = f"?crs={layer.crs().authid()}" if layer.isSpatial() and layer.crs().isValid() else ""
         copy = QgsVectorLayer(f"{geom}{crs}", name, "memory")
+        if layer.isSpatial():
+            keep_crs(copy, layer.crs())      # R16: a CRS with no EPSG code has an empty authid, so the URI alone loses it
         if not copy.isValid():
             return None
         provider = copy.dataProvider()

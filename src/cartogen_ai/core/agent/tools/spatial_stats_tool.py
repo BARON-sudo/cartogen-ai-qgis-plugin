@@ -4,6 +4,8 @@ The statistics are the pure, hand-checked steps of _spatial_stats.py (global Mor
 neighbours (queen or rook from polygon outlines, k nearest or a distance band from centroids), runs the statistic and, when asked, writes a NEW layer with the local result. It never edits the input layer.
 
 Written without a QGIS install; tests/test_spatial_stats_tool_live.py is its first execution in CI."""
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from . import _spatial_stats as ss
 from . import _spatial_weights as sw
 from ._layer_checks import require_valid_layer
@@ -22,8 +24,7 @@ NOTE = ("A spatial statistic shows that values are arranged in a pattern, not wh
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _rings(geometry):
@@ -154,7 +155,7 @@ def calculate_spatial_autocorrelation(layer_name, field, weights="queen", k=None
 def _write_local_layer(layer, field, ids, values, local, name):
     """A new memory layer with the source geometry and lisa_i, lisa_p, lisa_class. Returns the layer, or a refusal string."""
     geometry_name = QgsWkbTypes.displayString(layer.wkbType())
-    out = QgsVectorLayer(f"{geometry_name}?crs={layer.crs().authid()}&field=src_id:integer&field=value:double&field=lisa_i:double&field=lisa_p:double&field=lisa_class:string", name, "memory")
+    out = with_crs(QgsVectorLayer(f"{geometry_name}?crs={layer.crs().authid()}&field=src_id:integer&field=value:double&field=lisa_i:double&field=lisa_p:double&field=lisa_class:string", name, "memory"), layer.crs())
     try:
         require_valid_layer(out)
     except ValueError as e:

@@ -7,6 +7,7 @@
 
 What it decides is in core/representation/epi_look.py (pure, tested offline); this file only applies it to QGIS objects, so the classes, colours and legend words cannot drift from the registry. It only changes how
 the layer is drawn. The QGIS part is written without a local QGIS: tests/test_public_health_look_live.py reads every setting back from the real renderer in CI."""
+from ._layer_lookup import find_layer
 from ...logger import log_event
 from ...representation import epi_look
 from .registry import register_tool
@@ -24,8 +25,7 @@ DEFAULT_FIELDS = {"rate": "value_shown", "lisa": "lisa_class", "hotspot": "gi_cl
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _qt_brush(name):

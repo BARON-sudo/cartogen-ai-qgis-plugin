@@ -6,6 +6,7 @@ set_project_terrain   the project's terrain: flat (with an offset) or a DEM rast
 Both only change settings stored in the project; nothing is written to the data. Written without a QGIS install: tests/test_elevation_tools_live.py
 reads every value back from real layers (CI's first run is its first execution). Not covered: the 3D map itself (CI's QGIS has no 3D map layout item
 and the plugin has no canvas in CI), so what these settings do to a 3D view or a profile chart is unverified."""
+from ._layer_lookup import find_layer
 from .gap_options import check_layer_elevation, check_terrain
 from .registry import register_tool
 
@@ -17,8 +18,7 @@ except ImportError:
 
 
 def _layer(name):
-    found = QgsProject.instance().mapLayersByName(name)
-    return found[0] if found else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(
