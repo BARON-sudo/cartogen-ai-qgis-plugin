@@ -18,14 +18,6 @@ Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. B
 - **Downloaded text (R28):** results of every download tool are marked as third-party text, and layer names reach the model quoted.
 - **Scripts cannot reach your files (R20):** a model-written script can no longer open, write or replace your files by path, or write through a database or web provider; it is reported as blocked. In a project with a RESTRICTED or SENSITIVE layer, scripts are off unless you tick "Also in projects with protected layers" in Settings > Privacy.
 
-## Unreleased: release blockers for 1.20.1 (2026-12-25, PLAN-117, not released)
-
-The three P0 items of the 1.20.0 merged findings register. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
-
-- **Downloaded layers keep their file (R01):** a web-address GeoJSON, GeoPackage, GeoTIFF or zip, and the OSM, boundary, footprint and HDX fetches, now read a copy kept in the project's data/00_raw/downloads folder (the QGIS profile for an unsaved project), made before the layer. On 1.20.0 the layer read the temporary download that was deleted next, and in QGIS 4.2.2 on Linux it then read 0 of 3 features. A copy that cannot be made is now an error, not a success.
-- **WorldPop raster survives the lookup cache (R03):** the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
-- **Print layouts show the whole area (R02):** the main map is zoomed to its area after its frame has its final size and checked; a map that would still leave part out fails instead of reporting success. On 1.20.0 a Jordan-sized layer printed latitudes 29.52 to 33.04 of 29.19 to 33.37. The CRS and scale line now gives the scale the map prints at, also on A3.
-
 ## Unreleased: output accuracy and print layout for 1.20.1 (2026-12-26, PLAN-119, not released)
 
 Phase 3 of the 1.20.0 task list, stacked on the data persistence changes above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
@@ -73,6 +65,7 @@ Not verified: no full hand test has been run on these candidates. Remaining befo
 
 | Version | Date | Summary |
 |---|---|---|
+| [1.20.1](#v1-20-1) | 2026-12-26 | **Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0: downloaded layers keep their file, the WorldPop raster survives the lookup cache, and print layouts show the whole area.** |
 | [1.20.0](#v1-20-0) | 2026-12-24 | **Stable release 1.20.0. No breaking changes -- requires QGIS 4.2+. Built first for humanitarian aid operations, and the sum of the 1.20.0 release candidates 1 to 26 since 1.18.5, the last published release: flood, engineering and hydrology tools (screening models, never opened in HEC-RAS), OCHA, HDX, Copernicus emergency mapping and security data finders, reports and maps that state where their data came from, audit fixes so nothing is undone or overwritten without your confirmation, and many fixes from the smoke runs and the Windows crisis runs.** |
 | [1.20.0-rc11](#v1-20-0-rc11) | 2026-12-04 | **Pre-release 1.20.0-rc11.** No breaking changes -- requires QGIS 4.2+. Built on 1.20.0-rc10: engineering and flood tools with a HEC-RAS exchange (screening models, never opened in HEC-RAS), a faster switch to backup OpenStreetMap servers, a population-raster unit check that reads values, fixes from the test runs, and a way to measure which tool a model picks first. A pre-release for hand testing; it is promoted to stable only after named hand rows pass.
 | [1.20.0-rc10](#v1-20-0-rc10) | 2026-11-30 | **Pre-release 1.20.0-rc10.** No breaking changes -- requires QGIS 4.2+. Built on 1.20.0-rc9: the text on the situation, field, change and epidemic-bulletin layout pages is now measured with the real font and shortened until it fits its box and clears the footer, 'what is at this point' accepts a distance in metres (converted correctly on a lat/lon layer), and a spatial report lists the data sources of fetched layers even when the layers were not named. A pre-release for hand testing; it is promoted to stable only after named hand rows pass. |
@@ -179,6 +172,15 @@ Not verified: no full hand test has been run on these candidates. Remaining befo
 
 The detailed narrative entries below are unchanged -- this table is purely an additive index on
 top of them.
+
+<a id="v1-20-1"></a>
+## [1.20.1] — 2026-12-26 — Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0: downloaded layers keep their file, the WorldPop raster survives the lookup cache, and print layouts show the whole area.
+
+Patch release for the three P0 items of the 1.20.0 merged findings register (PLAN-117). No breaking changes; QGIS 4.2+. Live-tested in CI on QGIS 4.2.2 and 4.4.0; released only after the hand test in desktop QGIS on Windows (row C45). Prepared 2026-12-26; the date below is the day it was prepared, not the release day.
+
+- **Downloaded layers keep their file (R01):** a web-address GeoJSON, GeoPackage, GeoTIFF or zip, and the OSM, boundary, footprint and HDX fetches, now read a copy kept in the project's data/00_raw/downloads folder (the QGIS profile for an unsaved project), made before the layer. On 1.20.0 the layer read the temporary download that was deleted next, and in QGIS 4.2.2 on Linux it then read 0 of 3 features. A copy that cannot be made is now an error, not a success.
+- **WorldPop raster survives the lookup cache (R03):** the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
+- **Print layouts show the whole area (R02):** the main map is zoomed to its area after its frame has its final size and checked; a map that would still leave part out fails instead of reporting success. On 1.20.0 a Jordan-sized layer printed latitudes 29.52 to 33.04 of 29.19 to 33.37. The CRS and scale line now gives the scale the map prints at, also on A3.
 
 <a id="v1-20-0"></a>
 ## [1.20.0] — 2026-12-24 — Stable release 1.20.0. No breaking changes -- requires QGIS 4.2+. Built first for humanitarian aid operations, and the sum of the 1.20.0 release candidates 1 to 26 since 1.18.5, the last published release: flood, engineering and hydrology tools (screening models, never opened in HEC-RAS), OCHA, HDX, Copernicus emergency mapping and security data finders, reports and maps that state where their data came from, audit fixes so nothing is undone or overwritten without your confirmation, and many fixes from the smoke runs and the Windows crisis runs.
