@@ -136,7 +136,8 @@ class TestPinnedFetchWorks(unittest.TestCase):
         self.assertEqual(len(fake.calls), 1, "the name is looked up once, by the connection")
 
     def test_a_proxy_keeps_the_previous_path_because_the_proxy_resolves_names(self):
-        with patch.object(net, "proxy_in_use", return_value=True), \
+        # PLAN-121 (R30): only when the proxy's policy has been approved; without it the call is refused (tests/test_phase5_safe_defaults.py).
+        with patch.object(net, "proxy_in_use", return_value=True), patch.object(net, "proxy_policy_approved", return_value=True), \
                 patch.object(net, "_stream_open_once") as old_path, patch.object(net, "_pinned_open_once") as pinned:
             old_path.return_value.status = 200
             net.stream_following("https://example.org/x", timeout=5, pin_addresses=True)

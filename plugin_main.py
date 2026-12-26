@@ -383,6 +383,15 @@ class CartogenAi:
                 self.dock_widget.chat_tab_widget.cancel_active_task()
             except Exception as e:
                 log_event("cancel_active_task_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
+            # R34 (task list phase 5, register N26/N27): cancel and wait briefly for the agent task and any abandoned analysis, then drop the
+            # main-thread invoker, so no plugin task or Qt object keeps running after unload. Before, unload only asked the active task to stop.
+            try:
+                from cartogen_ai.core import _background_processing
+                from cartogen_ai.core.services import task_runner
+                task_runner.shutdown(wait_s=3.0)
+                _background_processing.shutdown(wait_s=3.0)
+            except Exception as e:
+                log_event("background_shutdown_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
             try:
                 self.iface.removeDockWidget(self.dock_widget)
                 self.dock_widget.deleteLater()

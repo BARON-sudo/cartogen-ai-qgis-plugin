@@ -86,6 +86,10 @@ SETTINGS_MODEL_SCRIPTS_ENABLED = "cartogen_ai/model_scripts_enabled"
 # R20 (task list phase 4, owner decision 2026-12-26: "A project with a protected layer"): in a project where any layer is RESTRICTED or SENSITIVE
 # (its own tag or through lineage), model scripts are off unless this is ticked. False (default) = off in such projects.
 SETTINGS_MODEL_SCRIPTS_IN_PROTECTED = "cartogen_ai/model_scripts_in_protected_projects"
+# Shown in Settings > Privacy. R30 (task list phase 5, register A10): behind a proxy the proxy resolves names, so a URL the model named cannot be pinned to the address
+# that was checked, and only the proxy's own policy keeps it from internal services. True = an administrator confirmed that the proxy refuses
+# internal and cloud-metadata addresses. False (default) = model-named downloads are refused while a proxy is in use.
+SETTINGS_PROXY_BLOCKS_INTERNAL = "cartogen_ai/proxy_blocks_internal_addresses"
 
 # Prompt Refiner Settings
 SETTINGS_PROMPT_REFINEMENT_ENABLED = "cartogen_ai/prompt_refinement_enabled"

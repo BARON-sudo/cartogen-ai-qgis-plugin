@@ -5790,6 +5790,115 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "invalid-protection-setting-blocks",
+  "feature": "A stored cloud protection mode that is not a known mode reads as Block, never Off (register R29: A08; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/models/egress_gate.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_phase5_safe_defaults.py::TestR29InvalidSettingFailsClosed::test_a_value_that_is_not_a_mode_reads_as_block_inside_qgis"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "proxy-needs-an-approved-policy",
+  "feature": "Behind a proxy, a download address the assistant named is refused until Settings records that the proxy blocks internal addresses (register R30: A10; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/net.py",
+   "src/cartogen_ai/core/ui/settings_dialog.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_phase5_safe_defaults.py::TestR30ProxyNeedsAnApprovedPolicy::test_a_model_named_url_behind_a_proxy_is_refused_without_the_policy"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "imagery-model-checked-by-checksum",
+  "feature": "The FastSAM model file is used only with its published size and SHA-256; anything else is removed (register R31: A11; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/imagery_extraction.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_phase5_safe_defaults.py::TestR31CheckpointChecksum::test_right_length_wrong_hash_is_rejected_and_nothing_is_cached"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "unload-stops-background-work",
+  "feature": "Unload cancels running and abandoned work, waits for it briefly and leaves no plugin task or invoker behind (register R34: N26, N27; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/_background_processing.py",
+   "src/cartogen_ai/core/services/task_runner.py",
+   "plugin_main.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_safe_defaults_live.py::TestShutdownStopsARealTask::test_an_abandoned_task_is_cancelled_and_waited_for"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "mcp-server-bounded",
+  "feature": "The local MCP server drops a silent client after 15 s and serves at most 8 connections at once (register R35: A12; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/mcp_server.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_phase5_safe_defaults.py::TestR35McpServerBounded::test_a_silent_client_is_dropped_and_the_cap_holds"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "image-export-quiet-and-checked",
+  "feature": "A PNG or JPEG layout export no longer logs the GDAL update-access error, and an empty file is a failure (register R33: A15, B3, B4; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/_image_export.py",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_safe_defaults_live.py::TestPngExportIsQuiet::test_no_update_access_error_and_the_file_is_checked"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "install-command-uses-qgis-python",
+  "feature": "The missing-package notice names QGIS's own Python, and constraints.txt caps every optional package (register R37: A14, B7; PLAN-121)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/infrastructure/deps.py",
+   "constraints.txt",
+   "docs/plans/PLAN-121-1.20.1-safe-defaults.md"
+  ],
+  "guards": [
+   "tests/test_phase5_safe_defaults.py::TestR37InstallCommand::test_qgis_python_not_qgis_bin"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C49-safe-defaults"
  }
 ]
 }

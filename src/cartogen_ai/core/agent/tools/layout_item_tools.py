@@ -523,7 +523,10 @@ def _write_layout_file(layout, kind, path, dpi, world_file, geopdf):
             settings.dpi = dpi
             if world_file:
                 settings.generateWorldFile = True
-            code = exporter.exportToImage(path, settings)
+            from ._image_export import export_image
+            code, problem = export_image(exporter, path, settings)        # R33: no GDAL update-access line; the file is checked
+            if code == QgsLayoutExporter.ExportResult.Success and problem:
+                return {"error": f"Export to '{path}' failed: {problem}."}
     except Exception as e:
         return {"error": f"export_layout failed: {e}"}
     if code != QgsLayoutExporter.ExportResult.Success:

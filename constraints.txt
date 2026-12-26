@@ -1,0 +1,16 @@
+# Upper bounds for Cartogen AI's optional packages (R37, task list phase 5; register A14, B7).
+# requirements.txt stays unpinned on purpose: QGIS shares one Python environment with every other plugin, and exact pins there fight
+# them. This file caps each package below its next major version (0.x packages below their next minor), so a manual or managed install
+# does not pull in an untested breaking release:
+#     python -m pip install -r requirements.txt -c constraints.txt
+# The CI test job installs with it. The versions the CI job last ran with (2026-12-26): requests 2.34.2, pypdf 7.4.2, python-docx 1.2.0,
+# openpyxl 3.1.5, pandas 3.1.2, ddgs 9.16.1, pdfplumber 0.11.11, matplotlib 3.11.2, folium 1.0.0.
+requests<3
+pypdf<8
+python-docx<2
+openpyxl<4
+pandas<4
+ddgs>=9.16.0,<10
+pdfplumber<0.12
+matplotlib<4
+folium<2

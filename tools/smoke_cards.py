@@ -32,6 +32,7 @@ HUMAN_IDS = {
     "C45-release-blockers": "it needs a restart of the computer, a 30-minute wait and a reopened project, which an agent run in one QGIS session cannot do (PLAN-117)",
     "C46-data-persistence": "it needs QGIS closed and reopened, a second project and a computer restart, which an agent run in one QGIS session cannot do (PLAN-118)",
     "C47-output-accuracy": "it needs a person to look at the printed PDFs (credits readable, atlas scale against the scale bar), which an agent run cannot judge (PLAN-119)",
+    "C49-safe-defaults": "it needs QGIS's settings editor and network options, a proxy and a plugin reload, which an agent run in the chat cannot do (PLAN-121)",
 }
 SLOW = re.compile(r"overpass|osm|download|geofabrik|worldpop|stac|sentinel|isochrone|service area|large|mirror", re.I)
 RESULT_FIELDS = ["row", "status", "note", "started", "finished", "seconds", "evidence_error"]

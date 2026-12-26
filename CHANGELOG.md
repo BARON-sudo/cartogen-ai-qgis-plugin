@@ -5,6 +5,19 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: safe defaults and background work for 1.20.1 (2026-12-26, PLAN-121, not released)
+
+Phase 5 of the 1.20.0 task list, stacked on the AI execution integrity changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **A broken protection setting blocks (R29):** a cloud protection mode that is not a known value now acts as Block, not Off.
+- **Proxies need a confirmed policy (R30):** behind a network proxy, a download address the assistant names is refused until you tick "Our proxy blocks internal addresses" in Settings > Privacy.
+- **The imagery model is checked (R31):** the FastSAM model file is used only with its published size and checksum.
+- **Nothing left running (R34):** unloading the plugin cancels and waits for running and abandoned work.
+- **MCP server limits (R35):** a client that sends nothing is dropped after 15 seconds, and at most 8 connections are served at once.
+- **Quiet image exports (R33):** PNG and JPEG layout exports no longer log "The PNG driver does not support update access", and an empty file is reported as a failure.
+- **Install command (R37):** the missing-package notice names QGIS's own Python instead of qgis-bin.exe; constraints.txt caps each optional package.
+- **Release checklist (R40):** docs/RELEASE_QA_MATRIX.md lists the twelve runs one release ZIP must pass.
+
 ## Unreleased: AI execution integrity for 1.20.1 (2026-12-26, PLAN-120, not released)
 
 Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

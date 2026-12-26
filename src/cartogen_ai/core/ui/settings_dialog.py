@@ -27,6 +27,7 @@ from ...infrastructure.settings_keys import (
     SETTINGS_EGRESS_GATE_STRICT as EGRESS_GATE_STRICT_KEY,
     SETTINGS_MODEL_SCRIPTS_ENABLED as MODEL_SCRIPTS_ENABLED_KEY,
     SETTINGS_MODEL_SCRIPTS_IN_PROTECTED as MODEL_SCRIPTS_IN_PROTECTED_KEY,
+    SETTINGS_PROXY_BLOCKS_INTERNAL as PROXY_BLOCKS_INTERNAL_KEY,
     SETTINGS_MAX_TOOL_ITERATIONS as MAX_TOOL_ITERATIONS_KEY,
     SETTINGS_MAX_TURN_TOKENS as MAX_TURN_TOKENS_KEY,
     SETTINGS_LAYOUT_MASTHEAD_COLOR as LAYOUT_MASTHEAD_COLOR_KEY,
@@ -379,6 +380,14 @@ class CartogenAiSettingsDialog(QDialog):
         self.model_scripts_protected_checkbox.setEnabled(self.model_scripts_checkbox.isChecked())
         self.model_scripts_checkbox.toggled.connect(self.model_scripts_protected_checkbox.setEnabled)
         egress_form.addRow("", self.model_scripts_protected_checkbox)
+        # R30: behind a proxy, a download address the assistant named is refused until this is ticked.
+        self.proxy_policy_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Our proxy blocks internal addresses"))
+        self.proxy_policy_checkbox.setChecked(str(self.settings.value(PROXY_BLOCKS_INTERNAL_KEY, False)).lower() in ("true", "1"))
+        self.proxy_policy_checkbox.setToolTip(
+            QCoreApplication.translate("CartogenAI", "Only matters when QGIS or the system uses a network proxy. Then the proxy, not Cartogen, decides "
+            "which machine a download address reaches, so a file address the assistant names is refused unless your administrator "
+            "confirms that the proxy refuses internal and cloud-metadata addresses. Tick it only with that confirmation."))
+        egress_form.addRow(QCoreApplication.translate("CartogenAI", "Network proxy:"), self.proxy_policy_checkbox)
         privacy_gate_col.addLayout(egress_form)
 
         # Decision 1 of docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md §7's six deployment
@@ -673,6 +682,7 @@ QPushButton#settingsCancelButton {{
         self.settings.setValue(EGRESS_GATE_STRICT_KEY, self.egress_gate_strict_checkbox.isChecked())
         self.settings.setValue(MODEL_SCRIPTS_ENABLED_KEY, self.model_scripts_checkbox.isChecked())
         self.settings.setValue(MODEL_SCRIPTS_IN_PROTECTED_KEY, self.model_scripts_protected_checkbox.isChecked())
+        self.settings.setValue(PROXY_BLOCKS_INTERNAL_KEY, self.proxy_policy_checkbox.isChecked())
         write_selection(self.settings, *self.persona_picker.selection())      # R1-2/R1-3: primary and secondary persona; also mirrors the old key
 
         super().accept()

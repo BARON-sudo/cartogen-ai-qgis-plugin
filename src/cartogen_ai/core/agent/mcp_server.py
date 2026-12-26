@@ -153,6 +153,40 @@ def run_allowed_tool(name, arguments, approve=None):
     return result if result is not None else {"error": "The tool returned nothing."}
 
 
+
+# R35 (task list phase 5, register A12): the local MCP server took a thread for every connection and waited on a silent client with no
+# deadline, so a local process could hold threads open without limit. Each read now has a deadline and at most MAX_CONNECTIONS are served at
+# once; one more is answered 503 and closed. Both values are judgements for one local client (an MCP host keeps one or two connections).
+READ_TIMEOUT_S = 15
+MAX_CONNECTIONS = 8
+
+
+class BoundedHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a cap on connections served at once (R35)."""
+
+    def __init__(self, *args, max_connections=MAX_CONNECTIONS, **kwargs):
+        self._slots = threading.BoundedSemaphore(max_connections)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            log_event("mcp_request", tag="MCP", status="refused", http_status=503)
+            with contextlib.suppress(OSError):
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
 class McpServer:
     """Start/stop wrapper. `run_on_main(func, arg)` must run `func(arg)` on the QGIS main thread and return its result (the plugin passes the existing
     dispatcher; tests pass a direct call). `call_tool(name, args)` defaults to run_allowed_tool."""
@@ -189,6 +223,7 @@ class McpServer:
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
             server_version = "CartogenMCP"
+            timeout = READ_TIMEOUT_S        # R35: a client that connects and never sends is dropped, not waited on forever
 
             def log_message(self, *args):           # the default writes request lines to stderr; the plugin logs metadata itself
                 return
@@ -271,7 +306,7 @@ class McpServer:
                 else:
                     self._json(200, reply)
 
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", self._port), Handler)
+        self._httpd = BoundedHTTPServer(("127.0.0.1", self._port), Handler)
         self._httpd.daemon_threads = True
         self._thread = threading.Thread(target=self._httpd.serve_forever, name="cartogen-mcp", daemon=True)
         self._thread.start()
