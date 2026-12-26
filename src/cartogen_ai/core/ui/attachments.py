@@ -103,9 +103,7 @@ def read_attached_file(path):
         with open(path, encoding="utf-8", errors="ignore") as f:
             return {"text": f.read(), "is_image": False}, None
     except ImportError as e:
-        return None, (
-            f"Required package missing: {e.name}. Run in OSGeo4W Shell: "
-            f"python -m pip install pypdf python-docx openpyxl pandas"
-        )
+        from ...infrastructure.deps import install_hint
+        return None, f"Required package missing: {e.name}. {install_hint(['pypdf', 'python-docx', 'openpyxl', 'pandas'])}, then restart QGIS."     # V7
     except Exception as e:
         return None, f"Error: {e}"

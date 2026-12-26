@@ -88,22 +88,36 @@ def verify_dependencies() -> dict:
     }
 
 
-def get_dependency_warning_message() -> str:
+def where_to_run(platform=None):
+    """V7 (task list phase 6, register A22): the place to run an install command on this platform. Windows has the OSGeo4W Shell; Linux and
+    macOS have a terminal, and the command itself names QGIS's own Python (qgis_python). Pure."""
+    platform = platform or sys.platform
+    if platform.startswith("win"):
+        return "the **OSGeo4W Shell** (Start menu, under QGIS)"
+    if platform == "darwin":
+        return "the **Terminal** app"
+    return "a terminal"
+
+
+def install_hint(packages, platform=None):
+    """One line: where to run what, for `packages`. Pure apart from qgis_python's file checks."""
+    return f"Run in {where_to_run(platform)}: `{qgis_python()} -m pip install {' '.join(packages)}`"
+
+
+def get_dependency_warning_message(platform=None) -> str:
     """Generates user-friendly message instructions for missing packages.
     Graceful-failure by design (see module docstring) -- this plugin never
-    runs pip itself."""
+    runs pip itself.
+
+    V3 (task list phase 6, register A18): the notice filled most of a narrow panel. It is now three short lines, and the panel shows it in a
+    box that can be closed. V7: the steps fit the platform, with no OSGeo4W Shell on Linux or macOS and no Plugin Reloader (which most
+    people do not have): restarting QGIS is what loads a new package."""
     info = verify_dependencies()
     if info["all_installed"]:
         return ""
-
-    missing_str = ", ".join(info["missing_packages"])
     return (
-        f"⚠️ **Optional packages missing:** {missing_str}\n\n"
-        "These enable document parsing (PDF, Word, Excel), web search, chart/dashboard generation, "
-        "and PDF table extraction -- the rest of the plugin works fine without them.\n\n"
-        "If you have the **qpip** plugin installed, it should have already offered to install "
-        "these from this plugin's `requirements.txt`.\n\n"
-        "Otherwise, run this command in the **OSGeo4W Shell**:\n\n"
-        f"`{info['install_command']}`\n\n"
-        "After running, reload the plugin (Plugins → Plugin Reloader)!"
+        f"**Optional packages missing:** {', '.join(info['missing_packages'])} (documents, web search, charts and dashboards; the rest works).\n\n"
+        "The **qpip** plugin installs them from requirements.txt. Without it: "
+        f"{install_hint(info['missing_packages'], platform)[0].lower()}{install_hint(info['missing_packages'], platform)[1:]}\n\n"
+        "Then restart QGIS."
     )

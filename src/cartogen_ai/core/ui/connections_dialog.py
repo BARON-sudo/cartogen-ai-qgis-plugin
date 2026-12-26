@@ -136,7 +136,7 @@ class CartogenAiConnectionsDialog(QDialog):
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(16, 12, 16, 4)
         self.summary_label = QLabel()
-        self.summary_label.setStyleSheet("font-size: 13px; font-weight: 600;")
+        self.summary_label.setStyleSheet("font-size: 10pt; font-weight: 600;")
         header_layout.addWidget(self.summary_label, 1)
         self.account_button = QPushButton(QCoreApplication.translate("CartogenAI", "Manage account"))
         self.account_button.setObjectName("secondaryButton")
@@ -147,7 +147,7 @@ class CartogenAiConnectionsDialog(QDialog):
         outer_layout.addWidget(header)
 
         data_note = QLabel(QCoreApplication.translate("CartogenAI", "Chat text and any layer or attribute data a tool surfaces go to the connection in use."))
-        data_note.setStyleSheet("color: gray; font-size: 11px;")
+        data_note.setStyleSheet("color: gray; font-size: 8pt;")
         data_note.setContentsMargins(16, 0, 16, 8)
         data_note.setToolTip(
             QCoreApplication.translate("CartogenAI", "Ollama stays on this computer; a CLI login sends it to that CLI's vendor. A provider's Data Processing Addendum link is a "
@@ -177,7 +177,7 @@ class CartogenAiConnectionsDialog(QDialog):
         self.experimental_cli_checkbox.toggled.connect(self._on_cli_ack_toggled)
         left_col.addWidget(self.experimental_cli_checkbox)
         legend = QLabel(f"{_MARKS['verified']} ready or checked    {_MARKS['set']} set    {_MARKS['unset']} not set")
-        legend.setStyleSheet("color: gray; font-size: 11px;")
+        legend.setStyleSheet("color: gray; font-size: 8pt;")
         left_col.addWidget(legend)
         body.addWidget(left)
 
@@ -219,7 +219,7 @@ class CartogenAiConnectionsDialog(QDialog):
 
         self.fetch_status_label = QLabel(QCoreApplication.translate("CartogenAI", "Model lists refresh automatically when you leave an API key field."))
         self.fetch_status_label.setObjectName("secondaryLabel")
-        self.fetch_status_label.setStyleSheet("color: gray; font-size: 11px;")
+        self.fetch_status_label.setStyleSheet("color: gray; font-size: 8pt;")
         self.fetch_status_label.setWordWrap(True)
         self.fetch_status_label.setContentsMargins(16, 6, 16, 0)
         outer_layout.addWidget(self.fetch_status_label)
@@ -258,7 +258,7 @@ QPushButton#primaryAction:disabled {{
 }}
 QPushButton#settingsOkButton, QPushButton#settingsCancelButton {{
     padding: 5px 16px;
-    font-size: 12px;
+    font-size: 9pt;
     border-radius: 4px;
 }}
 QPushButton#settingsOkButton {{
@@ -284,9 +284,10 @@ QPushButton#settingsCancelButton {{
         col.setSpacing(6)
         title_row = QHBoxLayout()
         title = QLabel(entry["provider_label"])
-        title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        title.setStyleSheet("font-size: 11pt; font-weight: 700;")
         in_use = QLabel(QCoreApplication.translate("CartogenAI", "\u2713 In use"))
-        in_use.setStyleSheet("font-size: 12px; font-weight: 700; color: #1c7a4d;")
+        from .chat_formatting import readable_colour
+        in_use.setStyleSheet(f"font-size: 9pt; font-weight: 700; color: {readable_colour('#1c7a4d', extract_theme_palette())};")      # V4
         title_row.addWidget(title)
         title_row.addWidget(in_use)
         title_row.addStretch(1)
@@ -294,7 +295,7 @@ QPushButton#settingsCancelButton {{
         col.addLayout(title_row)
         where = QLabel(_GROUP_TITLES[group])
         where.setWordWrap(True)
-        where.setStyleSheet("color: gray; font-size: 11px;")
+        where.setStyleSheet("color: gray; font-size: 8pt;")
         col.addWidget(where)
         use_row = QHBoxLayout()
         use_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Use this connection"))
@@ -314,7 +315,7 @@ QPushButton#settingsCancelButton {{
             detect_row = QHBoxLayout()
             detect_label = QLabel(QCoreApplication.translate("CartogenAI", "Looking..."))
             detect_label.setWordWrap(True)
-            detect_label.setStyleSheet("font-size: 12px; font-weight: 600;")
+            detect_label.setStyleSheet("font-size: 9pt; font-weight: 600;")
             self._detect_labels[pv] = detect_label
             detect_row.addWidget(detect_label, 1)
             detect_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Detect again"))
@@ -327,7 +328,7 @@ QPushButton#settingsCancelButton {{
             col.addLayout(detect_row)
             step_detail = QLabel("")
             step_detail.setWordWrap(True)
-            step_detail.setStyleSheet("color: gray; font-size: 11px;")
+            step_detail.setStyleSheet("color: gray; font-size: 8pt;")
             step_detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self._step_details[pv] = step_detail
             col.addWidget(step_detail)
@@ -371,13 +372,13 @@ QPushButton#settingsCancelButton {{
         if page_note:
             note_label = QLabel(page_note)
             note_label.setWordWrap(True)
-            note_label.setStyleSheet("color: gray; font-size: 11px;")
+            note_label.setStyleSheet("color: gray; font-size: 8pt;")
             page_form.addRow("", note_label)
 
         if is_setting:
             status_label = QLabel(self._cli_quick_status(pv, key_edit.text()))
             status_label.setWordWrap(True)
-            status_label.setStyleSheet("font-size: 11px;")
+            status_label.setStyleSheet("font-size: 8pt;")
             self._cli_status_labels[pv] = status_label
             page_form.addRow("", status_label)
             button_row = QHBoxLayout()
@@ -418,7 +419,7 @@ QPushButton#settingsCancelButton {{
             page_form.addRow("", test_holder)
             api_status = QLabel("")
             api_status.setWordWrap(True)
-            api_status.setStyleSheet("font-size: 11px;")
+            api_status.setStyleSheet("font-size: 8pt;")
             self._api_status_labels[pv] = api_status
             page_form.addRow("", api_status)
 
@@ -426,7 +427,7 @@ QPushButton#settingsCancelButton {{
         if key_help_url:
             help_label = QLabel(f'<a href="{key_help_url}">Get a key \u2192</a>')
             help_label.setOpenExternalLinks(True)
-            help_label.setStyleSheet("color: gray; font-size: 11px;")
+            help_label.setStyleSheet("color: gray; font-size: 8pt;")
             page_form.addRow("", help_label)
 
         # GDPR review (docs/GDPR_COMPLIANCE_REVIEW.docx) finding F4: the deploying organisation needs its own Data Processing Agreement
@@ -436,7 +437,7 @@ QPushButton#settingsCancelButton {{
             dpa_label_text = entry.get("dpa_label", "Data Processing Agreement")
             dpa_label = QLabel(f'<a href="{dpa_url}">{dpa_label_text} \u2192</a>')
             dpa_label.setOpenExternalLinks(True)
-            dpa_label.setStyleSheet("color: gray; font-size: 11px;")
+            dpa_label.setStyleSheet("color: gray; font-size: 8pt;")
             dpa_label.setWordWrap(True)
             page_form.addRow("", dpa_label)
 
@@ -476,12 +477,12 @@ QPushButton#settingsCancelButton {{
         col.setContentsMargins(0, 0, 4, 0)
         col.setSpacing(6)
         title = QLabel(QCoreApplication.translate("CartogenAI", "NASA FIRMS (active fires)"))
-        title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        title.setStyleSheet("font-size: 11pt; font-weight: 700;")
         col.addWidget(title)
         note = QLabel(QCoreApplication.translate("CartogenAI", "A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire "
                       "monitoring; every other tool works without it."))
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 11px;")
+        note.setStyleSheet("color: gray; font-size: 8pt;")
         col.addWidget(note)
         form = QFormLayout()
         form.setContentsMargins(0, 8, 0, 2)
@@ -495,7 +496,7 @@ QPushButton#settingsCancelButton {{
         col.addLayout(form)
         help_label = QLabel(QCoreApplication.translate("CartogenAI", '<a href="https://firms.modaps.eosdis.nasa.gov/api/area/">Get a free key \u2192</a>'))
         help_label.setOpenExternalLinks(True)
-        help_label.setStyleSheet("color: gray; font-size: 11px;")
+        help_label.setStyleSheet("color: gray; font-size: 8pt;")
         col.addWidget(help_label)
         col.addStretch(1)
         return page

@@ -538,7 +538,7 @@ def apply_osm_credit_note(final_text, credit_lines):
         return final_text
     if _names_osm_credit(final_text):
         return final_text
-    return (final_text or "") + "\n\n\U0001F4CC Data credit (required by the ODbL licence of this OpenStreetMap data): " + " ".join(credit_lines)
+    return (final_text or "") + "\n\nData credit (required by the ODbL licence of this OpenStreetMap data): " + " ".join(credit_lines)
 
 
 

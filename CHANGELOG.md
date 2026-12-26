@@ -5,6 +5,19 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: readable panel and setup steps for 1.20.1 (2026-12-26, PLAN-122, not released)
+
+Phase 6 of the 1.20.0 task list, stacked on the safe defaults changes below. The panel rebuild (phase 7) is separate. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Text follows screen scaling (V9):** every text size in the panel is in points, not pixels.
+- **Readable colours (V4):** timestamps, muted text and the coloured labels in Settings and Connections are held to a 4.5:1 contrast in light and dark themes.
+- **Arabic reads right to left (V10):** a message that is mostly Arabic or Hebrew is laid out from the right.
+- **Input and provider (V1, V2):** the input box grows with what you type, has a short hint on a narrow panel, and the provider list's tooltip names the model in use.
+- **No empty boxes (V5):** colour emoji are gone from the panel's own text, so nothing shows as a box on Linux.
+- **Screen readers (V6):** every button and field in the plugin's windows has a name, including the icon-only header buttons.
+- **Setup steps for your platform (V3, V7):** the missing-package notice is three lines, names the OSGeo4W Shell on Windows and a terminal elsewhere, says to restart QGIS, and is shown once until the missing set changes.
+- **Defaults table (R41):** SECURITY.md lists the security-relevant defaults, read from the code and checked by a test.
+
 ## Unreleased: safe defaults and background work for 1.20.1 (2026-12-26, PLAN-121, not released)
 
 Phase 5 of the 1.20.0 task list, stacked on the AI execution integrity changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

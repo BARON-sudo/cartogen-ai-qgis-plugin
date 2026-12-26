@@ -90,6 +90,8 @@ SETTINGS_MODEL_SCRIPTS_IN_PROTECTED = "cartogen_ai/model_scripts_in_protected_pr
 # that was checked, and only the proxy's own policy keeps it from internal services. True = an administrator confirmed that the proxy refuses
 # internal and cloud-metadata addresses. False (default) = model-named downloads are refused while a proxy is in use.
 SETTINGS_PROXY_BLOCKS_INTERNAL = "cartogen_ai/proxy_blocks_internal_addresses"
+# V3 (task list phase 6): the set of missing optional packages the notice was last shown for, so it is shown once per set.
+SETTINGS_DEP_NOTICE_SEEN = "cartogen_ai/dependency_notice_seen"
 
 # Prompt Refiner Settings
 SETTINGS_PROMPT_REFINEMENT_ENABLED = "cartogen_ai/prompt_refinement_enabled"

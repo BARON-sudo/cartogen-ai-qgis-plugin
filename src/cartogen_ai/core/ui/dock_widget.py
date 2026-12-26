@@ -26,7 +26,7 @@ since the split; see docs/RELEASE_SMOKE_TEST.md before shipping)."""
 from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QComboBox,
+    QPushButton, QComboBox, QSizePolicy,
 )
 from qgis.core import QgsSettings
 from ...infrastructure.settings_keys import SETTINGS_PROVIDER, normalize_provider
@@ -60,6 +60,8 @@ class CartogenAiDockWidget(QDockWidget):
         self._agent_provider = agent_provider
 
         self.init_ui()
+        from .accessibility import name_controls
+        name_controls(self)          # V6: every control of the panel, the chat area included, has an accessible name
 
         # Connected after init_ui() so chat_tab_widget (and its plan_strip) exist.
         self.receiveMessageSignal.connect(self.chat_tab_widget._add_message)
@@ -108,6 +110,9 @@ class CartogenAiDockWidget(QDockWidget):
         self.provider_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.provider_combo.setMinimumContentsLength(8)
         self.provider_combo.setMinimumWidth(self._HEADER_COMBO_MIN_WIDTH)
+        # V1: the selector takes the row's spare width, so the full provider name shows when there is room.
+        self.provider_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._refresh_provider_tooltip()
         spacing = header_layout.spacing() if header_layout.spacing() >= 0 else 6
         # what the row needs when every label is shown, measured once with the labels on
         self._header_full_width = (title.sizeHint().width() + self.provider_combo.sizeHint().width() + sum(b.sizeHint().width() for b in buttons)
@@ -166,7 +171,7 @@ class CartogenAiDockWidget(QDockWidget):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel(QCoreApplication.translate("CartogenAI", "<b>🗺️ Cartogen AI</b>"))
+        title = QLabel(QCoreApplication.translate("CartogenAI", "<b>Cartogen AI</b>"))
 
         # Quick provider switcher — lets you jump providers (e.g. after hitting a rate
         # limit) without opening the full Settings dialog each time.
@@ -220,6 +225,10 @@ class CartogenAiDockWidget(QDockWidget):
         header_layout.addWidget(self.settings_btn)
         main_layout.addLayout(header_layout)
         self._init_responsive_header(title, header_layout)
+        self.memory_btn.setAccessibleName(self._header_labels[self.memory_btn].strip())       # V6: the label goes when the panel is narrow
+        self.sensitivity_btn.setAccessibleName(self._header_labels[self.sensitivity_btn].strip())
+        self.settings_btn.setAccessibleName(self._header_labels[self.settings_btn].strip())
+        self.provider_combo.setAccessibleName(QCoreApplication.translate("CartogenAI", "AI provider"))
 
         # Broadsheet redesign Phase 1 (mockup 1k, "no tabs, one scroll"): ChatTabWidget is
         # now the dock's single continuous-scroll content, not one of two QTabWidget tabs.
@@ -252,6 +261,22 @@ class CartogenAiDockWidget(QDockWidget):
         the previous project's conversation."""
         self.chat_tab_widget.refresh_chat_for_project_change()
 
+    @staticmethod
+    def provider_model_key(provider):
+        """The settings key that holds `provider`'s model, or None. Pure."""
+        return f"cartogen_ai/{provider}_model" if provider else None
+
+    def _refresh_provider_tooltip(self):
+        """V1 (task list phase 6, register A18): the selector is cut at narrow widths, so its tooltip and accessible description name the
+        full provider and the model in use."""
+        provider, label = self.provider_combo.currentData(), self.provider_combo.currentText()
+        key = self.provider_model_key(provider)
+        model = str(QgsSettings().value(key, "") or "") if key else ""
+        tip = (QCoreApplication.translate("CartogenAI", "Provider: {provider}. Model: {model}.").format(provider=label, model=model) if model
+               else QCoreApplication.translate("CartogenAI", "Provider: {provider}. Model: the provider's default.").format(provider=label))
+        self.provider_combo.setToolTip(tip)
+        self.provider_combo.setAccessibleDescription(tip)
+
     def _on_provider_switch(self, index):
         provider_value = self.provider_combo.currentData()
         provider_label = self.provider_combo.currentText()
@@ -263,7 +288,8 @@ class CartogenAiDockWidget(QDockWidget):
                 self._agent_provider()
             except Exception as e:
                 log_event("agent_refresh_after_provider_switch_failed", tag="DockWidget", error_class=type(e).__name__, error=True)
-        self.receiveMessageSignal.emit("ai", f"🔀 Switched active provider to **{provider_label}**.")
+        self._refresh_provider_tooltip()
+        self.receiveMessageSignal.emit("ai", f"Switched active provider to **{provider_label}**.")
 
     def open_memory(self):
         """Broadsheet redesign Phase 1, mockup state 1o: Project Notes & Memory as its own

@@ -41,7 +41,7 @@ from ..logger import log_event, log_warning
 from . import reply_vocab
 from .chat_formatting import (
     render_markdown, _clock_time, now_iso, escape_plain_text, summarize_tool_result, render_tool_steps_toggle_html,
-    format_send_error,
+    format_send_error, text_direction,
 )
 from .theme import theme_colors, extract_theme_palette
 from .icons import themed_icon
@@ -75,6 +75,40 @@ class ChatInputEdit(QTextEdit):
         # stop_btn) was reachable by Tab at all. setTabChangesFocus is Qt's own built-in
         # switch for exactly this case -- no custom key handling needed.
         self.setTabChangesFocus(True)
+        # V2 (task list phase 6, register A18): the box was a fixed 55 px, and its hint was cut at narrow widths. It now grows with its text up
+        # to MAX_HEIGHT, and the default hint has a short form for a narrow panel.
+        self._requested_placeholder = ""
+        self.setMinimumHeight(self.MIN_HEIGHT)
+        self.setFixedHeight(self.MIN_HEIGHT)
+        self.textChanged.connect(self._fit_height)
+
+    MIN_HEIGHT = 55
+    MAX_HEIGHT = 160
+    NARROW_WIDTH = 420
+
+    @staticmethod
+    def long_hint():
+        return QCoreApplication.translate("CartogenAI", "Ask me anything about your layers... (Enter to send, Shift+Enter for new line)")
+
+    @staticmethod
+    def short_hint():
+        return QCoreApplication.translate("CartogenAI", "Ask about your layers (Enter sends)")
+
+    def setPlaceholderText(self, text):  # noqa: N802 (Qt override)
+        """The long default hint becomes the short one while the box is narrower than NARROW_WIDTH; any other hint is shown as given."""
+        self._requested_placeholder = text
+        shown = self.short_hint() if text == self.long_hint() and 0 < self.width() < self.NARROW_WIDTH else text
+        super().setPlaceholderText(shown)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._requested_placeholder:
+            self.setPlaceholderText(self._requested_placeholder)
+        self._fit_height()
+
+    def _fit_height(self):
+        doc_height = int(self.document().size().height()) + 2 * self.frameWidth() + 6
+        self.setFixedHeight(max(self.MIN_HEIGHT, min(self.MAX_HEIGHT, doc_height)))
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
@@ -260,14 +294,14 @@ class ChatTabWidget(QWidget):
             failed = outcome != "succeeded"
             agent.task_manager.update_task(task_id, "FAILED" if failed else "DONE",
                                            f"Executed `{pending_tool}`: {exec_res}")
-            heading = {"succeeded": "✅ **Confirmed & executed", "partial": "⚠️ **Confirmed, but only part of it was applied",
-                       "pending": "⏸️ **Confirmed, but it is still waiting"}.get(outcome, "⚠️ **Confirmed, but it failed")
+            heading = {"succeeded": "**Confirmed & executed", "partial": "**Confirmed, but only part of it was applied",
+                       "pending": "**Confirmed, but it is still waiting"}.get(outcome, "**Confirmed, but it failed")
             self._dock.receiveMessageSignal.emit("ai", f"{heading} (Task {task_id}, `{pending_tool}`):** {readable}")
             self._continue_request_after_confirmation(failed, pending_tool, readable, task.get("origin_request"))
         else:
             agent.task_manager.update_task(task_id, "FAILED", "Cancelled by User")
             self._dock.receiveMessageSignal.emit(
-                "ai", f"❌ **Cancelled Task {task_id}:** {task.get('description')}")
+                "ai", f"**Cancelled Task {task_id}:** {task.get('description')}")
 
     def _continue_request_after_confirmation(self, failed, tool_name, summary, original=None):
         """After a confirmed step succeeded, resumes the user's original request once if it asked for more than that step.
@@ -352,6 +386,7 @@ class ChatTabWidget(QWidget):
         chat_layout.setContentsMargins(4, 4, 4, 4)
 
         self.chat_browser = QTextBrowser()
+        self.chat_browser.setAccessibleName(QCoreApplication.translate("CartogenAI", "Conversation"))      # V6
         # openExternalLinks=False is REQUIRED so Qt's anchorClicked signal fires for custom
         # schemes like cartogen:// (Qt specification: openExternalLinks=True suppresses anchorClicked
         # for non-empty schemes and hands them to QDesktopServices). Real http(s) and file links
@@ -368,7 +403,7 @@ class ChatTabWidget(QWidget):
         chat_layout.addWidget(self.chat_browser)
 
         self.status_label = QLabel("")
-        self.status_label.setStyleSheet("color: gray; font-size: 11px;")
+        self.status_label.setStyleSheet("color: gray; font-size: 8pt;")
         chat_layout.addWidget(self.status_label)
 
         # Session token usage indicator (docs/archive/ENGINEERING_PRODUCT_UX_REVIEW_2026-08-20.md
@@ -380,7 +415,7 @@ class ChatTabWidget(QWidget):
         # CartogenAi.get_session_usage_text()'s docstring for why nothing is shown before
         # that instead of a misleading "0 tokens".
         self.usage_label = QLabel("")
-        self.usage_label.setStyleSheet("color: gray; font-size: 10px;")
+        self.usage_label.setStyleSheet("color: gray; font-size: 7.5pt;")
         self.usage_label.setToolTip(
             QCoreApplication.translate("CartogenAI", "Approximate token usage for this session, from provider-reported counts. "
             "Not shown for providers/models that don't report usage. \"Served from cache\" "
@@ -490,10 +525,9 @@ class ChatTabWidget(QWidget):
             "Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel."))
 
         self.input_edit = ChatInputEdit()
-        self.input_edit.setFixedHeight(55)
         # Saved so _ask_requirement_in_chat can swap in a reply-specific hint
-        # and restore this exact wording afterward.
-        self._default_input_placeholder = "Ask me anything about your layers... (Enter to send, Shift+Enter for new line)"
+        # and restore this exact wording afterward. V2: translatable, with a short form on a narrow panel (ChatInputEdit).
+        self._default_input_placeholder = ChatInputEdit.long_hint()
         self.input_edit.setPlaceholderText(self._default_input_placeholder)
         self.input_edit.sendRequested.connect(self.send_message)
 
@@ -573,7 +607,7 @@ class ChatTabWidget(QWidget):
             # message uses, since this is the one message that needs to bypass render_markdown.
             from .chat_formatting import render_welcome_html
             welcome_html = render_welcome_html(
-                intro="Your spatial analysis assistant for humanitarian GIS 🗺️. What are we working on?",
+                intro="Your spatial analysis assistant for humanitarian GIS . What are we working on?",
                 capabilities=[
                     ("Monitor", "Real-time GDACS alerts, flood extents, earthquake footprints."),
                     ("Ingest", "HDX/OCHA boundaries, OSM infrastructure, satellite basemaps."),
@@ -591,8 +625,22 @@ class ChatTabWidget(QWidget):
         if missing_key_msg:
             self._dock.receiveMessageSignal.emit("ai", missing_key_msg)
 
-        if self._dep_warning:
+        if self._dep_warning and not self._dep_notice_already_shown():
             self._dock.receiveMessageSignal.emit("ai", self._dep_warning)
+
+    def _dep_notice_already_shown(self):
+        """V3 (task list phase 6, register A18): the missing-package notice is shown once for a given set of missing packages, not on every
+        welcome; a different set (one installed, another missing) shows it again. Recorded in the profile."""
+        from qgis.core import QgsSettings
+
+        from ...infrastructure.deps import verify_dependencies
+        from ...infrastructure.settings_keys import SETTINGS_DEP_NOTICE_SEEN
+        missing = ",".join(sorted(verify_dependencies()["missing_packages"]))
+        settings = QgsSettings()
+        if str(settings.value(SETTINGS_DEP_NOTICE_SEEN, "")) == missing:
+            return True
+        settings.setValue(SETTINGS_DEP_NOTICE_SEEN, missing)
+        return False
 
     def refresh_chat_for_project_change(self):
         """Called by CartogenAi (see plugin_main.py) via the dock when QgsProject fires
@@ -665,10 +713,11 @@ class ChatTabWidget(QWidget):
             accent_border = colors["accent"]  # the one place this UI spends its brand-color boldness
         else:
             body = _raw_html if _raw_html is not None else render_markdown(text, colors)
-            label, align = "🗺️ Cartogen", "left"
+            label, align = "Cartogen", "left"
             bg = colors["agent_bg"]
             accent_border = colors["border"]  # stays quiet -- no accent on the agent's own side
 
+        direction = text_direction(text if _raw_html is None else "")       # V10: Arabic text lays out right to left
         # border="0" cellspacing="0" cellpadding="0" on the OUTER (alignment-only) table --
         # real bug, found from a live user report with screenshots (UI real-session-feedback
         # fixes, 2026-09-12): without this, Qt's rich-text engine drew its own default table
@@ -700,10 +749,10 @@ class ChatTabWidget(QWidget):
         <td style="background-color:{bg};padding:8px 12px;
             border-top:1px solid {colors['border']};border-right:1px solid {colors['border']};
             border-bottom:1px solid {colors['border']};">
-        <div style="font-size:11px;font-weight:bold;color:{colors['text']};margin-bottom:3px;">
+        <div style="font-size:8pt;font-weight:bold;color:{colors['text']};margin-bottom:3px;">
             {label} <span style="font-weight:normal;color:{colors['subtle']};">&middot; {timestamp}</span>
         </div>
-        <div style="color:{colors['text']};font-size:13px;">{body}</div>
+        <div dir="{direction}" align="{'right' if direction == 'rtl' else 'left'}" style="color:{colors['text']};font-size:10pt;">{body}</div>
         </td></tr></table>
         </td></tr></table>
         """
@@ -986,11 +1035,11 @@ class ChatTabWidget(QWidget):
                 cnt = res.get("feature_count", "all")
                 path = res.get("output_path", "")
                 self._dock.receiveMessageSignal.emit(
-                    "ai", f"✅ **Exported {layer_name}:** Saved {cnt} feature(s) to `{path}`"
+                    "ai", f"**Exported {layer_name}:** Saved {cnt} feature(s) to `{path}`"
                 )
             else:
                 err = res.get("error", "Export failed")
-                self._dock.receiveMessageSignal.emit("ai", f"❌ **Export Error:** {err}")
+                self._dock.receiveMessageSignal.emit("ai", f"**Export Error:** {err}")
             return
 
         if kind == "zoom":
@@ -1008,7 +1057,7 @@ class ChatTabWidget(QWidget):
             if res.get("success"):
                 self._dock.statusSignal.emit(f"Applied {rep_id} to {layer_name}")
                 self._dock.receiveMessageSignal.emit(
-                    "ai", f"🎨 **Applied Representation:** Configured `{rep_id}` on `{layer_name}`."
+                    "ai", f"**Applied Representation:** Configured `{rep_id}` on `{layer_name}`."
                 )
                 with contextlib.suppress(Exception):
                     from qgis.utils import iface
@@ -1016,7 +1065,7 @@ class ChatTabWidget(QWidget):
                         iface.mapCanvas().refresh()
             else:
                 err = res.get("error", "Failed to apply representation")
-                self._dock.receiveMessageSignal.emit("ai", f"❌ **Style Error:** {err}")
+                self._dock.receiveMessageSignal.emit("ai", f"**Style Error:** {err}")
             return
 
         if kind == "prompt":
@@ -1041,11 +1090,11 @@ class ChatTabWidget(QWidget):
             cnt = res.get("feature_count", "all")
             path = res.get("output_path", "")
             self._dock.receiveMessageSignal.emit(
-                "ai", f"✅ **Exported {layer_name}:** Saved {cnt} feature(s) to `{path}`"
+                "ai", f"**Exported {layer_name}:** Saved {cnt} feature(s) to `{path}`"
             )
         else:
             err = res.get("error", "Export failed")
-            self._dock.receiveMessageSignal.emit("ai", f"❌ **Export Error:** {err}")
+            self._dock.receiveMessageSignal.emit("ai", f"**Export Error:** {err}")
 
     def _stage_prompt(self, source, text):
         """Puts `text` in the input box (never sends it) and remembers where it came from, so the "You" message that follows can say so in the log."""
@@ -1581,8 +1630,8 @@ class ChatTabWidget(QWidget):
             size_text = f"{round(size / 1e6)} MB" if size else "of unknown size"
             lines.append("The OpenStreetMap extract for **{}** is **{}**.".format(region["name"], size_text))
         lines.append(
-            f"[\U0001F4E5 Download local data](cartogen://action/{download_id})  "
-            f"[\U0001F310 Continue online](cartogen://action/{online_id})"
+            f"[Download local data](cartogen://action/{download_id})  "
+            f"[Continue online](cartogen://action/{online_id})"
         )
         self._awaiting_local_data_reply = True
         self.input_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Reply download or online, or use the buttons above..."))

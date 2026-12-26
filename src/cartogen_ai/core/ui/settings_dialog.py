@@ -15,7 +15,7 @@ from ..models.model_view import SCHEMA_DISCLOSURE
 from ..personas.selection import write_selection
 from ..services.prompt_refiner import PROMPT_REFINEMENT_ENABLED_KEY, PROMPT_PREVIEW_ENABLED_KEY, get_persona_selection
 from .persona_picker import PersonaPicker
-from .chat_formatting import build_dock_stylesheet, BRAND_TEAL
+from .chat_formatting import build_dock_stylesheet, readable_colour, BRAND_TEAL
 from ...infrastructure.settings_keys import (
     SETTINGS_API_TRACE_ENABLED,
     SETTINGS_EVIDENCE_ENABLED,
@@ -105,7 +105,7 @@ class CartogenAiSettingsDialog(QDialog):
         connection_row = QHBoxLayout()
         self.connection_summary_label = QLabel()
         self.connection_summary_label.setWordWrap(True)
-        self.connection_summary_label.setStyleSheet("font-size: 12px;")
+        self.connection_summary_label.setStyleSheet("font-size: 9pt;")
         connection_row.addWidget(self.connection_summary_label, 1)
         self.open_connections_button = QPushButton(QCoreApplication.translate("CartogenAI", "Connections…"))
         self.open_connections_button.setToolTip(QCoreApplication.translate("CartogenAI", "API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex."))
@@ -404,13 +404,13 @@ class CartogenAiSettingsDialog(QDialog):
             "whether your deployment's DPIA is complete, so it is not switched automatically.")
         )
         egress_recommendation.setWordWrap(True)
-        egress_recommendation.setStyleSheet("color: gray; font-size: 11px;")
+        egress_recommendation.setStyleSheet("color: gray; font-size: 8pt;")
         privacy_gate_col.addWidget(egress_recommendation)
 
         # #93: what the setting does NOT hide, stated where the setting is.
         schema_disclosure = QLabel(SCHEMA_DISCLOSURE)
         schema_disclosure.setWordWrap(True)
-        schema_disclosure.setStyleSheet("color: gray; font-size: 11px;")
+        schema_disclosure.setStyleSheet("color: gray; font-size: 8pt;")
         privacy_gate_col.addWidget(schema_disclosure)
 
         self.egress_gate_strict_checkbox = QCheckBox(
@@ -511,7 +511,7 @@ class CartogenAiSettingsDialog(QDialog):
         self.setStyleSheet(build_dock_stylesheet(_extract_theme_palette()) + f"""
 QPushButton#settingsOkButton, QPushButton#settingsCancelButton {{
     padding: 5px 16px;
-    font-size: 12px;
+    font-size: 9pt;
     border-radius: 4px;
 }}
 QPushButton#settingsOkButton {{
@@ -553,7 +553,7 @@ QPushButton#settingsCancelButton {{
         """A one-line, grey description under a section heading, saying what the section governs."""
         note = QLabel(text)
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 11px;")
+        note.setStyleSheet("color: gray; font-size: 8pt;")
         return note
 
     def _collapsible(self, title, content_layout, expanded=False):
@@ -568,7 +568,7 @@ QPushButton#settingsCancelButton {{
         toggle.setChecked(expanded)
         toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
-        toggle.setStyleSheet("QToolButton { border: none; font-weight: 600; font-size: 12px; }")
+        toggle.setStyleSheet("QToolButton { border: none; font-weight: 600; font-size: 9pt; }")
         body = QWidget()
         body.setLayout(content_layout)
         body.setVisible(expanded)
@@ -595,11 +595,11 @@ QPushButton#settingsCancelButton {{
         row_layout.setSpacing(8)
         no_label = QLabel(number)
         no_label.setStyleSheet(
-            "color: #a3255a; font-weight: 700; font-size: 13px; "
+            f"color: {readable_colour('#a3255a', _extract_theme_palette())}; font-weight: 700; font-size: 10pt; "      # V4
             "font-family: Georgia, 'Times New Roman', serif;"
         )
         title_label = QLabel(title)
-        title_label.setStyleSheet("font-weight: 700; font-size: 12.5px;")
+        title_label.setStyleSheet("font-weight: 700; font-size: 9.5pt;")
         row_layout.addWidget(no_label)
         row_layout.addWidget(title_label)
         row_layout.addStretch(1)

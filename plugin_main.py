@@ -78,6 +78,7 @@ class CartogenAi:
         self.iface = iface
         self.plugin_dir = os.path.dirname(__file__)
         self.translator = None
+        self._accessible_names = None       # V6: names the controls of every Cartogen window when it is shown (installed in initGui)
 
         try:
             settings = QgsSettings()
@@ -141,6 +142,12 @@ class CartogenAi:
 
     def initGui(self):
         log_info("initGui()", tag="CartogenAi")
+        try:
+            from cartogen_ai.core.ui.accessibility import accessible_names_filter
+            self._accessible_names = accessible_names_filter()
+            QCoreApplication.instance().installEventFilter(self._accessible_names)
+        except Exception as e:
+            log_event("accessible_names_filter_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
         self._warn_about_old_copy()
         self._check_environment()
         # icon.svg -- a copy of branding/cartogen-mark.svg, the actual brand mark, not the flat
@@ -328,6 +335,10 @@ class CartogenAi:
 
     def unload(self):
         log_info("unload()", tag="CartogenAi")
+        if self._accessible_names is not None:
+            with contextlib.suppress(Exception):
+                QCoreApplication.instance().removeEventFilter(self._accessible_names)
+            self._accessible_names = None
         self._stop_mcp_server()
         with contextlib.suppress(Exception):
             from cartogen_ai.core.agent import project_session

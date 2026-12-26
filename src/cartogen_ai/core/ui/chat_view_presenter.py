@@ -89,7 +89,7 @@ class ChatViewPresenter:
         w = self.widget
         status_lower = (status or "").lower()
         if status_lower == "running":
-            w.status_label.setText(f"⚙️ {friendly_tool_name(name)}…")
+            w.status_label.setText(f"{friendly_tool_name(name)}…")
             return
         # Also the record agent/output_router.py checks the output contract
         # against. Only completed steps count -- a tool that started and failed

@@ -69,7 +69,7 @@ def build_help_html(version=None, tool_count=None, task_count=None, section_coun
     new_note = ("<i>(new)</i> marks tools added in the last two releases; they have been tested in CI, not by hand.\n    "
                 if any_new else "")
     return f"""
-    <h3>🗺️ Cartogen AI — Help</h3>
+    <h3>Cartogen AI — Help</h3>
     {version_line}
     <h4>What's new in {release_notes.WHATS_NEW_VERSION}</h4>
     <ul>{whats_new_items}</ul>

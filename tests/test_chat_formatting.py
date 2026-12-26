@@ -48,8 +48,8 @@ class TestFormatSendError(unittest.TestCase):
 
 class TestRenderMarkdown(unittest.TestCase):
     def test_headers(self):
-        self.assertIn('font-size:15px', render_markdown("# Title"))
-        self.assertIn('font-size:13.5px', render_markdown("### Sub"))
+        self.assertIn('font-size:11pt', render_markdown("# Title"))
+        self.assertIn('font-size:10pt', render_markdown("### Sub"))
 
     def test_bold_and_strikethrough(self):
         html = render_markdown("**bold** and ~~gone~~")
@@ -194,7 +194,7 @@ class TestLinkifyOutputPaths(unittest.TestCase):
     def test_only_filename_shown_as_link_text_not_full_path(self):
         text = r"C:\Users\alaa\Documents\deep\nested\path\chart.png"
         result = _linkify_output_paths(text)
-        self.assertIn(">\U0001F4C4 chart.png</a>", result)
+        self.assertIn(">chart.png</a>", result)
         # The full path only appears in the href, not duplicated as visible text.
         self.assertEqual(result.count("chart.png"), 2)  # once in href, once as link text
 
@@ -271,7 +271,11 @@ class TestDeriveBubbleColors(unittest.TestCase):
         colors = derive_bubble_colors(palette)
         self.assertEqual(colors["agent_bg"], "#282828")
         self.assertEqual(colors["text"], "#e0e0e0")
-        self.assertEqual(colors["subtle"], "#909090")
+        # V4 (PLAN-122): #909090 measures under 4.5:1 on the dark bubbles, so it is moved toward the theme's text colour until it passes.
+        from cartogen_ai.core.ui.chat_formatting import contrast_ratio
+        for bg in (colors["agent_bg"], colors["user_bg"], palette["window"]):
+            self.assertGreaterEqual(contrast_ratio(colors["subtle"], bg), 4.5)
+        self.assertNotEqual(colors["subtle"], palette["text"])
         # user_bg should be a blend of window and highlight, not either raw value
         self.assertNotIn(colors["user_bg"], (palette["window"], palette["highlight"]))
 

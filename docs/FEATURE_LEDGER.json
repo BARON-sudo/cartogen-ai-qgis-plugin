@@ -5899,6 +5899,161 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C49-safe-defaults"
+ },
+ {
+  "id": "panel-text-in-points",
+  "feature": "Panel text sizes are in points, so they follow the screen's scaling (register V9: A20; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/chat_formatting.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "src/cartogen_ai/core/ui/settings_dialog.py",
+   "src/cartogen_ai/core/ui/connections_dialog.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestV9NoPixelFontSizes::test_no_px_font_size_in_the_panel"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "panel-text-contrast",
+  "feature": "Every text colour the panel derives is held to 4.5:1 on its background, in light and dark themes (register V4: A19; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/chat_formatting.py",
+   "src/cartogen_ai/core/ui/theme.py",
+   "src/cartogen_ai/core/ui/theme_palette.py",
+   "src/cartogen_ai/core/ui/connections_dialog.py",
+   "src/cartogen_ai/core/ui/settings_dialog.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestV4TextContrast::test_bubble_text_and_timestamps_pass_on_their_backgrounds_in_light_and_dark",
+   "tests/test_phase6_visual_findings.py::TestV4TextContrast::test_fixed_accent_colours_are_made_readable_on_a_dark_theme"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "arabic-messages-right-to-left",
+  "feature": "A message that is mostly Arabic or Hebrew is laid out right to left (register V10: A23; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/chat_formatting.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestV10RightToLeft::test_arabic_reads_right_to_left_and_english_left_to_right",
+   "tests/test_visual_findings_live.py::TestVisualFindingsLive::test_an_arabic_reply_is_laid_out_right_to_left"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "input-box-grows",
+  "feature": "The chat input grows with its text up to 160 px and has a short hint on a narrow panel (register V2: A18; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_visual_findings_live.py::TestVisualFindingsLive::test_input_grows_with_text_and_the_hint_shortens_when_narrow"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "provider-tooltip-names-model",
+  "feature": "The provider selector's tooltip names the provider and the model in use (register V1: A18; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/dock_widget.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_visual_findings_live.py::TestVisualFindingsLive::test_provider_tooltip_names_the_model"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "no-colour-emoji-in-panel",
+  "feature": "Panel and dialog text has no colour emoji, which showed as empty boxes on Linux (register V5: A21; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "src/cartogen_ai/core/ui/memory_dialog.py",
+   "src/cartogen_ai/core/ui/task_inspector_dialog.py",
+   "src/cartogen_ai/core/ui/dock_constants.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestV5NoColourEmojiInThePanel::test_no_colour_emoji_in_panel_strings"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "accessible-names",
+  "feature": "Every control of the plugin's windows has an accessible name for screen readers (register V6: A21; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/accessibility.py",
+   "plugin_main.py",
+   "src/cartogen_ai/core/ui/dock_widget.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_visual_findings_live.py::TestVisualFindingsLive::test_every_visible_control_has_an_accessible_name",
+   "tests/test_phase6_visual_findings.py::TestV6AccessibleNames::test_readable_name_prefers_text_then_tooltip_then_placeholder_then_object_name"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "setup-steps-per-platform",
+  "feature": "Setup steps name the OSGeo4W Shell on Windows and a terminal elsewhere, and say to restart QGIS; the notice is short and shown once per set of missing packages (register V7, V3: A22, A18; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/infrastructure/deps.py",
+   "src/cartogen_ai/core/ui/attachments.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestV7PlatformSteps::test_the_notice_is_short_names_the_platform_and_says_restart",
+   "tests/test_phase6_visual_findings.py::TestV7PlatformSteps::test_windows_gets_the_osgeo4w_shell_and_others_a_terminal"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "security-defaults-from-code",
+  "feature": "SECURITY.md's defaults table is generated from the code and checked offline (register R41: A24; PLAN-122)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "tools/security_defaults.py",
+   "SECURITY.md",
+   "docs/plans/PLAN-122-1.20.1-visual-findings.md"
+  ],
+  "guards": [
+   "tests/test_phase6_visual_findings.py::TestR41SecurityDefaultsTable::test_the_table_in_security_md_matches_the_code"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C50-visual-findings"
  }
 ]
 }
