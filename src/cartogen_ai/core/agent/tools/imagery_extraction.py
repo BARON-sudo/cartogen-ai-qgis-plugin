@@ -74,7 +74,7 @@ _CHECKPOINT_MIN_BYTES = 5 * 1024 * 1024
 # R31 (task list phase 5, register A11): the checkpoint is a pickled PyTorch file, so loading a substituted one runs its code. Only a file of
 # exactly this size and SHA-256 is accepted, wherever it came from (our download, ultralytics' own downloader, or a file already in the
 # weights folder). Measured 2026-12-26 on FastSAM-s.pt from both the v8.3.0 and v8.2.0 releases of ultralytics/assets (identical files).
-_CHECKPOINTS = {"FastSAM-s.pt": (23_851_578, "c9f78716a81c7aff0d608ccc73e1b82ab3aaad86005049f6a92106a0be6d0844")}
+_CHECKPOINTS = {"FastSAM-s.pt": (23_851_578, "c9f78716a81c7aff0d608ccc73e1b82ab3aaad86005049f6a92106a0be6d0844")}  # pragma: allowlist secret (a public file checksum)
 CHECKPOINT_MISMATCH = ("The FastSAM model file did not match the published checksum, so it was not used and was removed. Try again; if it "
                        "keeps happening, the download is being changed on its way to you.")
 
