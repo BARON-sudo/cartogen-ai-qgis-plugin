@@ -179,5 +179,59 @@ class TestTurnWithRealTools(unittest.TestCase):
         self.assertIn("'only_visible' is not an argument", res["ignored_arguments_note"])
 
 
+@unittest.skipUnless(QGIS_LIVE_AVAILABLE, "requires real QGIS")
+class TestScriptsOffInProtectedProjects(unittest.TestCase):
+    """R20, owner decision 2026-12-26: in a project with a RESTRICTED or SENSITIVE layer, a model script is refused unless the person
+    ticked 'Also in projects with protected layers'."""
+
+    def setUp(self):
+        _boot_qgis()
+        from qgis.core import QgsSettings
+
+        from cartogen_ai.infrastructure.settings_keys import SETTINGS_MODEL_SCRIPTS_IN_PROTECTED
+        self.key = SETTINGS_MODEL_SCRIPTS_IN_PROTECTED
+        settings = QgsSettings()
+        before = settings.value(self.key, None)
+        self.addCleanup(lambda: settings.remove(self.key) if before is None else settings.setValue(self.key, before))
+        settings.remove(self.key)
+        QgsProject.instance().clear()
+        self.addCleanup(QgsProject.instance().clear)
+
+    def _project(self, level):
+        from cartogen_ai.core.models import sensitivity
+        layer = _points("clinics")
+        QgsProject.instance().addMapLayer(layer)
+        if level:
+            sensitivity.set_layer_sensitivity(layer, level, "test")
+        return layer
+
+    def test_a_sensitive_layer_turns_scripts_off_by_default(self):
+        from cartogen_ai.core.agent.tools import system_tools
+        self._project("SENSITIVE")
+        result = system_tools.execute_pyqgis_script("def run():\n    return 1\n")
+        self.assertTrue(result.get("blocked"), result)
+        self.assertIn("RESTRICTED or SENSITIVE", result["error"])
+
+    def test_a_derived_copy_counts_too(self):
+        from cartogen_ai.core.agent.tools import system_tools
+        from cartogen_ai.core.agent.lineage import tag_layer_lineage
+        source = self._project("RESTRICTED")
+        copy = _points("clinics_copy")
+        QgsProject.instance().addMapLayer(copy)
+        tag_layer_lineage(copy, "buffer_analysis", {"layer_name": source.name()}, source_layers=[source.name()], source_ids=[source.id()])
+        self.assertEqual(system_tools.protected_layer_count(QgsProject.instance().mapLayers().values()), 2)
+
+    def test_an_open_project_or_the_persons_opt_in_allows_scripts(self):
+        from qgis.core import QgsSettings
+
+        from cartogen_ai.core.agent.tools import system_tools
+        self._project(None)
+        self.assertIsNone(system_tools.protected_project_refusal())
+        self._project("SENSITIVE")
+        self.assertIsNotNone(system_tools.protected_project_refusal())
+        QgsSettings().setValue(self.key, True)
+        self.assertIsNone(system_tools.protected_project_refusal())
+
+
 if __name__ == "__main__":
     unittest.main()

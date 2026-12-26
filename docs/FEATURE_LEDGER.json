@@ -5776,7 +5776,7 @@
  },
  {
   "id": "scripts-cannot-reach-the-persons-files",
-  "feature": "A model-written script cannot open, write or replace the person's files or write through a database or web provider; an attempt is reported as blocked (register R20 containment: A07, N18; PLAN-120)",
+  "feature": "A model-written script cannot open, write or replace the person's files or write through a database or web provider, and is off by default in a project with a protected layer; an attempt is reported as blocked (register R20: A07, N18; PLAN-120)",
   "issues": [],
   "since": "1.20.1 (unreleased)",
   "sources": [
@@ -5785,7 +5785,8 @@
    "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
   ],
   "guards": [
-   "tests/test_ai_integrity_live.py::TestScriptGuardInTheWorker::test_opening_and_editing_a_file_by_path_is_blocked"
+   "tests/test_ai_integrity_live.py::TestScriptGuardInTheWorker::test_opening_and_editing_a_file_by_path_is_blocked",
+   "tests/test_ai_integrity_live.py::TestScriptsOffInProtectedProjects::test_a_sensitive_layer_turns_scripts_off_by_default"
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C48-ai-integrity"

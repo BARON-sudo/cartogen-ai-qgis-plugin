@@ -466,5 +466,40 @@ class TestR20ScriptGuards(unittest.TestCase):
         self.assertGreaterEqual(source.count("if _script_guards.attempts():"), 2)
 
 
+class TestR20ScriptsOffInProtectedProjects(unittest.TestCase):
+    """Owner decision 2026-12-26: model scripts are off by default in a project with a RESTRICTED or SENSITIVE layer."""
+
+    def test_counts_own_tags_lineage_and_unreadable(self):
+        from cartogen_ai.core.agent import protection
+        from cartogen_ai.core.agent.tools import system_tools
+        levels = {"a": {"level": "SENSITIVE"}, "b": {"level": None}, "c": {"level": "PUBLIC"}, "d": {"level": "RESTRICTED"}}
+
+        def fake(layer, _all):
+            if layer == "x":
+                raise RuntimeError("unreadable")
+            return levels[layer]
+        with patch.object(protection, "effective_sensitivity", side_effect=fake):
+            self.assertEqual(system_tools.protected_layer_count(["a", "b", "c", "d"]), 2)
+            self.assertEqual(system_tools.protected_layer_count(["b", "c"]), 0)
+            self.assertEqual(system_tools.protected_layer_count(["x"]), 1)         # fail closed
+
+    def test_the_tool_refuses_before_anything_runs(self):
+        from cartogen_ai.core.agent.tools import system_tools
+        refusal = {"error": "Model-written scripts are off in this project", "blocked": True}
+        with patch.object(system_tools, "protected_project_refusal", return_value=refusal), \
+                patch.object(system_tools, "_validate_script_safety") as checked:
+            self.assertEqual(system_tools.execute_pyqgis_script("def run():\n    return 1\n"), refusal)
+        checked.assert_not_called()
+
+    def test_the_settings_key_and_checkbox_exist_and_default_off(self):
+        from cartogen_ai.infrastructure import settings_keys
+        self.assertEqual(settings_keys.SETTINGS_MODEL_SCRIPTS_IN_PROTECTED, "cartogen_ai/model_scripts_in_protected_projects")
+        path = os.path.join(os.path.dirname(agent_mod.__file__), "..", "ui", "settings_dialog.py")
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        self.assertIn("self.settings.value(MODEL_SCRIPTS_IN_PROTECTED_KEY, False)", source)
+        self.assertIn("self.settings.setValue(MODEL_SCRIPTS_IN_PROTECTED_KEY, self.model_scripts_protected_checkbox.isChecked())", source)
+
+
 if __name__ == "__main__":
     unittest.main()

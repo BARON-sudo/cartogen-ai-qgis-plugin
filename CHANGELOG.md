@@ -16,7 +16,7 @@ Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. B
 - **CLI models (R21):** a reply with two tool calls runs both; a cut-off call is refused instead of being shown as the answer.
 - **Your OK for lasting notes and QA overrides (R22, R24):** a note for every project, and passing a failed QA check anyway, wait for your Confirm.
 - **Downloaded text (R28):** results of every download tool are marked as third-party text, and layer names reach the model quoted.
-- **Scripts cannot reach your files (R20, part):** a model-written script can no longer open, write or replace your files by path, or write through a database or web provider; it is reported as blocked. Whether scripts are off by default for sensitive projects is still open.
+- **Scripts cannot reach your files (R20):** a model-written script can no longer open, write or replace your files by path, or write through a database or web provider; it is reported as blocked. In a project with a RESTRICTED or SENSITIVE layer, scripts are off unless you tick "Also in projects with protected layers" in Settings > Privacy.
 
 ## Unreleased: release blockers for 1.20.1 (2026-12-25, PLAN-117, not released)
 

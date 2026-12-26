@@ -652,6 +652,64 @@ def model_scripts_enabled():
         return False
 
 
+PROTECTED_SCRIPT_LEVELS = ("RESTRICTED", "SENSITIVE", "HIGHLY_SENSITIVE")
+
+
+def scripts_allowed_in_protected_projects():
+    """The person's opt-in for model scripts in a project with a protected layer (R20). Default False; unreadable reads as False (fail closed)."""
+    try:
+        from qgis.core import QgsSettings
+    except ImportError:
+        return False
+    try:
+        from ....infrastructure.settings_keys import SETTINGS_MODEL_SCRIPTS_IN_PROTECTED
+        return str(QgsSettings().value(SETTINGS_MODEL_SCRIPTS_IN_PROTECTED, False)).lower() in ("true", "1")
+    except Exception as exc:
+        from ...logger import log_event
+        log_event("model_scripts_setting_unreadable", error_class=type(exc).__name__, error=True)
+        return False
+
+
+def protected_layer_count(layers):
+    """How many of `layers` are RESTRICTED or SENSITIVE, by their own tag or through lineage (protection.effective_sensitivity). A layer whose
+    protection cannot be read counts as protected, as everywhere else (fail closed)."""
+    from ..protection import effective_sensitivity
+    layers = list(layers or [])
+    count = 0
+    for layer in layers:
+        try:
+            level = effective_sensitivity(layer, layers).get("level")
+        except Exception as exc:
+            from ...logger import log_event
+            log_event("swallowed_exception", tag="Tools", tool="protected_layer_count", error_class=type(exc).__name__, error=True)
+            level = "SENSITIVE"
+        if level in PROTECTED_SCRIPT_LEVELS:
+            count += 1
+    return count
+
+
+def protected_project_refusal():
+    """The refusal when the open project holds a protected layer and the person has not allowed scripts there (R20, owner decision
+    2026-12-26), else None. Outside QGIS (unit tests) there is no project, so None."""
+    try:
+        from qgis.core import QgsProject
+    except ImportError:
+        return None
+    if scripts_allowed_in_protected_projects():
+        return None
+    try:
+        count = protected_layer_count(QgsProject.instance().mapLayers().values())
+    except Exception as exc:
+        from ...logger import log_event
+        log_event("swallowed_exception", tag="Tools", tool="protected_project_refusal", error_class=type(exc).__name__, error=True)
+        count = 1                                         # the check could not run: refuse rather than guess
+    if not count:
+        return None
+    return {"error": (f"Model-written scripts are off in this project because {count} layer(s) in it are tagged RESTRICTED or SENSITIVE (or "
+                      "come from such a layer). Use one of the dedicated tools instead. The person can allow scripts in such projects in "
+                      "Settings > Privacy."), "blocked": True}
+
+
 @register_tool(
     "execute_pyqgis_script",
     "LAST RESORT ONLY -- run this only when no other registered tool covers the task; check "
@@ -671,6 +729,9 @@ def execute_pyqgis_script(script: str):
     if not model_scripts_enabled():
         return {"error": "Model-written scripts are switched off in this profile (Settings > Privacy > 'Allow the assistant to run scripts it writes'). "
                          "Use one of the dedicated tools instead, or ask the person to switch the setting on."}
+    refusal = protected_project_refusal()
+    if refusal is not None:
+        return refusal
 
     safety_error = _validate_script_safety(script)
     if safety_error:

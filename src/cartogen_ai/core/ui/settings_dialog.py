@@ -26,6 +26,7 @@ from ...infrastructure.settings_keys import (
     SETTINGS_EGRESS_GATE_MODE as EGRESS_GATE_MODE_KEY,
     SETTINGS_EGRESS_GATE_STRICT as EGRESS_GATE_STRICT_KEY,
     SETTINGS_MODEL_SCRIPTS_ENABLED as MODEL_SCRIPTS_ENABLED_KEY,
+    SETTINGS_MODEL_SCRIPTS_IN_PROTECTED as MODEL_SCRIPTS_IN_PROTECTED_KEY,
     SETTINGS_MAX_TOOL_ITERATIONS as MAX_TOOL_ITERATIONS_KEY,
     SETTINGS_MAX_TURN_TOKENS as MAX_TURN_TOKENS_KEY,
     SETTINGS_LAYOUT_MASTHEAD_COLOR as LAYOUT_MASTHEAD_COLOR_KEY,
@@ -368,6 +369,16 @@ class CartogenAiSettingsDialog(QDialog):
             "That is process separation, not an operating-system sandbox: the script runs as your user account. Untick it for sensitive "
             "projects; the assistant then uses its dedicated tools only. See SECURITY.md, section 1b."))
         egress_form.addRow(QCoreApplication.translate("CartogenAI", "Model-written scripts:"), self.model_scripts_checkbox)
+        # R20 (owner decision 2026-12-26): off by default in a project with a RESTRICTED or SENSITIVE layer.
+        self.model_scripts_protected_checkbox = QCheckBox(QCoreApplication.translate("CartogenAI", "Also in projects with protected layers"))
+        self.model_scripts_protected_checkbox.setChecked(
+            str(self.settings.value(MODEL_SCRIPTS_IN_PROTECTED_KEY, False)).lower() in ("true", "1"))
+        self.model_scripts_protected_checkbox.setToolTip(
+            QCoreApplication.translate("CartogenAI", "Off by default: in a project where any layer is tagged RESTRICTED or SENSITIVE (or comes from "
+            "such a layer), the assistant does not run scripts it writes and uses its dedicated tools only. Tick it to allow scripts there too."))
+        self.model_scripts_protected_checkbox.setEnabled(self.model_scripts_checkbox.isChecked())
+        self.model_scripts_checkbox.toggled.connect(self.model_scripts_protected_checkbox.setEnabled)
+        egress_form.addRow("", self.model_scripts_protected_checkbox)
         privacy_gate_col.addLayout(egress_form)
 
         # Decision 1 of docs/OLLAMA_ENFORCEMENT_GATE_SCOPE_2026-09-24.md §7's six deployment
@@ -661,6 +672,7 @@ QPushButton#settingsCancelButton {{
         self.settings.setValue(EGRESS_GATE_MODE_KEY, self.egress_gate_mode_combo.currentData())
         self.settings.setValue(EGRESS_GATE_STRICT_KEY, self.egress_gate_strict_checkbox.isChecked())
         self.settings.setValue(MODEL_SCRIPTS_ENABLED_KEY, self.model_scripts_checkbox.isChecked())
+        self.settings.setValue(MODEL_SCRIPTS_IN_PROTECTED_KEY, self.model_scripts_protected_checkbox.isChecked())
         write_selection(self.settings, *self.persona_picker.selection())      # R1-2/R1-3: primary and secondary persona; also mirrors the old key
 
         super().accept()
