@@ -94,11 +94,13 @@ class TestV5NoColourEmojiInThePanel(unittest.TestCase):
 
 class TestV2InputHint(unittest.TestCase):
     def test_the_short_hint_fits_a_narrow_panel_and_the_box_can_grow(self):
-        with open(os.path.join(UI, "chat_tab_widget.py"), encoding="utf-8") as f:
+        # Phase 7 (UI-06): the box moved to composer.py; it grows from 2 to 6 lines and the placeholder is short at every width.
+        with open(os.path.join(UI, "composer.py"), encoding="utf-8") as f:
             text = f.read()
         self.assertNotIn("setFixedHeight(55)", text)
-        self.assertIn("MAX_HEIGHT = 160", text)
-        self.assertIn("NARROW_WIDTH = 420", text)
+        self.assertIn("MIN_LINES = 2", text)
+        self.assertIn("MAX_LINES = 6", text)
+        self.assertIn('"Ask about your map…"', text)
 
 
 class TestV1ProviderTooltip(unittest.TestCase):

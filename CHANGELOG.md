@@ -5,6 +5,14 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: the rebuilt panel, part 1: header and composer (2026-12-26, PLAN-124, not released)
+
+The first part of the panel rebuild (phase 7, the dock UI spec), stacked on the owner's choices below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Header says where your data goes:** a provider chip names the provider and model (the provider is never cut; only the model shortens), and a status beside it reads Local only, or Cloud with what the protection setting will do. It is worked out the same way the cloud data check decides. Memory and Sensitivity moved into the Settings menu; New chat and Clear saved chat are under History. Switching provider no longer posts a chat message, and waits for a running task.
+- **One Send or Stop button:** the composer has one button that turns into Stop while a task runs and reads Stopping until the task has really ended. Esc stops a running task. The box grows from two to six lines and stays editable while a task runs; Attach holds a file or the current map view.
+- **Colours, sizes and icons from one set:** text and edges meet their contrast targets in light and dark QGIS themes, text sizes follow your QGIS font and never go under 8 pt, and icons are redrawn and stay sharp at 125 to 200 % display scaling.
+
 ## Unreleased: your choices on cloud data and offline dashboards for 1.20.1 (2026-12-26, PLAN-123, not released)
 
 The owner's answers to the open questions of phases 5 and 6, stacked on the readable panel changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

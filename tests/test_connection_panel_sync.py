@@ -18,7 +18,7 @@ class TestPanelFollowsAConnectionSavedFromSettings(unittest.TestCase):
 
     def test_the_dock_connects_the_signal_to_its_dropdown_refresh_before_showing_settings(self):
         text = (UI / "dock_widget.py").read_text(encoding="utf-8")
-        body = text.split("def open_settings(self):", 1)[1].split("\n    def ", 1)[0]
+        body = text.split("def open_settings(self", 1)[1].split("\n    def ", 1)[0]
         self.assertTrue(re.search(r"connection_saved\.connect\(self\._refresh_after_connection_change\)[\s\S]*dialog\.exec\(\)", body))
 
 

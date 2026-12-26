@@ -48,13 +48,16 @@ class CartogenAiSettingsDialog(QDialog):
     # still showed Codex CLI, because the dock refreshed only when Settings itself was accepted).
     connection_saved = pyqtSignal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, focus=None):
         super().__init__(parent)
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI — Settings"))
         self.setMinimumWidth(420)
         self.settings = QgsSettings()
         self._collapsibles = []
         self.init_ui()
+        if focus == "privacy":            # the dock header's data-location status opens Settings at the data-protection setting (UI-05)
+            self._scroll_area.ensureWidgetVisible(self.egress_gate_mode_combo)
+            self.egress_gate_mode_combo.setFocus()
 
     def init_ui(self):
 
@@ -74,7 +77,7 @@ class CartogenAiSettingsDialog(QDialog):
         outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.setSpacing(0)
 
-        scroll_area = QScrollArea()
+        scroll_area = self._scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()

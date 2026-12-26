@@ -439,44 +439,7 @@ def _clock_time(iso_str):
         return ""
 
 
-def _blend_hex(hex_a, hex_b, t):
-    """Linear-interpolates between two '#RRGGBB' colors; t=0 -> hex_a, t=1 -> hex_b."""
-    a, b = hex_a.lstrip("#"), hex_b.lstrip("#")
-    ar, ag, ab = int(a[0:2], 16), int(a[2:4], 16), int(a[4:6], 16)
-    br, bg, bb = int(b[0:2], 16), int(b[2:4], 16), int(b[4:6], 16)
-    r = round(ar + (br - ar) * t)
-    g = round(ag + (bg - ag) * t)
-    bl = round(ab + (bb - ab) * t)
-    return f"#{r:02x}{g:02x}{bl:02x}"
-
-
-# V4 (task list phase 6, register A19): WCAG 2.x contrast. Muted text came from the palette's Disabled role, which reads as greyed-out and
-# measured below 4.5:1 on the light theme's bubble backgrounds. Every text colour the panel derives is now held to MIN_TEXT_CONTRAST on the
-# backgrounds it is drawn on: a colour that falls short is moved toward the theme's own text colour until it passes.
-MIN_TEXT_CONTRAST = 4.5
-
-
-def _relative_luminance(hex_colour):
-    h = hex_colour.lstrip("#")
-    channels = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-
-
-def contrast_ratio(fg, bg):
-    """WCAG contrast ratio of two '#RRGGBB' colours, 1 to 21. Pure."""
-    a, b = _relative_luminance(fg), _relative_luminance(bg)
-    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
-
-
-def readable_on(fg, backgrounds, toward, minimum=MIN_TEXT_CONTRAST):
-    """`fg`, or the first blend of `fg` toward `toward` (the theme's text colour) that reaches `minimum` on every background; `toward` itself
-    when no blend does. Pure."""
-    for step in range(21):
-        candidate = _blend_hex(fg, toward, step / 20)
-        if all(contrast_ratio(candidate, bg) >= minimum for bg in backgrounds):
-            return candidate
-    return toward
+from .design_tokens import MIN_TEXT_CONTRAST, _blend_hex, _relative_luminance, contrast_ratio, readable_on  # noqa: E402,F401  (V4 colour math lives with the tokens)
 
 
 def readable_colour(hex_colour, palette_dict=None):

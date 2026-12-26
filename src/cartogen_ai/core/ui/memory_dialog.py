@@ -148,24 +148,8 @@ class CartogenAiMemoryDialog(QDialog):
             push_dialog_message(self, "Export My Data", f"Failed to write export file to: {output_path}", "warning")
 
     def _clear_saved_chat_clicked(self):
-        from ..agent import chat_persistence
-        stored = len(chat_persistence.load_chat_transcript())
-        reply = QMessageBox.question(
-            self, QCoreApplication.translate("CartogenAI", "Clear Saved Chat"),
-            (f"Permanently delete the conversation saved in this project's file ({stored} messages)?\n\n"
-             "The conversation on screen is not affected, and copies of the project file that were already "
-             "shared keep their own copy."),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
-        )
-        if reply != QMessageBox.StandardButton.Yes:
-            return
-        result = chat_persistence.clear_saved_chat_history()
-        if result.get("success"):
-            push_dialog_message(
-                self, "Clear Saved Chat",
-                f"Deleted {result.get('removed', 0)} saved messages from this project. Save the project to keep the change.", "success")
-        else:
-            push_dialog_message(self, "Clear Saved Chat", "Could not delete the saved conversation.", "warning")
+        from .dock_actions import confirm_and_clear_saved_chat
+        confirm_and_clear_saved_chat(self)
 
     def _clear_project_memory_clicked(self):
         agent = self._agent_provider() if self._agent_provider else None

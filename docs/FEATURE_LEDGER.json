@@ -4822,10 +4822,10 @@
       "src/cartogen_ai/core/ui/dock_widget.py"
     ],
     "guards": [
-      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_the_dock_can_be_made_narrow_enough_for_a_small_screen",
-      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_below_the_width_the_labels_need_the_buttons_show_icons_only_and_keep_their_label_as_a_tooltip",
-      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_every_header_button_is_inside_the_dock_at_the_narrowest_width",
-      "tests/test_dock_header_responsive_live.py::TestDockHeaderResponsive::test_when_the_dock_is_wide_again_the_labels_come_back"
+      "tests/test_dock_header_responsive_live.py::TestDockHeader::test_the_dock_works_from_320_px",
+      "tests/test_dock_header_responsive_live.py::TestDockHeader::test_narrow_mode_hides_the_name_and_shortens_the_status",
+      "tests/test_dock_header_responsive_live.py::TestDockHeader::test_the_provider_name_is_never_cut_only_the_model",
+      "tests/test_dock_header_responsive_live.py::TestDockHeader::test_history_and_settings_menus_hold_what_moved_out_of_the_header_and_composer"
     ],
     "hand_verified": "Run in real QGIS 4.2.2 (CI image, Linux, no screen): minimum width, icon-only mode and the buttons inside the dock. Not seen on a Windows desktop at a real screen size or display scale; row A2 step 1 is the hand check.",
     "hand_row": "A2-settings-connections"
@@ -6125,6 +6125,60 @@
   ],
   "hand_verified": "not applicable: a test-only guard.",
   "hand_row": "C51-owner-choices"
+ },
+ {
+  "id": "dock-design-tokens-and-icons",
+  "feature": "The panel's colours, text sizes and icons come from one set of tokens that meet the contrast targets in both QGIS themes, with SVG icons sharp at any display scale (dock UI spec UI-01 to UI-03; PLAN-124)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/design_tokens.py",
+   "src/cartogen_ai/core/ui/icons.py",
+   "docs/plans/PLAN-124-1.20.1-dock-ui-header-composer.md"
+  ],
+  "guards": [
+   "tests/test_dock_ui_tokens.py::TestTokens::test_live_tokens_pass_on_the_live_surfaces_in_both_themes",
+   "tests/test_dock_ui_tokens.py::TestIcons::test_every_icon_is_on_the_20_unit_grid_with_the_proposal_stroke"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C52-dock-header-composer"
+ },
+ {
+  "id": "dock-header-provider-and-data-location",
+  "feature": "The panel's header names the provider and model in full and says whether data can leave the machine, computed the way the cloud data gate decides (UI-04, UI-05; PLAN-124)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/dock_header.py",
+   "src/cartogen_ai/core/ui/dock_status.py",
+   "src/cartogen_ai/core/ui/dock_widget.py",
+   "docs/plans/PLAN-124-1.20.1-dock-ui-header-composer.md"
+  ],
+  "guards": [
+   "tests/test_dock_ui_tokens.py::TestDataLocationStatus::test_the_status_reads_the_endpoint_the_way_the_gate_does",
+   "tests/test_dock_header_responsive_live.py::TestDockHeader::test_the_provider_name_is_never_cut_only_the_model",
+   "tests/test_dock_header_responsive_live.py::TestDockHeader::test_a_local_endpoint_reads_local_only_and_a_cloud_one_follows_the_gate_mode"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C52-dock-header-composer"
+ },
+ {
+  "id": "composer-one-send-stop",
+  "feature": "The composer grows with the text, holds Attach and Layers, and has one Send or Stop button; Esc stops a running task (UI-06, UI-07; PLAN-124)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/composer.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-124-1.20.1-dock-ui-header-composer.md"
+  ],
+  "guards": [
+   "tests/test_dock_composer_live.py::TestComposer::test_there_is_exactly_one_send_or_stop_control",
+   "tests/test_dock_composer_live.py::TestComposer::test_stop_cannot_be_pressed_twice_and_says_stopping_until_the_task_ends",
+   "tests/test_dock_composer_live.py::TestComposer::test_esc_stops_a_running_task_and_clears_the_box_when_idle"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C52-dock-header-composer"
  }
 ]
 }

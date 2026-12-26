@@ -3,8 +3,7 @@ Written without hand-testing; the Docker QGIS run is the only execution evidence
 import unittest
 
 try:
-    from qgis.PyQt.QtCore import Qt
-    from qgis.PyQt.QtTest import QTest
+    import qgis.PyQt.QtTest  # noqa: F401 (the skip guard: only real QGIS has it)
     QGIS_LIVE_AVAILABLE = True
 except ImportError:
     QGIS_LIVE_AVAILABLE = False
@@ -32,7 +31,7 @@ class TestJobQueueLive(unittest.TestCase):
     @staticmethod
     def _send(ct, text):
         ct.input_edit.setPlainText(text)
-        QTest.mouseClick(ct.send_btn, Qt.MouseButton.LeftButton)
+        ct.send_btn.click()
 
     def test_five_requests_are_proposed_then_run_one_at_a_time(self):
         from tests.fixtures.humanitarian_scenarios import SCEN

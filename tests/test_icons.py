@@ -18,7 +18,7 @@ class TestIconSvg(unittest.TestCase):
             svg = icon_svg(name, "#123456")
             self.assertTrue(svg.startswith("<svg "), f"{name}: doesn't start with <svg")
             self.assertTrue(svg.endswith("</svg>"), f"{name}: doesn't end with </svg>")
-            self.assertIn('viewBox="0 0 24 24"', svg)
+            self.assertIn('viewBox="0 0 20 20"', svg)
             self.assertIn("#123456", svg)  # the requested color actually made it in
 
     def test_color_is_the_only_thing_that_changes_between_calls(self):

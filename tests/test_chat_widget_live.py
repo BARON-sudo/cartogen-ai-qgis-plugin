@@ -216,7 +216,7 @@ class TestChatWidgetLive(unittest.TestCase):
         (requirement gate or prompt preview), since both are just "type, hit Send"
         from the user's side."""
         ct.input_edit.setPlainText(text)
-        QTest.mouseClick(ct.send_btn, Qt.MouseButton.LeftButton)
+        ct.send_btn.click()
 
     # --------------------------------------------------------- Scenario 1 --
 
@@ -228,7 +228,7 @@ class TestChatWidgetLive(unittest.TestCase):
         ct._add_message("user", "an earlier question about floods")
         agent.conversation_history.append({"role": "user", "content": "an earlier question about floods"})
         self.assertIn("earlier question", self._chat_text(ct))
-        QTest.mouseClick(ct.new_chat_btn, Qt.MouseButton.LeftButton)
+        dock.header.new_chat_action.trigger()          # History > New chat (UI-04)
         self.assertNotIn("earlier question", self._chat_text(ct))
         self.assertEqual(agent.conversation_history, [])
         self.assertIn("spatial analysis assistant", self._chat_text(ct))
@@ -241,7 +241,7 @@ class TestChatWidgetLive(unittest.TestCase):
         ct._add_message("user", "a question still being answered")
         agent.conversation_history.append({"role": "user", "content": "a question still being answered"})
         ct.stop_btn.setEnabled(True)                      # what a running request does
-        QTest.mouseClick(ct.new_chat_btn, Qt.MouseButton.LeftButton)
+        dock.header.new_chat_action.trigger()          # History > New chat (UI-04)
         self.assertIn("Press Stop first", self._chat_text(ct))
         self.assertIn("a question still being answered", self._chat_text(ct))
         self.assertEqual(len(agent.conversation_history), 1)
@@ -261,7 +261,7 @@ class TestChatWidgetLive(unittest.TestCase):
         # stop rather than send.
         ct.input_edit.setPlainText("map population affected by a hazard")
         self.assertFalse(ct._awaiting_requirement_reply)
-        QTest.mouseClick(ct.send_btn, Qt.MouseButton.LeftButton)
+        ct.send_btn.click()
 
         self.assertTrue(ct._awaiting_requirement_reply,
                         "hazard_type is unresolvable -- should be waiting on the user's reply")
@@ -1343,13 +1343,14 @@ class TestChatWidgetLive(unittest.TestCase):
         warning.assert_not_called()
         info.assert_not_called()
 
-    def test_memory_button_opens_a_dialog(self):
-        """The header's Memory button (dock_widget.py's open_memory) must exist and use
-        the "notes" icon -- confirms icons.py's new template renders without raising."""
+    def test_memory_is_in_the_settings_menu(self):
+        """UI-04: Memory moved from its own header button into the header's Settings menu; the History and Settings icons render."""
         agent = _FakeAgent(script=[])
         dock = self._make_dock(agent)
-        self.assertTrue(hasattr(dock, "memory_btn"))
-        self.assertFalse(dock.memory_btn.icon().isNull())
+        labels = [a.text() for a in dock.header.settings_btn.menu().actions()]
+        self.assertIn("Memory", labels)
+        self.assertFalse(dock.header.settings_btn.icon().isNull())
+        self.assertFalse(dock.header.history_btn.icon().isNull())
 
     # ------------------------------------------ layer context picker (Phase 3) --
 
@@ -1664,7 +1665,7 @@ class TestLocalDataOfferLive(unittest.TestCase):
             TestChatWidgetLive._reply(ct, _TRAVEL_Q)
             _pump(8000, until=started.is_set)
             self.assertTrue(ct.stop_btn.isEnabled())
-            QTest.mouseClick(ct.stop_btn, Qt.MouseButton.LeftButton)
+            QTest.mouseClick(ct.composer.run_button, Qt.MouseButton.LeftButton)        # the one Send/Stop button, in Stop mode
             _pump(8000, until=lambda: "Stopped." in ct.chat_browser.toPlainText())
         self.assertFalse(ct._awaiting_preview_reply, "Stop means stop, not continue online")
         self.assertTrue(ct.send_btn.isEnabled())
