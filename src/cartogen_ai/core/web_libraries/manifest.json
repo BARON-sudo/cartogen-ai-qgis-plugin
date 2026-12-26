@@ -27,6 +27,21 @@
   "source": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.2.2.tgz",
   "version": "5.2.2"
  },
+ "https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css": {
+  "file": "leaflet-1.9.3.css",
+  "licence": "BSD-2-Clause",
+  "package": "leaflet",
+  "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.3.tgz",
+  "version": "1.9.3"
+ },
+ "https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js": {
+  "file": "leaflet-1.9.3.js",
+  "licence": "BSD-2-Clause",
+  "note": "default marker icons appended as data: URLs (Leaflet looks for them next to its stylesheet, which an inlined page has not got)",
+  "package": "leaflet",
+  "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.3.tgz",
+  "version": "1.9.3"
+ },
  "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css": {
   "file": "leaflet-1.9.4.css",
   "licence": "BSD-2-Clause",
@@ -97,5 +112,13 @@
   "package": "jquery",
   "source": "https://registry.npmjs.org/jquery/-/jquery-3.7.1.tgz",
   "version": "3.7.1"
+ },
+ "https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css": {
+  "file": "glyphicons-halflings.css",
+  "licence": "MIT",
+  "note": "folium's glyph-only replacement (GH-1820) for the full Bootstrap 3 stylesheet at this address",
+  "package": "bootstrap-glyphicons",
+  "source": "https://registry.npmjs.org/bootstrap/-/bootstrap-3.3.7.tgz and folium/templates/glyphicons.css",
+  "version": "3.3.7 (font), folium 1.0.0 (rules)"
  }
 }

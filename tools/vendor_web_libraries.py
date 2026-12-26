@@ -29,6 +29,10 @@ LIBRARIES = [
     ("leaflet", "1.9.4", "BSD-2-Clause", None, "package", "LICENSE", [
         ("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js", "dist/leaflet.js", "leaflet-1.9.4.js"),
         ("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css", "dist/leaflet.css", "leaflet-1.9.4.css")]),
+    # folium 0.18 to 0.20 (what Python 3.10 installs, and what many QGIS installs still have) name Leaflet 1.9.3.
+    ("leaflet", "1.9.3", "BSD-2-Clause", None, "package", "LICENSE", [
+        ("https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js", "dist/leaflet.js", "leaflet-1.9.3.js"),
+        ("https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css", "dist/leaflet.css", "leaflet-1.9.3.css")]),
     ("jquery", "3.7.1", "MIT", None, "package", "LICENSE.txt", [
         ("https://code.jquery.com/jquery-3.7.1.min.js", "dist/jquery.min.js", "jquery-3.7.1.min.js")]),
     ("bootstrap", "5.2.2", "MIT", None, "package", "LICENSE", [
@@ -54,6 +58,10 @@ LIBRARIES = [
         ("https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js", "dist/chart.umd.min.js", "chart.js-4.5.1.umd.min.js")]),
 ]
 # folium's own small stylesheet, from the installed folium package (MIT); its CDN address points at the folium repository.
+# folium 0.18 to 0.20 load netdna's bootstrap-glyphicons.css, a full Bootstrap 3 base stylesheet that leaked onto the page (folium GH-1820);
+# folium 1.0 replaced it with its own glyph-only stylesheet. That one is bundled for the old address, with the Bootstrap 3.3.7 woff2 font inside.
+GLYPHICONS_URL = "https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css"
+BOOTSTRAP3 = "https://registry.npmjs.org/bootstrap/-/bootstrap-3.3.7.tgz"
 FOLIUM_ROTATE_URL = "https://cdn.jsdelivr.net/gh/python-visualization/folium/folium/templates/leaflet.awesome.rotate.min.css"
 
 
@@ -122,7 +130,7 @@ def build():
             note = None
             if target.endswith(".css"):
                 data = _inline_urls(data.decode("utf-8"), source, files).encode("utf-8")
-            if target == "leaflet-1.9.4.js":
+            if target.startswith("leaflet-1.9.") and target.endswith(".js"):
                 data += _default_icon_lines(files)
                 note = "default marker icons appended as data: URLs (Leaflet looks for them next to its stylesheet, which an inlined page has not got)"
             (OUT / target).write_bytes(data)
@@ -131,6 +139,17 @@ def build():
     (OUT / "leaflet.awesome.rotate.css").write_bytes(rotate)
     manifest[FOLIUM_ROTATE_URL] = {"file": "leaflet.awesome.rotate.css", "package": "folium", "version": folium.__version__, "licence": "MIT",
                                    "source": "folium/templates/leaflet.awesome.rotate.css"}
+    b3 = _files(_download(BOOTSTRAP3), "package")
+    (OUT / "LICENSES" / "bootstrap-glyphicons.txt").write_bytes(b3["LICENSE"])
+    font = "url(data:font/woff2;base64," + base64.b64encode(b3["fonts/glyphicons-halflings-regular.woff2"]).decode("ascii") + ") format('woff2')"
+    glyph = (pathlib.Path(folium.__file__).parent / "templates" / "glyphicons.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    glyph = re.sub(r"@font-face\{font-family:'Glyphicons Halflings';[^}]*\}", "@font-face{font-family:'Glyphicons Halflings';src:" + font + ";}", glyph)
+    if "jsdelivr" in glyph:
+        raise RuntimeError("glyphicons.css still names a CDN")
+    (OUT / "glyphicons-halflings.css").write_text(glyph, encoding="utf-8")
+    manifest[GLYPHICONS_URL] = {"file": "glyphicons-halflings.css", "package": "bootstrap-glyphicons", "version": "3.3.7 (font), folium " + folium.__version__ + " (rules)",
+                                "licence": "MIT", "source": BOOTSTRAP3 + " and folium/templates/glyphicons.css",
+                                "note": "folium's glyph-only replacement (GH-1820) for the full Bootstrap 3 stylesheet at this address"}
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     hashes = {entry["file"]: hashlib.sha256((OUT / entry["file"]).read_bytes()).hexdigest() for entry in manifest.values()}
     HASHES.write_text(json.dumps(hashes, indent=1, sort_keys=True) + "\n", encoding="utf-8")

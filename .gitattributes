@@ -8,3 +8,7 @@ docs/release_smoke_assets/inputs/** -text
 # The three humanitarian fixtures are checksummed byte for byte in humanitarian-verification-manifest.json (tests/test_verification_manifest.py).
 # Same reason as above: on the windows CI job (PR 895, 2026-12-24) the CRLF checkout of fixture_cod_3w_yemen.json no longer matched its checksum.
 tests/fixtures/humanitarian/fixture_*.json -text
+
+# The bundled web libraries are checksummed byte for byte (tests/fixtures/web_libraries_sha256.json); a CRLF checkout on Windows broke that
+# (PR 907, 2026-12-26). They are stored with LF line ends and must stay so.
+src/cartogen_ai/core/web_libraries/** -text

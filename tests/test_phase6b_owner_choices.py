@@ -178,7 +178,7 @@ class TestR36BundledWebLibraries(unittest.TestCase):
         manifest = json.loads((offline_web.LIBRARY_DIR / "manifest.json").read_text(encoding="utf-8"))
         with open(os.path.join(os.path.dirname(__file__), "fixtures", "web_libraries_sha256.json"), encoding="utf-8") as handle:
             hashes = json.load(handle)
-        self.assertGreaterEqual(len(manifest), 14)
+        self.assertGreaterEqual(len(manifest), 17)
         licences = {p.name for p in (offline_web.LIBRARY_DIR / "LICENSES").iterdir()}
         for url, entry in manifest.items():
             data = (offline_web.LIBRARY_DIR / entry["file"]).read_bytes()
@@ -202,7 +202,8 @@ class TestR36BundledWebLibraries(unittest.TestCase):
 
     def test_css_images_and_fonts_are_inside_the_files(self):
         from cartogen_ai.core.services import offline_web
-        for name in ("leaflet-1.9.4.css", "leaflet.awesome-markers-2.0.2.css", "fontawesome-free-6.2.0.all.min.css"):
+        for name in ("leaflet-1.9.4.css", "leaflet-1.9.3.css", "leaflet.awesome-markers-2.0.2.css", "fontawesome-free-6.2.0.all.min.css",
+                     "glyphicons-halflings.css"):
             text = (offline_web.LIBRARY_DIR / name).read_text(encoding="utf-8")
             for target in re.findall(r"url\(([^)]*)\)", text):
                 self.assertTrue(target.strip("'\"").startswith(("data:", "#")), (name, target[:40]))
@@ -218,6 +219,19 @@ class TestR36BundledWebLibraries(unittest.TestCase):
         names = [url for _key, url in folium.Map.default_js + folium.Map.default_css]
         names += [url for _key, url in et._pinned_marker_cluster().default_js + et._pinned_marker_cluster().default_css]
         self.assertEqual([url for url in names if url not in manifest()], [])
+
+    def test_the_libraries_older_folium_names_are_bundled_too(self):
+        # folium 0.18 to 0.20, which Python 3.10 installs (CI job, PR 907) and many QGIS installs still have.
+        from cartogen_ai.core.services.offline_web import manifest
+        older = ["https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js", "https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css",
+                 "https://code.jquery.com/jquery-3.7.1.min.js", "https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/js/bootstrap.bundle.min.js",
+                 "https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.js",
+                 "https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css",
+                 "https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css",
+                 "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.2.0/css/all.min.css",
+                 "https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css",
+                 "https://cdn.jsdelivr.net/gh/python-visualization/folium/folium/templates/leaflet.awesome.rotate.min.css"]
+        self.assertEqual([url for url in older if url not in manifest()], [])
 
     def test_a_built_dashboard_loads_no_library_from_the_network(self):
         try:
