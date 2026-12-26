@@ -19,7 +19,7 @@ import time
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QTimer, QEvent, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QMessageBox, QApplication, QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QStackedWidget,
-    QWidget, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QFrame, QListWidget, QListWidgetItem, QFileDialog,
+    QWidget, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QFrame, QListWidget, QListWidgetItem, QFileDialog, QSizePolicy,
 )
 from qgis.core import QgsSettings
 
@@ -131,24 +131,20 @@ class CartogenAiConnectionsDialog(QDialog):
             height = min(height, max(460, int(screen.availableGeometry().height() * 0.85)))
         self.resize(900, height)
 
-        # ---- header: what is in use now, and the hosted account
-        header = QWidget()
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(16, 12, 16, 4)
-        self.summary_label = QLabel()
-        self.summary_label.setFont(scaled_font("card_title"))
-        header_layout.addWidget(self.summary_label, 1)
+        # ---- header (redesign, Dec 26: the panel's header in every window): Connections, what is in use now, and the hosted account
+        header = dialog_style.WindowHeader("cloud", QCoreApplication.translate("CartogenAI", "Connections"))
+        self.summary_label = header.subtitle
         self.account_button = QPushButton(QCoreApplication.translate("CartogenAI", "Manage account"))
         self.account_button.setObjectName("secondaryButton")
         self.account_button.setToolTip(QCoreApplication.translate("CartogenAI", "Sign in to or manage your hosted Cartogen AI account."))
         self.account_button.clicked.connect(self._open_account_dialog)
-        header_layout.addWidget(self.account_button)
+        header.addWidget(self.account_button)
         self.account_button.setVisible(False)       # the hosted account has no deployed service behind it (release 1.20 rule: nothing half done is shown); the dialog stays in the code for when one exists
         outer_layout.addWidget(header)
 
         data_note = QLabel(QCoreApplication.translate("CartogenAI", "Chat text and any layer or attribute data a tool surfaces go to the connection in use."))
         dialog_style.mark(data_note)
-        data_note.setContentsMargins(16, 0, 16, 8)
+        data_note.setContentsMargins(16, 10, 16, 8)
         data_note.setToolTip(
             QCoreApplication.translate("CartogenAI", "Ollama stays on this computer; a CLI login sends it to that CLI's vendor. A provider's Data Processing Addendum link is a "
             "starting point, not a substitute for your organization's own GDPR review. See docs/USER_GUIDE.md and SECURITY.md."))
@@ -186,7 +182,10 @@ class CartogenAiConnectionsDialog(QDialog):
         page_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.provider_stack = QStackedWidget()
         page_scroll.setWidget(self.provider_stack)
-        body.addWidget(page_scroll, 1)
+        page_card, page_body = dialog_style.card()           # the selected connection's page sits in the panel's card
+        page_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        page_body.addWidget(page_scroll)
+        body.addWidget(page_card, 1)
 
         self._active_provider = normalize_provider(self.settings.value(PROVIDER_KEY, "openrouter"))
         for entry in self._providers:
@@ -226,12 +225,11 @@ class CartogenAiConnectionsDialog(QDialog):
 
         # OK/Cancel are added to outer_layout, NOT to a scroll area, so they stay reachable at any window height.
         self.button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.button_box.setContentsMargins(16, 8, 16, 12)
         self.button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("settingsOkButton")
         self.button_box.button(QDialogButtonBox.StandardButton.Cancel).setObjectName("settingsCancelButton")
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
-        outer_layout.addWidget(self.button_box)
+        outer_layout.addWidget(dialog_style.footer(self.button_box))
 
         # One look with the panel and the Settings window (dialog_style.py): "Use this connection" and OK are the filled actions, every
         # other button is outlined, and the list's selected row uses the panel's teal tint.

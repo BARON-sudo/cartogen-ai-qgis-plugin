@@ -30,7 +30,8 @@ class TestSections(unittest.TestCase):
         self.assertIn("Connections…", SOURCE)
 
     def test_sections_are_numbered_in_order_with_the_agreed_titles(self):
-        found = re.findall(r'_section_header\("(\d\d)", QCoreApplication\.translate\("CartogenAI", "([^"]+)"\)\)', INIT)
+        # Redesign (Dec 26): each section is a card; _section_header still takes the number that fixes the order, then the title and note.
+        found = re.findall(r'_section_header\("(\d\d)", QCoreApplication\.translate\("CartogenAI", "([^"]+)"\)[,)]', INIT)
         self.assertEqual(found, EXPECTED_SECTIONS)
 
     def test_each_setting_is_placed_in_its_sections_column(self):
@@ -40,7 +41,7 @@ class TestSections(unittest.TestCase):
 
     def test_the_privacy_section_comes_before_behaviour_and_the_gate_before_the_saved_files(self):
         self.assertLess(INIT.index('"Privacy and data protection"'), INIT.index('"How the assistant works"'))
-        self.assertLess(INIT.index("layout.addLayout(privacy_gate_col)"), INIT.index("layout.addLayout(privacy_keep_col)"))
+        self.assertLess(INIT.index("body.addLayout(privacy_gate_col)"), INIT.index("body.addLayout(privacy_keep_col)"))
 
     def test_print_layout_settings_are_in_their_own_form(self):
         for label in ("Print layout title colour:", "Layout disclaimer:", "Disclaimer wording:"):

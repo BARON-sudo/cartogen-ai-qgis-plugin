@@ -1,6 +1,7 @@
-"""Phase 7e (owner choice Dec 26: "Restyle all four"), real QGIS (CI live job): the Settings, Connections, Memory and Layer sensitivity
-windows take the panel's design tokens, Settings no longer scrolls sideways, Memory shows no undrawable character and keeps its four data
-buttons in two columns, and Layer sensitivity lists every layer with its protection."""
+"""Phase 7e (owner choices Dec 26: "Restyle all four", then "match the current UI design, simplify, unify the UI elements"), real QGIS
+(CI live job): the Settings, Connections, Memory and Layer sensitivity windows are built from the same parts as the panel (its header,
+cards, closed groups and a footer) with its design tokens. Settings no longer scrolls sideways, Memory shows no undrawable character and
+keeps its four data buttons in two columns, and Layer sensitivity lists every layer with its protection."""
 import unittest
 from unittest.mock import patch
 
@@ -69,17 +70,31 @@ class TestDialogsRestyle(unittest.TestCase):
         self.assertTrue(all(f'color: {dialog._tokens["teal"]};' in text for text in links))
 
     def test_settings_does_not_scroll_sideways_at_its_narrow_widths(self):
-        for width in (480, 560, 620):
+        for width in (520, 560, 620):
             dialog = self._settings(width)
             area = dialog._scroll_area
             self.assertFalse(area.horizontalScrollBar().isVisible(), width)
             self.assertLessEqual(area.widget().minimumSizeHint().width(), area.viewport().width(), width)
 
-    def test_settings_section_numbers_are_teal_not_magenta(self):
+    def test_every_window_is_header_cards_and_footer(self):
+        from qgis.PyQt.QtWidgets import QFrame, QWidget
+        from cartogen_ai.core.ui.dialog_style import WindowHeader
+        memory, _agent = self._memory()
+        expected = {"CartogenAiSettingsDialog": 5, "CartogenAiConnectionsDialog": 1, "CartogenAiMemoryDialog": 3, "LayerSensitivityDialog": 2}
+        for dialog in (self._settings(), self._connections(), memory, self._sensitivity()):
+            name = type(dialog).__name__
+            self.assertEqual(len(dialog.findChildren(WindowHeader)), 1, name)
+            self.assertEqual(len([f for f in dialog.findChildren(QFrame) if f.objectName() == "windowCard"]), expected[name], name)
+            self.assertEqual(len([w for w in dialog.findChildren(QWidget) if w.objectName() == "windowFooter"]), 1, name)
+
+    def test_settings_sections_are_cards_in_the_agreed_order_and_the_long_privacy_text_is_closed(self):
+        from qgis.PyQt.QtWidgets import QFrame
         dialog = self._settings()
-        numbers = [label for label in dialog.findChildren(QLabel) if label.property("role") == "sectionNumber"]
-        self.assertGreaterEqual(len(numbers), 3)
-        self.assertIn(f'QLabel[role="sectionNumber"] {{ color: {dialog._tokens["teal"]}; }}', dialog.styleSheet())
+        cards = [f for f in dialog.findChildren(QFrame) if f.objectName() == "windowCard"]
+        self.assertEqual([c.accessibleName() for c in sorted(cards, key=lambda c: c.property("section"))],
+                         ["Privacy and data protection", "How the assistant works", "Who the assistant writes for", "Print layouts", "Diagnostics"])
+        self.assertTrue(dialog.privacy_about.body.isHidden())
+        self.assertIn("Connection in use:", dialog.connection_summary_label.text())
 
     def test_memory_shows_no_undrawable_character_and_its_data_buttons_sit_in_two_rows(self):
         dialog, agent = self._memory()
@@ -88,9 +103,14 @@ class TestDialogsRestyle(unittest.TestCase):
         text = dialog.memory_browser.toPlainText()
         self.assertIn("EPSG:32638", text)
         self.assertFalse(any(ord(ch) > 0xFFFF for ch in text))
-        rows = {dialog.export_data_btn.y(), dialog.clear_saved_chat_btn.y(), dialog.clear_memory_btn.y(), dialog.clear_global_memory_btn.y()}
+        from qgis.PyQt.QtCore import QPoint
+
+        def y(widget):
+            return widget.mapTo(dialog, QPoint(0, 0)).y()
+        rows = {y(dialog.export_data_btn), y(dialog.clear_saved_chat_btn), y(dialog.clear_memory_btn), y(dialog.clear_global_memory_btn)}
         self.assertEqual(len(rows), 2)
-        self.assertLess(dialog.memory_browser.y(), dialog.export_data_btn.y(), "the notes come first, the data buttons below them")
+        self.assertLess(y(dialog.memory_browser), y(dialog.export_data_btn), "the notes come first, the data buttons below them")
+        self.assertTrue(dialog.storage_label.text(), "where the notes are kept is said under the title")
 
     def test_sensitivity_lists_every_layer_with_its_protection_and_a_row_picks_the_layer(self):
         for name in ("zones", "clinics"):

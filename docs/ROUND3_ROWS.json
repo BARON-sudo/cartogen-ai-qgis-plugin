@@ -99,6 +99,6 @@
   "C53-dock-cards-context": "4 feature(s) never seen live (act-named-confirmation-cards, welcome-block-and-notice-banner, progress-card-real-steps-and-stopped, context-row-by-layer-id). Added 2026-12-26 (PLAN-125, phase 7b of the dock rebuild); not yet run. A person runs it: it needs keyboard focus checks, a Stop at the right moment and layers in two groups.",
   "C54-result-cards": "2 feature(s) never seen live (receipt-contract, result-card). Added 2026-12-26 (PLAN-126, phase 7c of the dock rebuild); not yet run. A person runs it: it needs a file renamed in Explorer between two requests and a project save.",
   "C55-dock-layout-a11y-rtl": "3 feature(s) never seen live (dock-layout-modes, dock-accessibility-walk-and-tab-order, dock-right-to-left-chrome). Added 2026-12-26 (PLAN-127, phase 7d of the dock rebuild); not yet run. A person runs it: it needs display scaling, Narrator and QGIS restarted in Arabic.",
-  "C56-windows-restyle": "1 feature(s) never seen live (windows-restyled-with-panel-tokens). Added 2026-12-26 (PLAN-128, owner choice to restyle the four windows); not yet run. A person runs it: it needs a theme change and a QGIS restart."
+  "C56-windows-restyle": "1 feature(s) never seen live (windows-restyled-with-panel-tokens). Added 2026-12-26 (PLAN-128, owner choices to restyle the four windows, then rebuild them from the panel parts); not yet run. A person runs it: it needs a theme change and a QGIS restart."
  }
 }

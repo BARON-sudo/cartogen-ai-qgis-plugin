@@ -45,17 +45,23 @@ class LayerSensitivityDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Layer Data Sensitivity"))
-        self.resize(480, 520)
+        self.resize(500, 620)
         self.init_ui()
         self.refresh_layers()
 
     def init_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 14, 14, 12)
-        layout.setSpacing(8)
+        """Redesign (owner, Dec 26: match the panel, simplify, unify): the panel's header, a card listing every layer with its protection,
+        a card to change one layer, a closed "About sensitivity tags" for the long explanation, and a footer with Close. The checks and what
+        Apply writes are unchanged."""
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(dialog_style.WindowHeader("shield", QCoreApplication.translate("CartogenAI", "Layer sensitivity"), QCoreApplication.translate(
+            "CartogenAI", "Protected layers get an export warning and stay off cloud models while Cloud data protection is on.")))
+        area, layout = dialog_style.scroll_page(self)
+        outer.addWidget(area, 1)
 
-        # Restyle (Dec 26): every layer and its protection in one list first, so the state of the project is visible at a glance; a row
-        # picks the layer for the form below. The form, the checks and what Apply writes are unchanged.
+        layers, layers_body = dialog_style.card(QCoreApplication.translate("CartogenAI", "Layers in this project"))
         self.layer_table = QTableWidget(0, 2)
         self.layer_table.setHorizontalHeaderLabels([QCoreApplication.translate("CartogenAI", "Layer"),
                                                     QCoreApplication.translate("CartogenAI", "Protection")])
@@ -66,19 +72,12 @@ class LayerSensitivityDialog(QDialog):
         self.layer_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.layer_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.layer_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.layer_table.setMinimumHeight(120)
         self.layer_table.itemSelectionChanged.connect(self._on_table_selection)
+        layers_body.addWidget(self.layer_table)
+        layout.addWidget(layers, 1)      # the list takes the spare height, not an empty gap
 
-        intro = QLabel(
-            QCoreApplication.translate("CartogenAI", "Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export "
-            "warning, and are protected from cloud AI providers whenever Settings → "
-            "“Cloud data protection” is on. No automatic classification exists -- a "
-            "layer is only as sensitive as what you set here.")
-        )
-        intro.setWordWrap(True)
-        dialog_style.mark(intro)
-        layout.addWidget(intro)
-        layout.addWidget(self.layer_table, 1)
-
+        change, change_body = dialog_style.card(QCoreApplication.translate("CartogenAI", "Change a layer's protection"))
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.layer_combo = QComboBox()
@@ -98,26 +97,32 @@ class LayerSensitivityDialog(QDialog):
             QCoreApplication.translate("CartogenAI", "Optional reason, e.g. 'contains individual beneficiary GPS coordinates'")
         )
         form.addRow(QCoreApplication.translate("CartogenAI", "Reason:"), self.reason_edit)
-        layout.addLayout(form)
-
-        disclosure = QLabel(SCHEMA_DISCLOSURE)      # #93: said where the user sets protection, not only in SECURITY.md
-        disclosure.setWordWrap(True)
-        dialog_style.mark(disclosure)
-        layout.addWidget(disclosure)
-
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
+        change_body.addLayout(form)
+        apply_row = QHBoxLayout()
+        apply_row.addStretch(1)
         self.apply_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Apply"))
         self.apply_btn.setObjectName("successButton")
+        self.apply_btn.setAutoDefault(False)
         self.apply_btn.clicked.connect(self._apply_clicked)
+        apply_row.addWidget(self.apply_btn)
+        change_body.addLayout(apply_row)
+        layout.addWidget(change)
+
+        about = QVBoxLayout()
+        about.setContentsMargins(0, 0, 0, 0)
+        about.addWidget(dialog_style.note_label(
+            QCoreApplication.translate("CartogenAI", "Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export "
+            "warning, and are protected from cloud AI providers whenever Settings → "
+            "“Cloud data protection” is on. No automatic classification exists -- a "
+            "layer is only as sensitive as what you set here.")))
+        about.addWidget(dialog_style.note_label(SCHEMA_DISCLOSURE))      # #93: said where the user sets protection, not only in SECURITY.md
+        self.about = dialog_style.Disclosure(QCoreApplication.translate("CartogenAI", "About sensitivity tags"), about)
+        layout.addWidget(self.about)
+
         self.close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         self.close_btn.setObjectName("secondaryButton")
         self.close_btn.clicked.connect(self.accept)
-        self.apply_btn.setAutoDefault(False)
-        self.close_btn.setAutoDefault(False)
-        btn_row.addWidget(self.close_btn)
-        btn_row.addWidget(self.apply_btn)
-        layout.addLayout(btn_row)
+        outer.addWidget(dialog_style.footer(self.close_btn))
         dialog_style.apply(self)
 
     def refresh_layers(self):
