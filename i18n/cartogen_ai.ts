@@ -679,22 +679,22 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1539"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1518"/>
         <source>Reply download or online, or use the buttons above...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1390"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1369"/>
         <source>Reply run to continue with the rest, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1348"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1327"/>
         <source>Reply run, first, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1658"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1637"/>
         <source>Reply to confirm, or type what to change... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -844,7 +844,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1301"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1280"/>
         <source>Type your answer... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>

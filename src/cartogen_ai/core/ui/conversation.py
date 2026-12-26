@@ -10,8 +10,8 @@ What stays in the transcript and why: text messages keep today's Markdown render
 and accessible names (the cards) are widgets. The transcript's verticalScrollBar() answers with the conversation's own scroll bar, so the
 follow-the-bottom rule (_follow_bottom in chat_tab_widget.py) works unchanged on what the reader actually scrolls.
 """
-from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer
-from qgis.PyQt.QtWidgets import QFrame, QLabel, QScrollArea, QTextBrowser, QToolButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtWidgets import QApplication, QFrame, QLabel, QScrollArea, QTextBrowser, QToolButton, QVBoxLayout, QWidget
 
 from . import design_tokens
 
@@ -71,11 +71,16 @@ class TranscriptBrowser(QTextBrowser):
 
 
 class ConversationView(QScrollArea):
-    """Transcript plus card tray in one scroll area, with the 'New messages' button."""
+    """Transcript plus card tray in one scroll area, with the 'New messages' button. cardsChanged fires when a card comes or goes (the dock
+    rebuilds its tab order from it)."""
+    cardsChanged = pyqtSignal()
 
     def __init__(self, transcript, tokens, parent=None):
         super().__init__(parent)
         self.setObjectName("conversation")
+        self.setAccessibleName(_tr("Conversation and cards"))
+        self.mode = "regular"
+        self.focus_return = None             # the composer's text box: focus goes back there when the focused card closes
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -85,6 +90,7 @@ class ConversationView(QScrollArea):
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, design_tokens.SPACE["card_gap"])
         layout.setSpacing(design_tokens.SPACE["card_gap"])
+        self._body_layout = layout
         self.transcript = transcript
         transcript.setParent(body)
         transcript.outer_scrollbar = self.verticalScrollBar()
@@ -112,15 +118,54 @@ class ConversationView(QScrollArea):
     def add_card(self, widget):
         widget.setParent(self.tray)
         self._tray_layout.addWidget(widget)
+        apply = getattr(widget, "apply_mode", None)
+        if apply is not None:
+            apply(self.mode, self._card_width())
         widget.show()
         self.tray.setVisible(True)
         QTimer.singleShot(0, self._reveal_tray)
         QTimer.singleShot(0, self.fit_cards)
+        self.cardsChanged.emit()
 
     def remove_card(self, widget):
+        """Takes a card out of the tray. If focus was in it, focus goes back to the text box (spec, Focus)."""
+        focus = QApplication.focusWidget()
+        had_focus = focus is not None and (focus is widget or widget.isAncestorOf(focus))
         self._tray_layout.removeWidget(widget)
         widget.hide()
         widget.deleteLater()
+        if had_focus and self.focus_return is not None:
+            self.focus_return.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.cardsChanged.emit()
+
+    # ---- layout modes (UI-17) -------------------------------------------------------------------------------------------------------
+    def trailing_space(self):
+        """Wide mode: the space left after the 720 px column (plus its side margins), on the trailing side. Else 0."""
+        if self.mode != "wide":
+            return 0
+        return max(0, self.viewport().width() - design_tokens.MAX_CONTENT_WIDTH - 2 * design_tokens.SPACE["side"])
+
+    def _place_column(self):
+        """Messages and cards keep to 720 px at the leading edge in Wide mode: the body's trailing margin takes the rest. A margin, not an
+        alignment or a side spacer: both let a block's own width feed back into the layout (the welcome block's hint lines looped)."""
+        space = self.trailing_space()
+        left, right = (space, 0) if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else (0, space)
+        margins = self._body_layout.contentsMargins()
+        if (margins.left(), margins.right()) != (left, right):
+            self._body_layout.setContentsMargins(left, 0, right, design_tokens.SPACE["card_gap"])
+
+    def _card_width(self):
+        width = self.viewport().width() - 2 * design_tokens.SPACE["side"]
+        return min(width, design_tokens.MAX_CONTENT_WIDTH) if self.mode == "wide" else width
+
+    def apply_mode(self, mode):
+        """Narrow, Compact, Regular or Wide. In Wide mode messages and cards keep to 720 px at the leading edge; every card gets the mode."""
+        self.mode = mode
+        self._place_column()
+        for card in self.cards():
+            apply = getattr(card, "apply_mode", None)
+            if apply is not None:
+                apply(mode, self._card_width())
 
     def cards(self):
         return [self._tray_layout.itemAt(i).widget() for i in range(self._tray_layout.count()) if self._tray_layout.itemAt(i).widget()]
@@ -170,13 +215,24 @@ class ConversationView(QScrollArea):
         super().resizeEvent(event)
         if self.new_messages_btn.isVisible():
             self._place_new_messages()
+        self._place_column()
         self.fit_cards()
+        for card in self.cards():                 # Compact mode folds buttons into More only when they would wrap, so it follows the width
+            apply = getattr(card, "apply_mode", None)
+            if apply is not None:
+                apply(self.mode, self._card_width())
+
+    def stable_width(self):
+        """The content width as if the vertical scroll bar were showing, so a card whose height decides whether the bar shows does not
+        change its own width (the welcome block looped on that at 320 px)."""
+        extent = self.style().pixelMetric(self.style().PixelMetric.PM_ScrollBarExtent, None, self)
+        return self.width() - 2 * self.frameWidth() - extent - self.trailing_space() - 2 * design_tokens.SPACE["side"]
 
     def fit_cards(self):
         for card in self.cards():
             fit = getattr(card, "fit_height", None)
             if fit is not None:
-                fit(self.viewport().height(), self.viewport().width() - 2 * design_tokens.SPACE["side"])
+                fit(self.viewport().height(), self.stable_width())
 
     def apply_tokens(self, tokens):
         self._tokens = tokens

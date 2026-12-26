@@ -81,8 +81,15 @@ class ContextRow(QWidget):
                            f"QToolButton {{ color: {tokens['teal']}; }}")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
+    def apply_mode(self, mode):
+        """UI-17: Narrow mode names the first layer and the count; wider modes up to two names, then '+N'."""
+        self._max_names = 1 if mode == "narrow" else 2
+        if getattr(self, "_last", None) is not None:
+            self.show_context(*self._last)
+
     def show_context(self, layers, selection):
-        self._text = _tr(context_summary(layers, selection))
+        self._last = (layers, selection)
+        self._text = _tr(context_summary(layers, selection, max_names=getattr(self, "_max_names", 2)))
         description = _tr(context_description(layers, selection))
         self.summary.setToolTip(description)
         self.change.setAccessibleDescription(description)

@@ -5,6 +5,15 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: the rebuilt panel, part 4: narrow, wide, keyboard and right to left (2026-12-26, PLAN-127, not released)
+
+The last part of the panel rebuild (phase 7), stacked on part 3. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows. Arabic translation is not part of it.
+
+- **From 320 px to a wide window:** in a narrow panel a card shows its main button and a More menu with the rest, and its rows put the label above the value; Cancel on a confirmation card is always in view. In a wide panel messages and cards keep to 720 px.
+- **Keyboard and screen readers:** every control Tab reaches has a name; Tab goes from the provider chip and the header, through the context row and the cards, to the text box and its buttons, and Shift+Tab goes back. When a card you were on closes, the cursor returns to the text box.
+- **Right to left:** in QGIS set to Arabic or another right-to-left language the panel mirrors and card edges sit on the right. File names, CRS codes and numbers with units keep their order inside Arabic text.
+- **Fixed on the way:** at the narrowest width a card under the welcome block could make the panel flicker and crash QGIS.
+
 ## Unreleased: the rebuilt panel, part 3: result cards (2026-12-26, PLAN-126, not released)
 
 The third part of the panel rebuild (phase 7), stacked on part 2. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

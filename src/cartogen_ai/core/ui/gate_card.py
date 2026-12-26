@@ -9,9 +9,9 @@ The press runs the same path as before: chat_tab_widget._resolve_pending_confirm
 (egress override) can only be approved with its button, as before.
 """
 from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QApplication, QBoxLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from . import card_model, design_tokens
+from . import bidi, card_model, design_tokens
 from .dock_header import scaled_font
 from .icons import themed_icon
 
@@ -30,6 +30,8 @@ class GateCard(QFrame):
         self.kind = card_model.card_kind(task)
         self.label = card_model.confirm_label(task)
         self._task, self._tokens, self._max_age = task, tokens, max_age_seconds
+        self.right_to_left = QApplication.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        shape = bidi.isolate_ltr if self.right_to_left else str            # UI-19: file names and codes keep their order in RTL
         self.setObjectName("gateCard")
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
@@ -51,7 +53,7 @@ class GateCard(QFrame):
         heading_row.addWidget(self.heading, 1)
         outer.addLayout(heading_row)
 
-        self.sentence = QLabel(card_model.card_sentence(task), self)
+        self.sentence = QLabel(shape(card_model.card_sentence(task)), self)
         self.sentence.setWordWrap(True)
         self.sentence.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         outer.addWidget(self.sentence)
@@ -60,14 +62,15 @@ class GateCard(QFrame):
         rows_layout = QVBoxLayout(self._rows)
         rows_layout.setContentsMargins(0, 2, 0, 2)
         rows_layout.setSpacing(space["row_gap"])
-        self.row_labels = []
+        self.row_labels, self.row_layouts = [], []
         for label, value in card_model.card_rows(task, where=where):
-            row = QHBoxLayout()
+            row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
             row.setSpacing(7)
+            self.row_layouts.append(row)
             name = QLabel(_tr(label), self._rows)
             name.setFixedWidth(space["card_label_width"])
             name.setFont(scaled_font("small"))
-            text = QLabel(str(value), self._rows)
+            text = QLabel(shape(str(value)), self._rows)
             text.setWordWrap(True)
             text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             row.addWidget(name, 0, Qt.AlignmentFlag.AlignTop)
@@ -147,6 +150,17 @@ class GateCard(QFrame):
     def focus_heading(self):
         self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    def apply_mode(self, mode, _width=None):
+        """UI-17: in Narrow mode each row's label sits above its value. Both buttons stay in view: Cancel is never behind a menu."""
+        narrow = mode == "narrow"
+        for row, (name, _text) in zip(self.row_layouts, self.row_labels, strict=True):
+            row.setDirection(QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight)
+            if narrow:
+                name.setMinimumWidth(0)
+                name.setMaximumWidth(16777215)
+            else:
+                name.setFixedWidth(design_tokens.SPACE["card_label_width"])
+
     def apply_tokens(self, tokens):
         self._tokens = tokens
         if self.kind == "privacy" or card_model.confirm_style(self._task) != "accent":
@@ -160,7 +174,8 @@ class GateCard(QFrame):
         edge_rule = f"border: 1px solid {tokens['primary_edge']};" if style == "accent" and tokens.get("primary_edge") else "border: none;"
         radius = design_tokens.SPACE["card_radius"]
         self.setStyleSheet(
-            f"QFrame#gateCard {{ background: {bg}; border: 1px solid {border}; border-left: {design_tokens.SPACE['card_edge']}px solid {edge};"
+            f"QFrame#gateCard {{ background: {bg}; border: 1px solid {border};"
+            f" border-{bidi.leading_side(self.right_to_left)}: {design_tokens.SPACE['card_edge']}px solid {edge};"
             f" border-radius: {radius}px; }}"
             f"QFrame#gateCard QLabel {{ color: {body}; background: transparent; border: none; }}"
             f"QFrame#gateCard QLabel#gateHeading {{ color: {heading}; }}"

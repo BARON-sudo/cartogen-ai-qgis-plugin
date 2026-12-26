@@ -69,3 +69,33 @@ def announce(widget, text):
         widget._announcer = label
     label.setAccessibleName(text)
     return text
+
+
+def focusable_in(widget):
+    """The widgets under `widget` (itself first) that take Tab focus, in creation order, which is their reading order. Hidden ones are kept
+    (Qt skips them while hidden), so a card's More button or folded buttons keep their place when the layout mode changes. Needs Qt."""
+    from qgis.PyQt.QtCore import Qt
+    from qgis.PyQt.QtWidgets import QWidget
+    found = [widget, *widget.findChildren(QWidget)]
+    return [w for w in found if (w.focusPolicy() & Qt.FocusPolicy.TabFocus) == Qt.FocusPolicy.TabFocus]
+
+
+def set_tab_order(widgets):
+    """Chains `widgets` with QWidget.setTabOrder in the given order, skipping None. Returns the chain (for tests)."""
+    import itertools
+
+    from qgis.PyQt.QtWidgets import QWidget
+    chain = [w for w in widgets if w is not None]
+    for first, second in itertools.pairwise(chain):
+        QWidget.setTabOrder(first, second)
+    return chain
+
+
+def unnamed_focusable(root):
+    """Every visible, enabled control under `root` that Tab reaches and that has no accessible name (spec, Accessibility: the walk test
+    fails on any). A tooltip is not a name. Needs Qt."""
+    from qgis.PyQt.QtCore import Qt
+    from qgis.PyQt.QtWidgets import QWidget
+    return [w for w in root.findChildren(QWidget)
+            if w.isVisible() and w.isEnabled() and (w.focusPolicy() & Qt.FocusPolicy.TabFocus) == Qt.FocusPolicy.TabFocus
+            and not w.accessibleName().strip()]

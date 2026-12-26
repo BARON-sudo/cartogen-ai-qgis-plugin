@@ -196,6 +196,7 @@ class Composer(QWidget):
     def __init__(self, tokens, edition=None, parent=None):
         super().__init__(parent)
         self.setObjectName("composer")
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)      # spare height goes to the conversation, never here
         self._tokens = tokens
         self._mode = "regular"
         space = design_tokens.SPACE

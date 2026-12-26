@@ -6297,6 +6297,68 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C54-result-cards"
+ },
+ {
+  "id": "dock-layout-modes",
+  "feature": "Narrow, Compact, Regular and Wide layouts by the panel's own width: cards fold extra buttons into More and stack their rows at 320 px, messages and cards keep to 720 px in a wide panel (UI-17; PLAN-127)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/card_actions.py",
+   "src/cartogen_ai/core/ui/conversation.py",
+   "src/cartogen_ai/core/ui/gate_card.py",
+   "src/cartogen_ai/core/ui/result_card.py",
+   "src/cartogen_ai/core/ui/welcome.py",
+   "docs/plans/PLAN-127-1.20.1-dock-ui-responsive-a11y-rtl.md"
+  ],
+  "guards": [
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_narrow_folds_result_buttons_into_more_and_stacks_card_rows",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_the_more_menu_runs_the_same_action",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_compact_folds_only_when_the_buttons_would_wrap",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_wide_caps_messages_and_cards_at_720",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_a_card_under_the_welcome_block_at_320_px_settles"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C55-dock-layout-a11y-rtl"
+ },
+ {
+  "id": "dock-accessibility-walk-and-tab-order",
+  "feature": "Every control the keyboard reaches has a name, Tab follows the spec's order and Shift+Tab reverses it, and a closed card hands focus back to the text box (UI-18; PLAN-127)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/accessibility.py",
+   "src/cartogen_ai/core/ui/dock_widget.py",
+   "src/cartogen_ai/core/ui/conversation.py",
+   "docs/plans/PLAN-127-1.20.1-dock-ui-responsive-a11y-rtl.md"
+  ],
+  "guards": [
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_no_focusable_control_is_unnamed_in_any_mode",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_tab_order_follows_the_spec_and_shift_tab_reverses_it",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_focus_returns_to_the_text_box_when_a_focused_card_closes"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C55-dock-layout-a11y-rtl"
+ },
+ {
+  "id": "dock-right-to-left-chrome",
+  "feature": "In right-to-left QGIS the panel mirrors with card edges on the leading side, and file names, CRS codes and numbers with units keep their order inside Arabic text (UI-19; PLAN-127)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/bidi.py",
+   "src/cartogen_ai/core/ui/gate_card.py",
+   "src/cartogen_ai/core/ui/result_card.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-127-1.20.1-dock-ui-responsive-a11y-rtl.md"
+  ],
+  "guards": [
+   "tests/test_dock_bidi.py::TestIsolates::test_file_names_crs_codes_units_and_addresses_are_isolated",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_right_to_left_chrome_mirrors_and_keeps_file_names_in_order",
+   "tests/test_dock_layout_a11y_rtl_live.py::TestDockLayoutA11yRtl::test_an_arabic_message_keeps_its_file_name_in_order_and_english_has_no_isolates"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C55-dock-layout-a11y-rtl"
  }
 ]
 }

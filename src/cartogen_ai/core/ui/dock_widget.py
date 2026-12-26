@@ -107,6 +107,8 @@ class CartogenAiDockWidget(QDockWidget):
         self._layout_mode = mode
         header.apply_mode(mode)
         self.chat_tab_widget.composer.apply_mode(mode)
+        self.chat_tab_widget.conversation.apply_mode(mode)            # cards: More menu, stacked rows; Wide: 720 px at the leading edge
+        self.context_row.apply_mode(mode)
 
     def _clamp_to_screen_if_floating(self):
         """Defensive guard against a floating dock ending up taller/wider than the available
@@ -180,6 +182,9 @@ class CartogenAiDockWidget(QDockWidget):
         self.header.newChatRequested.connect(self.chat_tab_widget.start_new_chat)
         self.context_row.changeRequested.connect(self.chat_tab_widget._open_layer_context_picker)
         self._watch_project_layers()
+        conversation = self.chat_tab_widget.conversation
+        conversation.focus_return = self.chat_tab_widget.input_edit           # a closed card hands focus back to the text box
+        conversation.cardsChanged.connect(self.refresh_tab_order)
 
         # Esc anywhere in the dock stops a running task (spec, "Interaction rules and keyboard"); it never takes a QGIS shortcut away.
         self._esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), container)
@@ -189,6 +194,17 @@ class CartogenAiDockWidget(QDockWidget):
         container.setStyleSheet(build_dock_stylesheet(palette))
         self._refresh_header()
         self._apply_layout_mode()
+        self.refresh_tab_order()
+
+    def refresh_tab_order(self):
+        """UI-18, the spec's tab order: provider chip, status, History, Settings; Change; the notice's buttons; the conversation; the cards oldest first (a
+        card's own controls in reading order); New messages; text box, Attach, Layers, Send or Stop. Rebuilt whenever a card comes or goes."""
+        from .accessibility import focusable_in, set_tab_order
+        header, composer, conversation = self.header, self.chat_tab_widget.composer, self.chat_tab_widget.conversation
+        cards = [w for card in conversation.cards() for w in focusable_in(card)]
+        return set_tab_order([header.provider_chip, header.status_btn, header.history_btn, header.settings_btn, self.context_row.change,
+                              self.notice_banner.fix, self.notice_banner.dismiss, conversation, *cards, conversation.new_messages_btn,
+                              composer.input_edit, composer.attach_btn, composer.layer_context_btn, composer.run_button])
 
     def _watch_project_layers(self):
         """The context row follows the project: a layer added, removed or renamed updates it at once, and a removed layer leaves the
