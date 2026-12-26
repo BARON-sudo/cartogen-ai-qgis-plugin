@@ -1944,6 +1944,20 @@ def worldpop_cache_dir(_unused=None):
     return os.path.join(os.path.dirname(base), "worldpop")
 
 
+def _worldpop_output_file(cache_dir, prefix):
+    """R04: a new .tif the WorldPop layer reads, in <cache_dir>/clips (cache_dir is <project>/data/00_raw/worldpop, or the profile's folder for
+    an unsaved project, chosen on the main thread). 1.20.0 wrote clips to the OS temp folder, so a reboot or Storage Sense removed the layer's
+    file. Only with no cache folder does it fall back to the temporary folder."""
+    import os
+    from ._kept_downloads import new_output_file
+    if cache_dir:
+        return new_output_file(".tif", prefix=prefix, root=os.path.join(cache_dir, "clips"))
+    import tempfile
+    fd, path = tempfile.mkstemp(suffix=".tif", prefix=prefix)
+    os.close(fd)
+    return path
+
+
 def _worldpop_cache_file(cache_dir, iso3, popyear):
     """Where the whole-country raster is kept once downloaded (or None when no cache folder is known). Pure."""
     if not cache_dir:
@@ -2096,15 +2110,13 @@ def fetch_worldpop_population_network_phase(iso3: str, year: str | None = None, 
             return {"error": f"Refusing to fetch WorldPop file URL: {unsafe_reason}"}
 
         import os
-        import tempfile
 
         if window is not None:
             if not _worldpop_clip_source_allowed(file_urls[0]):
                 return {"error": (
                     "The WorldPop file is not on worldpop.org, so it will not be read remotely for clipping. "
                     "Call again without bbox/extent_layer to download the whole country instead.")}
-            fd, tmp_path = tempfile.mkstemp(suffix=".tif")
-            os.close(fd)
+            tmp_path = _worldpop_output_file(cache_dir, f"{iso3.lower()}_clip_")
             cache_file = _worldpop_cache_file(cache_dir, iso3, dataset.get("popyear"))
             used_cache = None
             try:
@@ -2173,8 +2185,8 @@ def fetch_worldpop_population_network_phase(iso3: str, year: str | None = None, 
         with _build_safe_opener().open(req2, timeout=300) as response2:
             raster_bytes = _read_capped(response2, MAX_DOWNLOAD_BYTES)
 
-        fd, tmp_path = tempfile.mkstemp(suffix=".tif")
-        with os.fdopen(fd, "wb") as f:
+        tmp_path = _worldpop_output_file(cache_dir, f"{iso3.lower()}_ppp_")
+        with open(tmp_path, "wb") as f:
             f.write(raster_bytes)
 
         result = {

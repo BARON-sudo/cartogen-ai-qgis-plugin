@@ -209,11 +209,20 @@ def read_bands(source, bands=None, max_pixels=MAX_PIXELS):
     return np.stack(layers, axis=-1), valid, info
 
 
-def write_single_band(array, info, nodata=0):
-    """Write a 2-D integer array as a GeoTIFF in a temp file with the template's georeferencing. Returns the path."""
-    from osgeo import gdal
+def _output_path(out_dir):
+    """R04: the result file, in `out_dir` (the kept outputs folder the main thread chose) or the system temporary folder without one."""
+    if out_dir:
+        from ._kept_downloads import new_output_file
+        return new_output_file(".tif", root=out_dir)
     fd, path = tempfile.mkstemp(suffix=".tif")
     os.close(fd)
+    return path
+
+
+def write_single_band(array, info, nodata=0, out_dir=None):
+    """Write a 2-D integer array as a GeoTIFF with the template's georeferencing, in `out_dir` when given. Returns the path."""
+    from osgeo import gdal
+    path = _output_path(out_dir)
     rows, cols = array.shape
     gdal_type = gdal.GDT_Byte if array.dtype.itemsize == 1 else gdal.GDT_UInt16
     ds = gdal.GetDriverByName("GTiff").Create(path, cols, rows, 1, gdal_type)
@@ -227,8 +236,8 @@ def write_single_band(array, info, nodata=0):
     return path
 
 
-def classify_raster_file(source, k, seed=0, bands=None, max_cells=BLOCKED_MAX_CELLS):
-    """Blocked k-means of a GDAL-readable raster into a new temp GeoTIFF (uint8, 0 = no data). Returns
+def classify_raster_file(source, k, seed=0, bands=None, max_cells=BLOCKED_MAX_CELLS, out_dir=None):
+    """Blocked k-means of a GDAL-readable raster into a new GeoTIFF (in `out_dir` when given, R04) (uint8, 0 = no data). Returns
     (path, info, valid_cells). Raises ValueError with a plain message when the raster cannot be read or exceeds `max_cells`."""
     try:
         from osgeo import gdal
@@ -255,8 +264,7 @@ def classify_raster_file(source, k, seed=0, bands=None, max_cells=BLOCKED_MAX_CE
             layers.append(arr)
         return np.stack(layers, axis=-1), valid
 
-    fd, path = tempfile.mkstemp(suffix=".tif")
-    os.close(fd)
+    path = _output_path(out_dir)
     out_ds = gdal.GetDriverByName("GTiff").Create(path, cols, rows, 1, gdal.GDT_Byte)
     out_ds.SetGeoTransform(ds.GetGeoTransform())
     out_ds.SetProjection(ds.GetProjection())

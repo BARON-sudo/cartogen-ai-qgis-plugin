@@ -5,6 +5,7 @@ reopening a .qgz project restores the AI conversation tied to it. Must only
 be called from the main Qt thread -- QgsProject is not thread-safe.
 """
 
+import contextlib
 import datetime
 import json
 
@@ -47,7 +48,8 @@ def is_persist_enabled() -> bool:
     the conversation can reference sensitive data (humanitarian incident/security details, internal
     notes) that then travels with the map file. That risk is unchanged; it is now accepted by default
     and the user can turn it off in Settings > 'Save the conversation in the project file', and delete
-    what is already saved from the Memory dialog."""
+    what is already saved from the Memory dialog. Owner decision 2026-12-26 (task list R06): no question on first use, the Settings
+    option stays the control, and turning it off deletes the open project's saved chat after a warning the person confirms."""
     if not QGIS_AVAILABLE:
         return False
     try:
@@ -134,6 +136,23 @@ def _attach_timestamps(history, previous_entries, user_ts=None) -> list:
     return result
 
 
+@contextlib.contextmanager
+def _without_marking_changed(project):
+    """R06 (merged register A09/N7): storing the chat in the project used to mark the project as changed after EVERY turn, so QGIS asked
+    "save changes?" on close after a chat that changed nothing on the map, and the next save rewrote the .qgz for it. The chat is still held
+    in the open project and goes into the file when the person saves; it just no longer counts as a change on its own. A project that was
+    already changed stays changed."""
+    was_dirty = True
+    with contextlib.suppress(Exception):
+        was_dirty = bool(project.isDirty())
+    try:
+        yield
+    finally:
+        if not was_dirty:
+            with contextlib.suppress(Exception):
+                project.setDirty(False)
+
+
 def save_chat_history(history, user_ts=None) -> bool:
     """Persists the conversation history list into the active project --
     only if the user has opted in (see is_persist_enabled). Attaches a real
@@ -146,12 +165,12 @@ def save_chat_history(history, user_ts=None) -> bool:
         return False
     try:
         timestamped = _attach_timestamps(history, _load_raw_entries(), user_ts=user_ts)
-        ok = set_project_custom_property(
-            QgsProject.instance(), CHAT_HISTORY_KEY, json.dumps(timestamped, default=str)
-        )
-        # The agent's window above is what restores the model's context; the transcript below is the full
-        # record kept for the life of the project (and what "Export My Data" reports).
-        save_chat_transcript(history, user_ts=user_ts)
+        project = QgsProject.instance()
+        with _without_marking_changed(project):
+            ok = set_project_custom_property(project, CHAT_HISTORY_KEY, json.dumps(timestamped, default=str))
+            # The agent's window above is what restores the model's context; the transcript below is the full
+            # record kept for the life of the project (and what "Export My Data" reports).
+            save_chat_transcript(history, user_ts=user_ts)
         return ok
     except Exception as e:
         log_event("failed_to_save_chat_history", tag="ChatPersistence", error_class=type(e).__name__, error=True)
@@ -310,6 +329,28 @@ def save_chat_transcript(history, user_ts=None) -> bool:
     except Exception as e:
         log_event("failed_to_save_chat_transcript", tag="ChatPersistence", error_class=type(e).__name__, error=True)
         return False
+
+
+def stored_chat_count() -> int:
+    """How many messages the open project holds, in its transcript or its rolling window, whatever the setting says. 0 without QGIS."""
+    if not QGIS_AVAILABLE:
+        return 0
+    window = 0
+    try:
+        raw = get_project_custom_property(QgsProject.instance(), CHAT_HISTORY_KEY, "")
+        loaded = json.loads(raw) if isinstance(raw, str) and raw.strip() else []
+        window = len([e for e in loaded if isinstance(e, dict) and e.get("role") in ("user", "assistant") and e.get("content")])
+    except Exception as e:
+        log_event("failed_to_count_chat_history", tag="ChatPersistence", error_class=type(e).__name__, error=True)
+    return max(len(load_chat_transcript()), window)
+
+
+def turn_off_warning(count) -> str:
+    """R06 (owner decision 2026-12-26): what Settings says before turning off 'Save the conversation in the project file' deletes the chat already
+    saved in the open project. Pure."""
+    return (f"Turning this off deletes the conversation saved in this project's file ({count} messages). It cannot be brought back.\n\n"
+            "The conversation on screen stays. Other project files, and copies of this one that were already shared, keep their own copy. "
+            "The project file changes when you next save it.\n\nTurn off saving and delete the saved conversation?")
 
 
 def clear_saved_chat_history() -> dict:

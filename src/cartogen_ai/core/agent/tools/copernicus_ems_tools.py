@@ -15,7 +15,6 @@ are tested offline on those shapes; the layer build runs in the live job."""
 import contextlib
 import os
 import re
-import tempfile
 import zipfile
 from datetime import date
 from urllib.parse import urlparse
@@ -23,6 +22,7 @@ from urllib.parse import urlparse
 from ...models.confidence import set_layer_confidence
 from ...net import build_request as _net_build_request
 from ...net import read_capped as _read_capped
+from . import _kept_downloads as kd
 from ._urllib_retry import urlopen_with_retry
 from .registry import register_tool
 
@@ -323,7 +323,8 @@ def add_ems_layers_main_thread_phase(res, layer_prefix=None):
             report["error"] = p.get("download_error") or "the product could not be downloaded"
             product_reports.append(report)
             continue
-        folder = tempfile.mkdtemp(prefix=f"cartogen_ems_{code}_")
+        # R04: under the project's data folder (the profile folder until first save), not the OS temp folder a reboot may empty.
+        folder = kd.new_output_folder(prefix=f"ems_{code}_")
         try:
             layers, note = extract_layers(p["zip_path"], folder)
         except (zipfile.BadZipFile, OSError) as e:

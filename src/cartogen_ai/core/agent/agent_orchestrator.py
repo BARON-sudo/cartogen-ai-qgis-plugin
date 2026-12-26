@@ -575,6 +575,9 @@ class CartogenAi:
             self.task_manager.plan_history = []
         with contextlib.suppress(Exception):
             self._transaction_log.clear()
+        # R07: the notes manager is per project too (memory.SpatialMemoryManager.switch_project).
+        with contextlib.suppress(Exception):
+            self.memory_manager.switch_project()
         self._recent_tools = ((), 0)
         self._grounding_texts = []
         self._last_tool_call = None
@@ -867,6 +870,7 @@ class CartogenAi:
                     learning.maybe_infer_preferences(self.memory_manager)
                     self._last_tool_call = (name, args)
                     self._tag_created_layers(name, args, res, layers_before)
+                    self._keep_new_outputs(name, res, layers_before)
                     if name not in TASK_MANAGEMENT_TOOLS:
                         self.task_manager.auto_advance_if_unambiguous(f"{name} succeeded", tool_name=name)
             # One exit for every dispatch path: a tool that returns nothing is reported as a failure here, so the inline and the
@@ -1312,6 +1316,13 @@ class CartogenAi:
         security-critical, well-tested code path."""
         if not (isinstance(res, dict) and res.get("success")):
             return
+        # R32 (merged register N25): the handlers call this from the worker thread, after their main-thread add phase has returned. The
+        # lineage tag the cloud egress check reads is a layer custom property, and the notes and learning writes go into the project, so
+        # all of it is marshalled to the main thread; a turn whose project has since changed logs nothing (the stale guard drops it).
+        self._run_current_turn_on_main_thread(lambda _a: self._log_tool_success_on_main_thread(name, args, res), None)
+
+    def _log_tool_success_on_main_thread(self, name, args, res):
+        """The body of _log_tool_success; runs on the main (dispatcher) thread."""
         self.memory_manager.log_spatial_action(name, str(args))
         self._tag_created_layers(name, args, res)
         learning.record_tool_usage(self.memory_manager, name)
@@ -1549,6 +1560,22 @@ class CartogenAi:
         except Exception as _exc:
             log_event("swallowed_exception", tag="Tools", tool="_loaded_layer_ids", error_class=type(_exc).__name__, error=True)
             return None
+
+    @staticmethod
+    def _keep_new_outputs(name, res, layers_before):
+        """R05: the memory layers this call added go into the project's results GeoPackage (results_store.keep_new_outputs), and the result
+        says which were kept and which stay temporary, so the model does not tell the person a result is saved when it is not."""
+        from . import results_store
+        outcome = results_store.keep_new_outputs(name, layers_before)
+        if outcome["kept"]:
+            res.setdefault("saved_with_project", outcome["kept"])
+            if res.get("temporary") is True and res.get("layer_name") in outcome["kept"]:
+                # The tool's own "temporary" flag was written before this step kept its layer, so it no longer holds.
+                res.pop("temporary", None)
+                res.pop("temporary_note", None)
+        if outcome["temporary"]:
+            res.setdefault("temporary_layers", outcome["temporary"])
+            res.setdefault("temporary_note", results_store.temporary_note({"persisted": False, "reason": outcome["reason"]}))
 
     def _tag_created_layers(self, name, args, res, layers_before=None):
         """Records which layers a successful call read and tags every layer its result says it created (GitHub #150): sources are

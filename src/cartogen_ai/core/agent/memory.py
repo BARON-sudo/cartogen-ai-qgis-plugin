@@ -101,6 +101,17 @@ class SpatialMemoryManager:
         self._db_path = self._get_db_path()
         self._init_db()
 
+    def switch_project(self):
+        """R07 (merged register N5): forget the previous project's notes and actions and point the sidecar database at the project now
+        open. The orchestrator is cached across projects and this manager was built once, so its note cache and its database path stayed
+        on the first project: notes made in project A were shown in project B, written into B's own .qgz on B's next note, and
+        clear_project_notes in B emptied A's sidecar file. Global notes are the person's own and stay. Called on every project switch
+        (agent_orchestrator.reset_project_scoped_state); the same instance is kept because the tool modules hold a reference to it."""
+        self._in_memory_project_notes = {}
+        self._in_memory_actions = []
+        self._db_path = self._get_db_path()
+        self._init_db()
+
     def _get_db_path(self) -> str:
         if QGIS_AVAILABLE:
             try:
