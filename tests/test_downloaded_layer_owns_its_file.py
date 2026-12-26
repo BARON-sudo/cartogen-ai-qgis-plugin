@@ -35,16 +35,20 @@ class TestOwnedCopy(unittest.TestCase):
         self.assertEqual(os.path.basename(copy), "JOR_ADM1_boundary_hdx.geojson")
 
     def test_a_layer_name_cannot_steer_the_copy_out_of_its_folder(self):
+        # R01 (1.20.1): the copy now goes under the kept-downloads root (offline: a folder in the temp dir, see _kept_downloads.kept_downloads_root).
+        from cartogen_ai.core.agent.tools import _kept_downloads as kd
         src = _temp_download()
         self.addCleanup(os.remove, src)
         copy = ht._layer_owned_copy(src, "../../etc/x y")
-        self.assertEqual(os.path.dirname(os.path.dirname(copy)), os.path.realpath(tempfile.gettempdir()) if os.path.dirname(os.path.dirname(copy)) == os.path.realpath(tempfile.gettempdir()) else tempfile.gettempdir())
+        self.addCleanup(kd.drop_kept, copy)
+        self.assertEqual(os.path.dirname(os.path.dirname(copy)), kd.kept_downloads_root())
         self.assertNotIn("..", os.path.basename(copy))
-        self.assertTrue(os.path.basename(os.path.dirname(copy)).startswith("cartogen_dl_"))
+        self.assertTrue(os.path.basename(os.path.dirname(copy)).startswith("dl_"))
 
-    def test_a_failed_copy_falls_back_to_the_download(self):
+    def test_a_failed_copy_returns_none_never_the_download(self):
+        # R01/N3 (1.20.1): this used to return the download itself, which the caller deletes next, so the layer lost its file anyway.
         missing = os.path.join(tempfile.gettempdir(), "cartogen_no_such_download.geojson")
-        self.assertEqual(ht._layer_owned_copy(missing, "x"), missing)
+        self.assertIsNone(ht._layer_owned_copy(missing, "x"))
 
     def test_the_copy_is_dropped_when_the_layer_could_not_be_made(self):
         src = _temp_download()
@@ -91,17 +95,19 @@ class TestAddPhasesOpenTheCopy(unittest.TestCase):
         self._check(ht.add_osm_layer_main_thread_phase, {"local_path": self.src, "layer_name": "OSM_Features"})
 
 
-class TestHdxResourceOpensTheCopy(unittest.TestCase):
-    def test_a_non_zip_download_is_copied_before_it_is_opened(self):
+class TestHdxResourceMarksTheDownload(unittest.TestCase):
+    def test_the_loader_is_told_the_file_is_a_download_so_it_keeps_a_copy(self):
+        # R01 (1.20.1): the copy is made inside add_layer_from_path for every format (tests/test_r01_downloads_keep_their_file.py). A source label
+        # is what marks the file as a download there, so HDX always passes one, also when it has no source URL (it used to pass None).
         src = _temp_download()
         self.addCleanup(lambda: os.path.exists(src) and os.remove(src))
         seen = []
         fetch = {"local_path": src, "dataset": {"name": "d"}, "resource": {"name": "r.geojson"}, "source_url": None}
-        with mock.patch.object(hr, "add_layer_from_path", lambda path, *a, **k: seen.append(path) or {"error": "stop"}):
+        with mock.patch.object(hr, "add_layer_from_path", lambda path, name, label, *a, **k: seen.append((path, label)) or {"error": "stop"}):
             hr.add_hdx_resource_layer_main_thread_phase(fetch)
         self.assertEqual(len(seen), 1)
-        self.assertNotEqual(seen[0], src)
-        self.assertTrue(os.path.isfile(seen[0]))
+        self.assertTrue(seen[0][1], "a source label must mark the file as a download")
+        self.assertTrue(str(seen[0][1]).endswith(".geojson"), "the label keeps the extension the loader reads")
 
 
 if __name__ == "__main__":

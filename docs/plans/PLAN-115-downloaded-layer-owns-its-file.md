@@ -31,3 +31,4 @@ temporary folder, as the unpacked zips already do.
 
 ## Status log
 - 2026-12-24: fix and tests built (PR 893), not merged; not seen on desktop QGIS on Linux or macOS.
+- 2026-12-25: superseded in part by PLAN-117 (R01): a failed copy no longer falls back to the download (the add phase fails instead), and the copy now goes to the kept-downloads folder (<project>/data/00_raw/downloads, else the QGIS profile) rather than a cartogen_dl_* folder in the system temporary folder. Branch claude/1.20.1-p0-data-and-print-extent, not merged.

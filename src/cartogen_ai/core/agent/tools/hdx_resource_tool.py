@@ -272,11 +272,11 @@ def add_hdx_resource_layer_main_thread_phase(fetch_result, layer_name=None, file
     resource = fetch_result["resource"]
     label = layer_name or (str(resource.get("name") or facts.get("name") or "hdx_resource").rsplit(".", 1)[0])
     source_url = fetch_result.get("source_url")
-    if not str(local_path).lower().endswith(".zip"):
-        # BUG-2026-12-24-1: the two-phase caller deletes local_path after this phase, so the layer must read a file of its own (a downloaded zip is already
-        # unpacked into a folder that stays, by vector_tools._keep_downloaded_archive).
-        local_path = ht._layer_owned_copy(local_path, label)
-    result = add_layer_from_path(local_path, label, _hosted_label(facts.get("name") or "hdx", source_url) if source_url else None, file_in_archive or None)
+    # BUG-2026-12-24-1 and R01 (1.20.1): the two-phase caller deletes local_path after this phase, so the layer must read a file of its own. A source label
+    # marks the file as a download, and add_layer_from_path then keeps a copy of it (a zip unpacked, or the zip itself) before making the layer and fails if it
+    # cannot. Without a source URL the temporary path itself is the label, so the extension still comes from the file (it used to get no copy at all for a zip).
+    source_label = _hosted_label(facts.get("name") or "hdx", source_url) if source_url else str(local_path)
+    result = add_layer_from_path(local_path, label, source_label, file_in_archive or None)
     result = _scrub_file_address(result, source_url)
     if not isinstance(result, dict) or "error" in result:
         return result

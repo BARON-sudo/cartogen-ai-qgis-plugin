@@ -259,7 +259,12 @@ def edit_layout_item(layout_name, item_id, x_mm=None, y_mm=None, width_mm=None, 
             item.attemptMove(QgsLayoutPoint(geometry.get("x_mm", pos.x()), geometry.get("y_mm", pos.y()), LAYOUT_MM))
         if "width_mm" in geometry or "height_mm" in geometry:
             size = item.sizeWithUnits()
+            # R02 (1.20.1): resizing a map frame keeps its scale, not its area, so a shorter frame printed less of the map than before with no
+            # warning. A map item is re-zoomed to the area it showed before the resize, so the whole of it stays visible.
+            shown_before = QgsRectangle(item.extent()) if isinstance(item, QgsLayoutItemMap) else None
             item.attemptResize(QgsLayoutSize(geometry.get("width_mm", size.width()), geometry.get("height_mm", size.height()), LAYOUT_MM))
+            if shown_before is not None:
+                item.zoomToExtent(shown_before)
         if rotation is not None:
             item.setItemRotation(rotation)
         if frame is not None:

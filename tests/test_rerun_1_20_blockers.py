@@ -19,6 +19,20 @@ L1_REQUEST_4 = "Show food insecurity (IPC phase 3 or worse) for Yemen by governo
 L5_REQUEST_4 = "Show food insecurity (IPC phase 3 or worse) for Lebanon by governorate from HAPI."
 
 
+
+def _downloaded(test, name="y.geojson"):
+    """A real file standing in for the temporary download: since R01 (1.20.1, PLAN-117) the add phase copies it before making the layer and fails
+    when there is nothing to copy, so a made-up path such as C:/x/y.geojson no longer reaches the (mocked) layer."""
+    import os
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="cg_dl_test_")
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write('{"type":"FeatureCollection","features":[]}')
+    import shutil
+    test.addCleanup(shutil.rmtree, folder, True)
+    return path
+
 class TestANamedSourceIsNotSwappedForAnEstimate(unittest.TestCase):
     def test_the_rerun_requests_get_no_worldpop_directive(self):
         for query in (L1_REQUEST_4, L5_REQUEST_4, "map people in IPC phase 3+ in Sudan by state", "show displaced people in Syria from the humanitarian API"):
@@ -91,7 +105,7 @@ class TestTheBoundaryLayerKeepsItsLicence(unittest.TestCase):
         facts = ht._hdx_dataset_facts(PACKAGE)
         fake_layer = types.SimpleNamespace(isValid=lambda: True, id=lambda: "x")
         project = _Project()
-        fetch = {"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": "C:/x/yem_admin1.geojson", "dataset_title": PACKAGE["title"],
+        fetch = {"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": _downloaded(self, "yem_admin1.geojson"), "dataset_title": PACKAGE["title"],
                  "source_url": "https://data.humdata.org/x.zip", "pcode_field": "adm1_pcode", "hdx_facts": facts, "file_name": "yem_admin1.geojson"}
         with patch.object(ht, "QGIS_AVAILABLE", True), patch.object(ht, "QgsVectorLayer", lambda *a, **k: fake_layer, create=True), \
                 patch.object(ht, "QgsProject", types.SimpleNamespace(instance=lambda: project), create=True), patch.object(ht, "_auto_label_admin", lambda layer: None), \
@@ -111,7 +125,7 @@ class TestTheBoundaryLayerKeepsItsLicence(unittest.TestCase):
         with patch.object(ht, "QGIS_AVAILABLE", True), patch.object(ht, "QgsVectorLayer", lambda *a, **k: fake_layer, create=True), \
                 patch.object(ht, "QgsProject", types.SimpleNamespace(instance=lambda: project), create=True), patch.object(ht, "_auto_label_admin", lambda layer: None), \
                 patch.object(hr, "write_layer_metadata", return_value=True) as write:
-            res = ht.add_hdx_admin_boundaries_layer_main_thread_phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": "C:/x/y.geojson"})
+            res = ht.add_hdx_admin_boundaries_layer_main_thread_phase({"success": True, "iso3": "YEM", "admin_level": "ADM1", "local_path": _downloaded(self)})
         self.assertTrue(res["success"])
         self.assertFalse(res["licence_recorded_on_layer"])
         self.assertEqual(res["licence"], "not stated on HDX")
