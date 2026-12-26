@@ -106,7 +106,7 @@ extend-ignore-names = [
     # dock UI rebuild (phase 7): the header, composer and card widgets' Qt signals
     "placeholderChanged", "busyChanged", "attachFileRequested", "layersRequested", "replyCancelled", "newChatRequested",
     "clearSavedChatRequested", "memoryRequested", "privacyRequested", "connectionsRequested", "settingsRequested", "helpRequested",
-    "providerChosen", "statusPressed", "starterChosen", "reviewRequested", "selectionChanged", "changeRequested", "actionRequested", "pressed",
+    "providerChosen", "statusPressed", "starterChosen", "reviewRequested", "selectionChanged", "changeRequested", "actionRequested", "cardsChanged", "triggered", "pressed",
     "RequestException", "ConnectionError_", "Timeout_",
 ]
 

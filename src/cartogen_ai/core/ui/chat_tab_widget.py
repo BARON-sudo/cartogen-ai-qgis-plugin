@@ -596,48 +596,27 @@ class ChatTabWidget(QWidget):
         restore_ts = getattr(self, "_pending_restore_ts", None)
         self._pending_restore_ts = None
         timestamp = _clock_time(restore_ts) if restore_ts else _clock_time(now_iso())
-        # Table-based alignment, not a floated div -- Qt's rich-text engine
-        # supports table cell alignment reliably; float-based layout is flaky.
-        if role == "user":
+        direction = text_direction(text if _raw_html is None else "")       # V10: Arabic text lays out right to left
+        from .bidi import isolate_ltr         # UI-19: file names, CRS codes and numbers with units keep their order in Arabic text
+        shown = isolate_ltr(text) if direction == "rtl" else text
+        if role == "user":                    # table-based alignment, not a floated div: Qt rich text aligns table cells reliably
             self._dismiss_welcome()                 # the welcome block goes with the first message and does not return for this chat
             staged, self._staged = getattr(self, "_staged", None), None
             log_event("chat_user_message", tag="ChatTabWidget", chars=len(text or ""), restored=bool(restore_ts),
                       source=reply_vocab.user_message_source(text, restored=bool(restore_ts), job_running=bool(getattr(self, "_job_queue_running", False)), staged=staged))
-            body = escape_plain_text(text)
+            body = escape_plain_text(shown)
             label, align = "You", "right"
             bg = colors["user_bg"]
             accent_border = colors["accent"]  # the one place this UI spends its brand-color boldness
         else:
-            body = _raw_html if _raw_html is not None else render_markdown(text, colors)
+            body = _raw_html if _raw_html is not None else render_markdown(shown, colors)
             label, align = "Cartogen", "left"
             bg = colors["agent_bg"]
             accent_border = colors["border"]  # stays quiet -- no accent on the agent's own side
 
-        direction = text_direction(text if _raw_html is None else "")       # V10: Arabic text lays out right to left
-        # border="0" cellspacing="0" cellpadding="0" on the OUTER (alignment-only) table --
-        # real bug, found from a live user report with screenshots (UI real-session-feedback
-        # fixes, 2026-09-12): without this, Qt's rich-text engine drew its own default table
-        # border around the outer table, stacking visibly with the inner table's real
-        # border:1px below it -- a "double border" around every message. border-radius:8px
-        # (previously on the inner table) is REMOVED, not just left as dead weight: Qt's
-        # rich-text engine is a limited CSS 2.1-ish subset with no border-radius support at
-        # all, so it was always silently ignored -- every message has always rendered as a
-        # sharp rectangle in real QGIS, never actually rounded despite the code claiming to.
-        #
-        # The accent stripe went through a second, real bug the first time around: a single
-        # cell styled with both "border:1px solid X" and "border-left:3px solid Y" silently
-        # drops the border-left override entirely -- confirmed by rendering an unmistakable
-        # magenta border-left in isolation and finding it never appeared in the output at all,
-        # only the uniform 1px border color on every side, live user report 2026-09-12 (the
-        # first fix looked right on inspection but was never actually visually confirmed
-        # pixel-by-pixel, only via a color existing somewhere in the wider screenshot -- see
-        # feedback_synthetic_screenshots_have_limits memory). Qt's table CSS DOES reliably
-        # support per-cell background-color and a uniform border shorthand -- just not both
-        # border shorthand and a conflicting border-left on the same cell. Fixed by using two
-        # cells instead of one CSS trick: a dedicated 3px-wide stripe cell with only a
-        # background-color (no border at all), directly beside the actual content cell, which
-        # keeps its border but only on 3 sides (top/right/bottom -- no border-left, so it sits
-        # flush against the stripe with no gap or double edge).
+        # border="0" cellspacing="0" cellpadding="0" on the OUTER table: without it Qt drew a default border, a double border around every
+        # message (2026-09-12). Qt rich text has no border-radius, and a cell with both "border" and "border-left" drops the border-left, so
+        # the accent stripe is its own 3 px cell beside the content cell, whose border is on three sides only.
         html = f"""
         <table border="0" cellspacing="0" cellpadding="0" width="100%" style="margin:6px 0;"><tr><td align="{align}">
         <table border="0" cellspacing="0" cellpadding="0" align="{align}" style="max-width:85%;"><tr>

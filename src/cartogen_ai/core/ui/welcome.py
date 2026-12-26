@@ -66,7 +66,11 @@ class StarterRow(QPushButton):
         return hint
 
     def minimumSizeHint(self):  # noqa: N802
-        return self.sizeHint()
+        """The row's height, but not its text's width: a long hint must not widen the conversation (at 320 px a hint that set the minimum
+        width made the block wider, which hid the hint, which narrowed it again, without end)."""
+        hint = self.sizeHint()
+        hint.setWidth(min(hint.width(), 160))
+        return hint
 
     def show_hint(self, shown):
         """The hint as a second line, or (when room is short) as the tooltip only."""
@@ -123,15 +127,13 @@ class WelcomeBlock(QFrame):
         layout.addWidget(self.note_box)
         self.apply_tokens(tokens, status_key)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if event.oldSize().width() != event.size().width() and getattr(self, "_available", None):
-            self._width = event.size().width()
-            self.fit_height(self._available)
-
     def fit_height(self, available, width=None):
         """UI-09: the block takes at most 60 % of the conversation. When it would take more, the starter hints become tooltips, then the
-        line under the heading goes; the heading, the three starters and the privacy note always stay."""
+        line under the heading goes; the heading, the three starters and the privacy note always stay.
+
+        ConversationView.fit_cards calls this on every resize with a width that already allows for the scroll bar. Refitting on the
+        block's own width made a loop at 320 px (hints hidden, the scroll bar goes, the block widens, hints shown, the bar comes back)
+        that ended in a crash."""
         if width:
             self._width = width
         self._available = available

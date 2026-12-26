@@ -2148,6 +2148,25 @@
    "files": [],
    "pass_if": "every Expect line holds. A Success card for a missing file or 0 features, verified & saved for an unsaved project or a temporary folder, a count that differs from the layer's own, or a button that sends a message is a Fail.",
    "cost": "five model requests, 20 minutes"
+  },
+  {
+   "id": "C55-dock-layout-a11y-rtl",
+   "issue": "S",
+   "session": "C",
+   "title": "The panel at 320 px and wide, by keyboard alone, and in right-to-left QGIS",
+   "covers": [
+    "dock-layout-modes",
+    "dock-accessibility-walk-and-tab-order",
+    "dock-right-to-left-chrome"
+   ],
+   "needs": "QGIS on Windows with the plugin and a model key; Windows display scaling you can change (100 %, 125 %, 150 %, 200 %); Narrator; a point layer named sites",
+   "starts_from": "New chat (History > New chat). The panel docked on the right.",
+   "do": "(1) Drag the panel to its narrowest (about 320 px) and send: Buffer sites by 1 km and save it to the project folder as buffers.gpkg. (2) On the result card open More. (3) Undock the panel and widen it past 800 px. (4) Click in the provider chip, then press Tab until the text box has focus, then Shift+Tab back to the chip, with Narrator on. (5) Send a request that needs a confirmation, press Tab to its Cancel and press Space. (6) Close QGIS, start it with the right-to-left option (qgis --lang ar, or Settings > Options > General > User interface translation: Arabic), open the panel and send: احفظ الطبقة sites في الملف sites-copy.gpkg (7) Repeat step 1 at 200 % display scaling.",
+   "expect": "(1) the card shows its main button and More; no text is cut and there is no horizontal scroll bar. (2) More lists the other actions and each one works. (3) messages and cards stop at about 720 px on the left, with empty space on the right. (4) Tab goes chip, status, History, Settings, Change, then the conversation and its cards, then the text box, Attach, Layers; Narrator reads a name for each; Shift+Tab goes back the same way. (5) the card closes and the text box has focus. (6) the mark and name are on the right, History and Settings on the left, Send on the left of the composer, card edges on the right; sites-copy.gpkg reads in one piece inside the Arabic text. (7) the same as (1), with Send and Stop in view.",
+   "evidence": "snap('C55'). The 320 px card -> results\\screens\\C55-narrow.png; the wide panel -> results\\screens\\C55-wide.png; right to left -> results\\screens\\C55-rtl.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A control Narrator reads without a name, a Tab order that jumps into the composer before the cards, a cut button at 320 px, or a file name that breaks apart inside Arabic text is a Fail.",
+   "cost": "three model requests, a QGIS restart, 35 minutes"
   }
  ],
  "v2_overrides": {

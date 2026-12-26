@@ -10,11 +10,12 @@ import os
 
 from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer, QUrl, pyqtSignal
 from qgis.PyQt.QtGui import QDesktopServices
-from qgis.PyQt.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout
+from qgis.PyQt.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QMessageBox, QSizePolicy, QVBoxLayout
 
 from ..agent import receipt as rc
 from ..logger import log_event
-from . import design_tokens, result_model
+from . import bidi, design_tokens, result_model
+from .card_actions import CardButtons
 from .dock_header import scaled_font
 from .icons import themed_icon
 
@@ -33,6 +34,8 @@ class ResultCard(QFrame):
         super().__init__(parent)
         self.receipt, self.mismatch, self._tokens = receipt, mismatch, tokens
         self.kind = result_model.variant(receipt)
+        self.right_to_left = QApplication.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        shape = bidi.isolate_ltr if self.right_to_left else str            # UI-19: file names and codes keep their order in RTL
         self.setObjectName("resultCard")
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         space = design_tokens.SPACE
@@ -42,11 +45,12 @@ class ResultCard(QFrame):
         head = QHBoxLayout()
         head.setSpacing(6)
         self.icon = QLabel(self)
-        self.heading = QLabel(result_model.title(receipt), self)
+        self.heading = QLabel(shape(result_model.title(receipt)), self)
         self.heading.setObjectName("resultHeading")
         self.heading.setWordWrap(True)
         self.heading.setFont(scaled_font("card_title"))
         self.heading.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.heading.setAccessibleName(result_model.accessible_name(receipt))
         head.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignTop)
         head.addWidget(self.heading, 1)
         outer.addLayout(head)
@@ -55,33 +59,27 @@ class ResultCard(QFrame):
         if mismatch:
             shown.insert(0, ("warning", result_model.MISMATCH_LINE))
         for kind, text in shown:
-            label = QLabel(text, self)
+            label = QLabel(shape(text), self)
             label.setWordWrap(True)
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             label.setProperty("lineKind", kind)
             label.setFont(scaled_font("metric" if kind == "metric" else "body"))
             outer.addWidget(label)
             self.line_labels.append((kind, label))
-        buttons = QHBoxLayout()
-        buttons.setSpacing(space["button_gap"])
-        self.buttons = {}
-        for index, action in enumerate(result_model.actions(receipt)):
-            button = QPushButton(_tr(action), self)
-            button.setObjectName("cardPrimary" if index == 0 else "cardSecondary")
-            button.setAutoDefault(False)
-            button.setAccessibleName(_tr(action))
-            button.setAccessibleDescription(result_model.subject(receipt))
-            button.clicked.connect(lambda _checked=False, a=action: self.actionRequested.emit(a))
-            buttons.addWidget(button)
-            self.buttons[action] = button
-        buttons.addStretch(1)
-        outer.addLayout(buttons)
+        self.button_row = CardButtons(result_model.actions(receipt), result_model.subject(receipt), self)
+        self.button_row.triggered.connect(self.actionRequested.emit)
+        self.buttons = self.button_row.buttons
+        outer.addWidget(self.button_row)
         self.setAccessibleName(result_model.accessible_name(receipt))
         self.setAccessibleDescription(result_model.accessible_description(receipt))
         self.apply_tokens(tokens)
 
     def focus_heading(self):
         self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def apply_mode(self, mode, width):
+        """UI-17: in Narrow mode (and Compact when they would wrap) the secondary buttons go into More."""
+        self.button_row.apply_mode(mode, width - 2 * design_tokens.SPACE["card_padding"] - design_tokens.SPACE["card_edge"])
 
     def apply_tokens(self, tokens):
         self._tokens = tokens
@@ -92,15 +90,16 @@ class ResultCard(QFrame):
         space = design_tokens.SPACE
         self.setStyleSheet(
             f"QFrame#resultCard {{ background: {tokens['surface']}; border: 1px solid {tokens['line']};"
-            f" border-left: {space['card_edge']}px solid {edge}; border-radius: {space['card_radius']}px; }}"
+            f" border-{bidi.leading_side(self.right_to_left)}: {space['card_edge']}px solid {edge}; border-radius: {space['card_radius']}px; }}"
             f"QFrame#resultCard QLabel {{ background: transparent; border: none; }}"
             f"QLabel#resultHeading {{ color: {heading}; }}"
             f"QLabel#resultHeading:focus {{ border: 2px solid {tokens['focus']}; }}"
             f"QPushButton#cardPrimary {{ background: {tokens['primary_fill']}; color: {tokens['on_primary']}; border-radius: 4px; padding: 6px 9px;"
             f" border: {'1px solid ' + tokens['primary_edge'] if tokens.get('primary_edge') else 'none'}; }}"
-            f"QPushButton#cardSecondary {{ background: transparent; color: {tokens['ink']}; border: 1px solid {tokens['control_border']};"
+            f"QPushButton#cardSecondary, QToolButton#cardMore {{ background: transparent; color: {tokens['ink']};"
+            f" border: 1px solid {tokens['control_border']};"
             f" border-radius: 4px; padding: 6px 9px; }}"
-            f"QPushButton:focus {{ outline: none; border: 2px solid {tokens['focus']}; }}")
+            f"QPushButton:focus, QToolButton#cardMore:focus {{ outline: none; border: 2px solid {tokens['focus']}; }}")
         for kind, label in self.line_labels:
             label.setStyleSheet(f"color: {colours.get(kind, tokens['muted'])};")
         self.icon.setPixmap(themed_icon(_ICON[self.kind], edge if self.kind != "success" else tokens["success"], 15).pixmap(15, 15))
@@ -194,7 +193,7 @@ class ResultCardController:
             prefix = "Finish the rest of: " if action == "Retry the rest" else "Try again: "
             self._stage_prompt("result_card", prefix + (self.last_request or subject))
         elif action == "Copy error":
-            QApplication.clipboard().setText(str(receipt.get("error") or ""))
+            QApplication.clipboard().setText(bidi.strip_isolates(receipt.get("error") or ""))
         elif action in ("Open file", "Show in folder"):
             self._open(receipt.get("output_path") or "", folder=action == "Show in folder", card=card)
         elif action == "Details":
