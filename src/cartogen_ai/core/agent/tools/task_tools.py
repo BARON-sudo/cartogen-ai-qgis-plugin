@@ -65,10 +65,27 @@ def store_project_memory(key: str, value: str):
     return _BOUND["memory_manager"].store_project_note(key, value)
 
 
-@register_tool("store_global_memory", "Store persistent global preference/note across sessions.", {"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}}, "required": ["key", "value"]})
-def store_global_memory(key: str, value: str):
+# R22 (task list phase 4): a global note reaches the system prompt of EVERY later project, and a "rule:" key is read there as a correction
+# rule to follow. The model could write one from anything it had read (a downloaded page included) with no one asked. Those prefixes now
+# belong to the app's own learning code (services/learning.py), and every global note waits for the person's Confirm.
+RESERVED_GLOBAL_PREFIXES = ("rule:", "pref:", "usage:")
+RESERVED_PREFIX_REFUSAL = ("Keys that start with 'rule:', 'pref:' or 'usage:' are kept for the rules and preferences the app learns from "
+                           "the person's own corrections, so a model cannot write one. Use a plain key, and say what it is for.")
+
+
+@register_tool("store_global_memory", "Store a note for ALL projects on this computer. Only when the person asked you to remember something "
+               "for every project. The app shows them the note and stores it only after they press Confirm.",
+               {"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}}, "required": ["key", "value"]})
+def store_global_memory(key: str, value: str, confirmed: bool = False):
     if _BOUND["memory_manager"] is None:
         return {"error": "Memory manager not initialized."}
     if contains_coordinate_pair(key) or contains_coordinate_pair(value):
         return {"error": _MEMORY_COORDINATE_REFUSAL}
+    if str(key or "").strip().lower().startswith(RESERVED_GLOBAL_PREFIXES):
+        return {"error": RESERVED_PREFIX_REFUSAL}
+    if not confirmed:
+        return {"status": "PREVIEW_REQUIRED", "requires_confirmation": True, "is_destructive": False, "tool_name": "store_global_memory",
+                "arguments": {"key": key, "value": value, "confirmed": True}, "code_snippet": f"{key} = {value}",
+                "rationale": f"Remember for every project on this computer: {key} = {value}",
+                "message": "Waiting for the person's Confirm before this note is stored for every project."}
     return _BOUND["memory_manager"].store_global_note(key, value)

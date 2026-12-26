@@ -50,12 +50,20 @@ def _run_job(job, local_env_factory):
     if safety_error:
         return {"error": f"Script rejected for safety: {safety_error}"}
 
+    # R20: the script may use local files only inside this job's own folder, and no provider that writes elsewhere (services/_script_guards).
+    from cartogen_ai.core.agent.services import _script_guards
+    script_builtins, guarded = _script_guards.guarded_builtins(_SAFE_BUILTINS, os.path.dirname(project_path))
+    refusal = _script_guards.static_refusal(script)
+    if refusal:
+        return {"error": refusal, "blocked": True, "applied": False}
+
     project = QgsProject.instance()
     if not project.read(project_path):
         return {"error": f"Isolation worker could not load the serialized project at {project_path}."}
 
     local_env = local_env_factory()
-    local_env["__builtins__"] = _SAFE_BUILTINS
+    local_env.update({k: v for k, v in guarded.items() if k in local_env})
+    local_env["__builtins__"] = script_builtins
     local_env["__name__"] = "execute_pyqgis_script"
 
     # print() is an allowed builtin and writes to sys.stdout, which is this worker's reply channel to the parent: one printed line made the
@@ -69,7 +77,12 @@ def _run_job(job, local_env_factory):
                 return {"error": "Script must define a 'run()' function.", **_printed(captured)}
             result = local_env["run"]()
     except Exception as e:
+        if _script_guards.attempts():
+            return _blocked_reply(_script_guards.attempts(), captured)
         return {"error": str(e), "traceback": traceback.format_exc(), **_printed(captured)}
+    if _script_guards.attempts():
+        # The script caught the refusal and went on: it is still reported as blocked, never as a success.
+        return _blocked_reply(_script_guards.attempts(), captured)
 
     try:
         # Same fix as script_isolation.py's _build_scratch_project, applied on
@@ -92,6 +105,12 @@ def _run_job(job, local_env_factory):
         return {"error": f"Script ran but the isolated project could not be saved back: {e}"}
 
     return {"success": True, "result": result, **_printed(captured)}
+
+
+def _blocked_reply(attempts, captured):
+    """R20: the reply for a script that reached outside its copy of the project. Nothing it tried there happened."""
+    return {"error": attempts[0] + (f" ({len(attempts) - 1} more such attempts.)" if len(attempts) > 1 else ""), "blocked": True,
+            "applied": False, **_printed(captured)}
 
 
 def _printed(captured):
@@ -140,6 +159,7 @@ def main():
     from qgis.PyQt.QtCore import QMetaType, QVariant
 
     def local_env_factory():
+        # _run_job swaps the layer classes for the guarded stand-ins (R20, services/_script_guards.py).
         return {
             "QgsProject": QgsProject,
             "QgsVectorLayer": QgsVectorLayer,

@@ -117,15 +117,28 @@ def set_dataset_status(layer_name, status="INGESTED", note=None):
         "required": ["layer_name", "target_status"],
     },
 )
-def advance_dataset_status(layer_name, target_status, note=None, override=False, contract_name=None, layout_name=None):
+def advance_dataset_status(layer_name, target_status, note=None, override=False, contract_name=None, layout_name=None, confirmed=False):
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
+    # R24 (task list phase 4): override=True with any note let the model pass a FAILED check (geometry, schema, map QA, a protected layer)
+    # on its own. The check now runs first without the override; only when it fails does the override wait for the person's press on the
+    # Confirm card, which shows the failed check and the note. `confirmed` is never in the schema, so only that press sets it.
     result = _ds.advance_dataset_status(
-        layer, target_status, note=note, override=override, contract_name=contract_name, layout_name=layout_name,
+        layer, target_status, note=note, override=bool(override and confirmed), contract_name=contract_name, layout_name=layout_name,
     )
+    if override and not confirmed and isinstance(result, dict) and "check_result" in result and "error" in result:
+        if not note:
+            return {"error": "override=True requires a note explaining the bypass."}
+        arguments = {"layer_name": layer_name, "target_status": target_status, "note": note, "override": True, "confirmed": True}
+        arguments.update({k: v for k, v in (("contract_name", contract_name), ("layout_name", layout_name)) if v})
+        return {"status": "PREVIEW_REQUIRED", "requires_confirmation": True, "is_destructive": False, "tool_name": "advance_dataset_status",
+                "arguments": arguments, "check_result": result.get("check_result"),
+                "code_snippet": f"advance '{layer_name}' to {target_status} despite the failed check",
+                "rationale": f"{result['error']} Passing it anyway needs your Confirm. Reason given: {note}",
+                "message": "The check did not pass. Passing it anyway waits for the person's Confirm on the card."}
     if "error" in result:
         return result
     return {**result, "layer_name": layer_name}

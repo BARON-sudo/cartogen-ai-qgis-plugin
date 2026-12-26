@@ -1,6 +1,7 @@
 import contextlib
 import json
 from .base import (
+    mark_cut_off, openai_stop_reason,
     ModelChainMixin,
     BaseAiProvider, post_with_retry, get_with_retry, DEFAULT_MAX_TOKENS,
     extract_openai_style_usage, format_http_error, key_in_use_note, format_request_exception,
@@ -212,6 +213,7 @@ class OpenRouterClient(ModelChainMixin, BaseAiProvider):
             return {"error": result["error"]}
         try:
             out = {"message": result["data"]["choices"][0]["message"], "model": result["model"]}
+            mark_cut_off(out, openai_stop_reason(result["data"]))     # R26
             usage = extract_openai_style_usage(result["data"])
             if usage is not None:
                 out["usage"] = usage

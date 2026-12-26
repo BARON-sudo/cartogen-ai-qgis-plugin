@@ -5631,6 +5631,164 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "one-outcome-rule-for-every-tool-call",
+  "feature": "One rule says whether a call succeeded, failed, waits or was only partly applied; the turn, the step chain, the Apply log and the Confirm card use it, and old results are shortened only when they succeeded and were read (register R18, R19: N14, N15; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tool_result.py",
+   "src/cartogen_ai/core/agent/history_manager.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR19OneOutcomeRule::test_success_false_counts_as_a_failure_in_the_turn",
+   "tests/test_phase4_ai_integrity.py::TestR18CompactionKeepsTheRealStatus::test_failed_pending_and_partial_results_are_never_replaced"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "failure-note-kept-per-call",
+  "feature": "A failed call keeps its note unless the same call later worked or the reply names it; 'issue' and 'pending' no longer count as naming it (register R23: N16; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR23FailureNotePerCall::test_issue_and_pending_no_longer_hide_a_failure"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "every-early-stop-says-what-was-done",
+  "feature": "Stop, an API error or a bad reply after tools ran lists what was done and what failed (register R25; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR25DoneSoFarOnEveryEarlyStop::test_an_api_error_after_tools_ran_lists_what_was_done"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "cut-off-replies-detected",
+  "feature": "A reply the provider stopped at its length limit is marked; its tool call is never run and a cut answer says so (register R26; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/infrastructure/providers/base.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR26CutOffReplies::test_a_cut_tool_call_is_never_run"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "ignored-arguments-named",
+  "feature": "An argument a tool does not take is named in its result, with the default used instead (register R27; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/arg_repair.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_ai_integrity_live.py::TestTurnWithRealTools::test_an_unknown_argument_is_reported"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "action-claims-need-a-tool-that-did-it",
+  "feature": "A reply that says something was exported, saved, added or removed, names a file or gives a count or area no result holds gets a banner on top, in replies with no tool call too (register R17: A06, B6; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/services/response_guard.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR17ActionClaims::test_runs_in_a_zero_tool_turn"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "cli-replies-keep-every-tool-call",
+  "feature": "A CLI model's reply with two tool calls runs both; a cut-off call or an answer written beside tool calls is never shown as the answer; tool results are fenced (register R21: N17; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/infrastructure/providers/cli_bridge.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR21CliReplies::test_two_tool_call_objects_both_run"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "global-notes-and-qa-overrides-wait-for-confirm",
+  "feature": "A note for every project, and passing a failed QA check anyway, wait for the person's Confirm; rule: keys belong to the app (register R22, R24; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/task_tools.py",
+   "src/cartogen_ai/core/agent/tools/dataset_status_tools.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_ai_integrity_live.py::TestCardsThroughTheDispatcher::test_a_global_note_waits_for_the_persons_confirm",
+   "tests/test_ai_integrity_live.py::TestCardsThroughTheDispatcher::test_a_failed_check_override_waits_for_the_persons_confirm"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "downloaded-text-marked-by-origin",
+  "feature": "Results of every network tool are marked as third-party text, in step chains too, and layer names reach the prompt quoted (register R28; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/services/response_guard.py",
+   "src/cartogen_ai/core/agent/prompts.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_phase4_ai_integrity.py::TestR28UntrustedByOrigin::test_every_download_tool_is_marked"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
+ },
+ {
+  "id": "scripts-cannot-reach-the-persons-files",
+  "feature": "A model-written script cannot open, write or replace the person's files or write through a database or web provider; an attempt is reported as blocked (register R20 containment: A07, N18; PLAN-120)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/services/_script_guards.py",
+   "src/cartogen_ai/core/agent/services/_script_isolation_worker.py",
+   "docs/plans/PLAN-120-1.20.1-ai-integrity.md"
+  ],
+  "guards": [
+   "tests/test_ai_integrity_live.py::TestScriptGuardInTheWorker::test_opening_and_editing_a_file_by_path_is_blocked"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C48-ai-integrity"
  }
 ]
 }

@@ -162,7 +162,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="382"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="385"/>
         <source>Approximate token usage for this session, from provider-reported counts. Not shown for providers/models that don't report usage. "Served from cache" (2026-09-13) is how many of those tokens were a provider-side prompt-cache hit -- billed at a steep discount rather than full price. Claude sends explicit cache breakpoints; Gemini 2.5+/3.x models cache repeated content automatically, no setup needed, as long as the request stays above the model's own minimum cacheable size. No dollar-cost estimate is shown -- accurate per-model pricing across 5 providers isn't something this plugin can keep reliably current.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -187,7 +187,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="475"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="478"/>
         <source>Attach a file (PDF, Word, image, CSV, or Excel)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -262,7 +262,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="458"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="461"/>
         <source>Choose which layers' schema Cartogen can see for this question</source>
         <translation type="unfinished"></translation>
     </message>
@@ -507,7 +507,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="467"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="470"/>
         <source>New chat: start an empty conversation. The saved conversation of this project is replaced when you send your next message.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -654,22 +654,22 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1585"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1588"/>
         <source>Reply download or online, or use the buttons above...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1436"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1439"/>
         <source>Reply run to continue with the rest, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1394"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1397"/>
         <source>Reply run, first, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1704"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1707"/>
         <source>Reply to confirm, or type what to change... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -704,12 +704,12 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="502"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="505"/>
         <source>Send (Enter)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="486"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="489"/>
         <source>Show the model the map: your next message also asks it to look at the current map. Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -764,7 +764,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="510"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="513"/>
         <source>Stop the current request</source>
         <translation type="unfinished"></translation>
     </message>
@@ -829,7 +829,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1347"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1350"/>
         <source>Type your answer... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>

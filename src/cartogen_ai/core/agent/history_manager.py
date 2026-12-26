@@ -23,7 +23,18 @@ HistoryManager instance be reused correctly even if these thresholds were ever m
 runtime-configurable instead of constants.
 """
 
+import json
 import threading
+
+from .tool_result import SUCCEEDED, outcome_of
+
+
+def _parsed(content):
+    """A serialized tool result read back as data, or None when it is not JSON (a plain text result counts as succeeded by outcome_of)."""
+    try:
+        return json.loads(content)
+    except (TypeError, ValueError):
+        return content
 
 
 class HistoryManager:
@@ -132,11 +143,17 @@ class HistoryManager:
             set(tool_indices) if len(tool_indices) <= max_full_results
             else set(tool_indices[-max_full_results:])
         )
+        last_assistant = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "assistant"), default=-1)
         for i in tool_indices:
             content = messages[i].get("content", "")
             if not isinstance(content, str):
                 continue
-            if content == placeholder or '"error"' in content:
+            if content == placeholder:
+                continue
+            # R18 (merged register N14): only a result the model has already seen AND that succeeded may be shortened. A failed, pending or partial
+            # result (and one the model has not read yet: no assistant message after it) keeps every word, because the old placeholder said
+            # "this action already completed successfully" whatever the call had done.
+            if i > last_assistant or outcome_of(_parsed(content)) != SUCCEEDED:
                 continue
             oversized = i != most_recent and len(content) > large_result_char_threshold
             if i in keep_full_by_count and not oversized:

@@ -42,6 +42,7 @@ this client's request/response shape closest to `openai.py`'s `OpenAIClient` (ra
 import contextlib
 import json
 from .base import (
+    mark_cut_off, openai_stop_reason,
     ModelChainMixin,
     BaseAiProvider, post_with_retry, get_with_retry, DEFAULT_MAX_TOKENS,
     extract_openai_style_usage, format_http_error, key_in_use_note, format_request_exception,
@@ -158,6 +159,7 @@ class CartogenClient(ModelChainMixin, BaseAiProvider):
                 response.raise_for_status()
                 data = response.json()
                 out = {"message": data["choices"][0]["message"], "model": model_id}
+                mark_cut_off(out, openai_stop_reason(data))     # R26
                 # LiteLLM's proxy passes through the underlying provider's real
                 # OpenAI-shaped usage object unmodified -- same extraction as
                 # openai.py. Untested against a real gateway, like the rest of

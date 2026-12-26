@@ -5,6 +5,19 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: AI execution integrity for 1.20.1 (2026-12-26, PLAN-120, not released)
+
+Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **A failed or partial step is never shown as done (R18, R19, R23):** a call that reports success false, a script that applied only part of its changes and a step still waiting count as not done everywhere; the Confirm card no longer says "Confirmed & executed" for them, older results are no longer replaced with "completed successfully", and a reply that says "no issues" no longer hides a failed call.
+- **Claims need a tool that did the work (R17):** a reply that says something was exported, saved, added or removed, names a file, or gives a count or area that no result holds gets a warning on top, also when no tool ran.
+- **Stops and cut-off replies (R25, R26):** Stop or an API error after tools ran lists what was done; a reply cut off at the model's length limit is flagged and its unfinished tool call is not run.
+- **Ignored arguments are named (R27):** an argument a tool does not take is reported with the default used instead.
+- **CLI models (R21):** a reply with two tool calls runs both; a cut-off call is refused instead of being shown as the answer.
+- **Your OK for lasting notes and QA overrides (R22, R24):** a note for every project, and passing a failed QA check anyway, wait for your Confirm.
+- **Downloaded text (R28):** results of every download tool are marked as third-party text, and layer names reach the model quoted.
+- **Scripts cannot reach your files (R20, part):** a model-written script can no longer open, write or replace your files by path, or write through a database or web provider; it is reported as blocked. Whether scripts are off by default for sensitive projects is still open.
+
 ## Unreleased: release blockers for 1.20.1 (2026-12-25, PLAN-117, not released)
 
 The three P0 items of the 1.20.0 merged findings register. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

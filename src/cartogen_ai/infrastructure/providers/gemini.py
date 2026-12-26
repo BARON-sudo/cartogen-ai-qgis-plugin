@@ -2,6 +2,7 @@ import contextlib
 import re
 import json
 from .base import (
+    mark_cut_off, openai_stop_reason,
     freshen_query,
     ModelChainMixin,
     BaseAiProvider, post_with_retry, get_with_retry, DEFAULT_MAX_TOKENS,
@@ -221,6 +222,7 @@ class GeminiClient(ModelChainMixin, BaseAiProvider):
                 response.raise_for_status()
                 data = response.json()
                 out = {"message": data["choices"][0]["message"], "model": model_id}
+                mark_cut_off(out, openai_stop_reason(data))     # R26
                 # GeminiClient.complete() goes through Google's OpenAI-compatibility
                 # endpoint (self.base_url above), confirmed by the URL path
                 # ('/v1beta/openai/chat/completions') -- so its 'usage' object is

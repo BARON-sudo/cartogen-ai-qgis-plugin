@@ -254,12 +254,15 @@ class ChatTabWidget(QWidget):
             exec_res = agent.execute_confirmed(pending_tool, pending_args)
             # A readable line, not the raw dict (rc11 smoke test, #124). The full result stays in the task record.
             readable = summarize_tool_result(exec_res)
-            failed = isinstance(exec_res, dict) and bool(exec_res.get("error"))
+            # R19: the same outcome rule as the dispatcher. success False, a partial script and a step that still waits are not "executed".
+            from ..agent.tool_result import outcome_of
+            outcome = outcome_of(exec_res)
+            failed = outcome != "succeeded"
             agent.task_manager.update_task(task_id, "FAILED" if failed else "DONE",
                                            f"Executed `{pending_tool}`: {exec_res}")
-            self._dock.receiveMessageSignal.emit(
-                "ai", f"{'⚠️ **Confirmed, but it failed' if failed else '✅ **Confirmed & executed'}"
-                      f" (Task {task_id}, `{pending_tool}`):** {readable}")
+            heading = {"succeeded": "✅ **Confirmed & executed", "partial": "⚠️ **Confirmed, but only part of it was applied",
+                       "pending": "⏸️ **Confirmed, but it is still waiting"}.get(outcome, "⚠️ **Confirmed, but it failed")
+            self._dock.receiveMessageSignal.emit("ai", f"{heading} (Task {task_id}, `{pending_tool}`):** {readable}")
             self._continue_request_after_confirmation(failed, pending_tool, readable, task.get("origin_request"))
         else:
             agent.task_manager.update_task(task_id, "FAILED", "Cancelled by User")

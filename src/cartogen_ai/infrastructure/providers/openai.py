@@ -1,6 +1,7 @@
 import contextlib
 import json
 from .base import (
+    mark_cut_off, openai_stop_reason,
     ModelChainMixin,
     BaseAiProvider, post_with_retry, get_with_retry, DEFAULT_MAX_TOKENS,
     extract_openai_style_usage, format_http_error, key_in_use_note, format_request_exception, freshen_query,
@@ -157,6 +158,7 @@ class OpenAIClient(ModelChainMixin, BaseAiProvider):
                 response.raise_for_status()
                 data = response.json()
                 out = {"message": data["choices"][0]["message"], "model": model_id}
+                mark_cut_off(out, openai_stop_reason(data))     # R26
                 usage = extract_openai_style_usage(data)
                 if usage is not None:
                     out["usage"] = usage

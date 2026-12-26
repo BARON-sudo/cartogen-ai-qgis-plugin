@@ -89,8 +89,8 @@ _ALL_RULES = {
         'only use it when you genuinely need to track multiple distinct steps.\n'
     ),
     3: (
-        '3. Store important spatial preferences or findings using `store_project_memory(key, value)` or '
-        '`store_global_memory(key, value)`.\n'
+        '3. Store important spatial preferences or findings for this project with `store_project_memory(key, value)`. Use '
+        '`store_global_memory(key, value)` only when the person asks you to remember something for every project; the app asks them first.\n'
     ),
     4: (
         '4. A live summary of loaded layers is already provided below under CURRENT MAP CONTEXT -- use it directly for '
@@ -723,6 +723,13 @@ def _rule_5_text(map_context):
     )
 
 
+def _quoted_name(name):
+    """R28: a layer name as a quoted, escaped string. Names come from files and downloads; in backticks a name holding a backtick or a line
+    break could end the name and add a line of its own to the system prompt. json.dumps escapes both. Pure."""
+    import json
+    return json.dumps(str(name), ensure_ascii=False)
+
+
 def _format_map_context(map_context: dict) -> str:
     """Formats the proactive map-context summary (see agent/map_context.py)
     into a markdown block, matching the style of the other context sections."""
@@ -732,7 +739,7 @@ def _format_map_context(map_context: dict) -> str:
     lines = ["## \U0001F5FA\uFE0F CURRENT MAP CONTEXT"]
     lines.append(f"- **Project:** {map_context.get('project_title', 'Untitled Project')}")
     lines.append(f"- **Canvas CRS:** {map_context.get('canvas_crs', 'unknown')}")
-    lines.append(f"- **Active layer:** {map_context.get('active_layer', 'None')}")
+    lines.append(f"- **Active layer:** {_quoted_name(map_context.get('active_layer')) if map_context.get('active_layer') else 'None'}")
 
     layers = map_context.get("layers") or []
     if layers:
@@ -742,7 +749,7 @@ def _format_map_context(map_context: dict) -> str:
             if layer.get("schema_hidden"):
                 fields_str = ", fields: (withheld: protected layer)"
             count_str = f", {layer['feature_count']} features" if layer.get("feature_count") is not None else ""
-            lines.append(f"  - `{layer['name']}` ({layer.get('type', '?')}, {layer.get('crs', '?')}{count_str}{fields_str})")
+            lines.append(f"  - {_quoted_name(layer['name'])} ({layer.get('type', '?')}, {layer.get('crs', '?')}{count_str}{fields_str})")
         if map_context.get("truncated"):
             lines.append("  - (list truncated -- call `get_layers()` for the full set)")
     else:
