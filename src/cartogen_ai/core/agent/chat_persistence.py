@@ -5,6 +5,7 @@ reopening a .qgz project restores the AI conversation tied to it. Must only
 be called from the main Qt thread -- QgsProject is not thread-safe.
 """
 
+import contextlib
 import datetime
 import json
 
@@ -134,6 +135,23 @@ def _attach_timestamps(history, previous_entries, user_ts=None) -> list:
     return result
 
 
+@contextlib.contextmanager
+def _without_marking_changed(project):
+    """R06 (merged register A09/N7): storing the chat in the project used to mark the project as changed after EVERY turn, so QGIS asked
+    "save changes?" on close after a chat that changed nothing on the map, and the next save rewrote the .qgz for it. The chat is still held
+    in the open project and goes into the file when the person saves; it just no longer counts as a change on its own. A project that was
+    already changed stays changed."""
+    was_dirty = True
+    with contextlib.suppress(Exception):
+        was_dirty = bool(project.isDirty())
+    try:
+        yield
+    finally:
+        if not was_dirty:
+            with contextlib.suppress(Exception):
+                project.setDirty(False)
+
+
 def save_chat_history(history, user_ts=None) -> bool:
     """Persists the conversation history list into the active project --
     only if the user has opted in (see is_persist_enabled). Attaches a real
@@ -146,12 +164,12 @@ def save_chat_history(history, user_ts=None) -> bool:
         return False
     try:
         timestamped = _attach_timestamps(history, _load_raw_entries(), user_ts=user_ts)
-        ok = set_project_custom_property(
-            QgsProject.instance(), CHAT_HISTORY_KEY, json.dumps(timestamped, default=str)
-        )
-        # The agent's window above is what restores the model's context; the transcript below is the full
-        # record kept for the life of the project (and what "Export My Data" reports).
-        save_chat_transcript(history, user_ts=user_ts)
+        project = QgsProject.instance()
+        with _without_marking_changed(project):
+            ok = set_project_custom_property(project, CHAT_HISTORY_KEY, json.dumps(timestamped, default=str))
+            # The agent's window above is what restores the model's context; the transcript below is the full
+            # record kept for the life of the project (and what "Export My Data" reports).
+            save_chat_transcript(history, user_ts=user_ts)
         return ok
     except Exception as e:
         log_event("failed_to_save_chat_history", tag="ChatPersistence", error_class=type(e).__name__, error=True)

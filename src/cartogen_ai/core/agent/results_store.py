@@ -185,3 +185,47 @@ def persist_layer(layer, tool="analysis", sources=None, project=None):
     except Exception as e:
         log_event("results_store", tag="Tools", tool=tool, status="failed", error=True)
         return {"persisted": False, "reason": f"{type(e).__name__}: {e}"}
+
+
+def keep_new_outputs(tool, layers_before, project=None):
+    """R05 (merged register N4): persist every memory layer a tool call just added (ids not in `layers_before`). About 28 tools make memory
+    layers and only 3 persisted their own, so the rest came back EMPTY after Save and Reopen. Returns {'kept': [names], 'temporary': [names],
+    'reason': str|None}; never raises. Main thread."""
+    out = {"kept": [], "temporary": [], "reason": None}
+    if not QGIS_AVAILABLE or layers_before is None:
+        return out
+    try:
+        project = project or QgsProject.instance()
+        added = [lyr for lyr in project.mapLayers().values() if lyr.id() not in layers_before and is_persistable(lyr)]
+    except Exception as exc:
+        log_event("results_store", tag="Tools", tool=tool, status="scan_failed", error_class=type(exc).__name__, error=True)
+        return out
+    return _persist_all(added, tool, project, out)
+
+
+def keep_cartogen_memory_layers(project=None):
+    """R05, at save: persist every memory layer Cartogen made that is still in memory (made while the project was unsaved, or by a two-phase
+    tool). Cartogen's layers carry the lineage property; a memory layer the person made themselves has none and is left as it is (the save
+    result still names it, see project_tools.memory_layer_warning). Same return shape as keep_new_outputs."""
+    out = {"kept": [], "temporary": [], "reason": None}
+    if not QGIS_AVAILABLE:
+        return out
+    from .lineage import LINEAGE_PROPERTY_KEY
+    try:
+        project = project or QgsProject.instance()
+        ours = [lyr for lyr in project.mapLayers().values() if is_persistable(lyr) and lyr.customProperty(LINEAGE_PROPERTY_KEY)]
+    except Exception as exc:
+        log_event("results_store", tag="Tools", tool="save_project", status="scan_failed", error_class=type(exc).__name__, error=True)
+        return out
+    return _persist_all(ours, "save_project", project, out)
+
+
+def _persist_all(layers, tool, project, out):
+    for layer in layers:
+        outcome = persist_layer(layer, tool=tool, project=project)
+        if outcome.get("persisted"):
+            out["kept"].append(layer.name())
+        else:
+            out["temporary"].append(layer.name())
+            out["reason"] = out["reason"] or outcome.get("reason")
+    return out

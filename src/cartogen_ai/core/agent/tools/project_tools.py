@@ -51,6 +51,27 @@ def _temporary_layer_names(project):
     return sorted(names)
 
 
+def _same_file(a, b):
+    """True when two paths name the same file (case and separators as the OS compares them). Pure."""
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _replace_preview(output_path):
+    """The confirmation card for saving over a file that is not this project's own file (R08)."""
+    return {
+        "status": "PREVIEW_REQUIRED",
+        "requires_confirmation": True,
+        "is_destructive": True,
+        "tool_name": "save_project",
+        "arguments": {"output_path": output_path, "confirmed": True},
+        "code_snippet": f"QgsProject.instance().write('{output_path}')",
+        "rationale": f"Destructive Action Preview: '{output_path}' already exists and is not this project's file. Saving replaces it.",
+        "message": f"Confirmation required before replacing '{output_path}' with this project.",
+    }
+
+
 @register_tool(
     "save_project",
     "Save the current QGIS project (all layers, styles, and layout) to a .qgz/.qgs file. Call this ONLY when "
@@ -72,27 +93,58 @@ def _temporary_layer_names(project):
         "save the project", "save project", "save my work", "save the map project",
     ],
 )
-def save_project(output_path=None):
+def save_project(output_path=None, confirmed: bool = False):
     output_path = resolve_output_path(output_path)   # rc22 smoke N3/N8/N9: anchor relative paths to the project (see _paths.py)
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
     project = QgsProject.instance()
+    previous_name = project.fileName()
+    if not output_path and not previous_name:
+        return {"error": "This project has never been saved -- pass output_path to give it a file name."}
+    # R08 (merged register N6): a save to a path that already holds another file replaced it with no question. Saving to the project's own
+    # file is an ordinary save and asks nothing; `confirmed` is not in the schema, so only the person's Apply on the card sets it.
+    if output_path and not confirmed and os.path.exists(output_path) and not _same_file(output_path, previous_name):
+        return _replace_preview(output_path)
     if output_path:
         project.setFileName(output_path)
-    elif not project.fileName():
-        return {"error": "This project has never been saved -- pass output_path to give it a file name."}
+    from . import _first_save as fs
+    moved, not_moved = [], []
+    if output_path and not previous_name:
+        # R04: the first save gives the project a folder, so the downloads and outputs kept in the profile until now move in with it.
+        moved, not_moved = fs.move_profile_layers_into_project(project, fs.profile_data_folder())
+
+    from .. import results_store
+    kept = results_store.keep_cartogen_memory_layers(project)   # R05: Cartogen's memory results are written into the results GeoPackage first
 
     try:
-        if not project.write():
-            return {"error": f"QGIS reported the project write failed for '{project.fileName()}'."}
-        result = {"success": True, "file_path": project.fileName()}
-        temporary = _temporary_layer_names(project)
-        if temporary:
-            result["temporary_layers"] = temporary
-            result["warning"] = memory_layer_warning(temporary)
-        return result
+        written = project.write()
     except Exception as e:
-        return {"error": f"save_project failed: {e}"}
+        written, failure = False, f"save_project failed: {e}"
+    else:
+        failure = f"QGIS reported the project write failed for '{project.fileName()}'."
+    if not written:
+        # R08: a failed Save As used to leave the project pointing at the new path, so the next plain save (or QGIS's own Save) went there.
+        if output_path:
+            project.setFileName(previous_name)
+        return {"error": failure}
+    result = {"success": True, "file_path": project.fileName()}
+    if kept["kept"]:
+        result["results_saved_into_project"] = kept["kept"]
+    if moved:
+        result["copied_into_project"] = moved
+    if not_moved:
+        result["not_copied_into_project"] = not_moved
+        result["copy_note"] = ("These layers still read their files in the QGIS profile folder, which is kept, but the project folder alone "
+                               "is not complete without them.")
+    on_temp = fs.temp_folder_layer_names(project)
+    if on_temp:
+        result["temp_folder_layers"] = on_temp
+        result["temp_folder_warning"] = fs.temp_folder_warning(on_temp)
+    temporary = _temporary_layer_names(project)
+    if temporary:
+        result["temporary_layers"] = temporary
+        result["warning"] = memory_layer_warning(temporary)
+    return result
 
 
 @register_tool(

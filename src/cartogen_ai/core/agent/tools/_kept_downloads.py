@@ -12,7 +12,8 @@ deleted by its caller, as before.
 
 Where: <project>/data/00_raw/downloads for a saved project (next to the OSM extracts and WorldPop rasters in data/00_raw), else
 <QGIS profile>/cartogen_ai/data/downloads. That is no longer the OS temporary folder, so a reboot or a temp cleaner does not remove it either.
-NOT done here (register R04, a separate task): moving the profile copies into the project folder when an unsaved project is first saved.
+R04 (phase 2) adds kept_outputs_root/new_output_file for tool OUTPUTS (WorldPop clips, Copernicus EMS products, raster-analysis results) and
+the first-save move of the profile copies into the project (tools/project_tools.save_project).
 
 Qt-free apart from the lazy QGIS lookup of the root folder, so the rules run in the offline tests."""
 import contextlib
@@ -43,6 +44,49 @@ def kept_downloads_root():
     except Exception as exc:     # never decide the folder by crashing the import
         log_event("swallowed_exception", tag="Tools", tool="kept_downloads_root", error_class=type(exc).__name__, error=True)
         return os.path.join(os.path.expanduser("~"), "cartogen_ai", "data", "downloads")
+
+
+def kept_outputs_root():
+    """R04: where a tool's own output files go when the layer reads them: <project>/data/20_processed/cartogen for a saved project, else
+    <QGIS profile>/cartogen_ai/data/outputs. Asks QgsProject, so call it on the main thread and hand the folder to any worker."""
+    try:
+        from qgis.core import QgsApplication, QgsProject
+    except ImportError:
+        return os.path.join(tempfile.gettempdir(), "cartogen_kept_outputs")
+    try:
+        home = QgsProject.instance().homePath()
+        if home:
+            return os.path.join(home, "data", "20_processed", "cartogen")
+        return os.path.join(QgsApplication.qgisSettingsDirPath(), "cartogen_ai", "data", "outputs")
+    except Exception as exc:
+        log_event("swallowed_exception", tag="Tools", tool="kept_outputs_root", error_class=type(exc).__name__, error=True)
+        return os.path.join(os.path.expanduser("~"), "cartogen_ai", "data", "outputs")
+
+
+def new_output_file(suffix, prefix="out_", root=None):
+    """A new empty file for a tool output under `root` (default kept_outputs_root()). Falls back to the system temporary folder only when the
+    kept folder cannot be made, so a read-only project folder still gets its result (the result then says where it is: _paths.temp_location_note).
+    Returns the path; the caller writes it."""
+    folder = root or kept_outputs_root()
+    try:
+        os.makedirs(folder, exist_ok=True)
+        fd, path = tempfile.mkstemp(suffix=suffix, prefix=prefix, dir=folder)
+    except OSError as exc:
+        log_event("kept_output_folder_unwritable", tag="Tools", error_class=type(exc).__name__, error=True)
+        fd, path = tempfile.mkstemp(suffix=suffix, prefix=prefix)
+    os.close(fd)
+    return path
+
+
+def new_output_folder(prefix="out_", root=None):
+    """new_output_file for a tool that writes several files (Copernicus EMS products). Same fallback."""
+    folder = root or kept_outputs_root()
+    try:
+        os.makedirs(folder, exist_ok=True)
+        return tempfile.mkdtemp(prefix=prefix, dir=folder)
+    except OSError as exc:
+        log_event("kept_output_folder_unwritable", tag="Tools", error_class=type(exc).__name__, error=True)
+        return tempfile.mkdtemp(prefix=prefix)
 
 
 def safe_stem(name, fallback="download"):

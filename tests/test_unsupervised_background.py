@@ -3,7 +3,7 @@ QGIS showed "Not Responding" and Stop did nothing. The chunked k-means itself sh
 _background_processing.run_callable (a worker thread for work that touches no QGIS object, GUI kept alive, Stop honoured). Offline: the tool's wiring, with mocks.
 That the window really stays responsive is only provable in a real QGIS window (a live run); CI cannot show it."""
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 from cartogen_ai.core import _background_processing as bg
 from cartogen_ai.core.agent.tools import raster_numpy
@@ -36,7 +36,9 @@ class TestBackgroundWiring(unittest.TestCase):
         run_callable.assert_called_once()
         self.assertTrue(run_callable.call_args.kwargs["use_background"])
         self.assertIn("classification", run_callable.call_args.kwargs["label"].lower())
-        classify.assert_called_once_with("C:/data/image.tif", 4, seed=3)
+        # R04 (PLAN-118): the output folder is chosen on the main thread and handed over as a plain string.
+        classify.assert_called_once_with("C:/data/image.tif", 4, seed=3, out_dir=ANY)
+        self.assertIsInstance(classify.call_args.kwargs["out_dir"], str)
 
     def test_a_small_raster_is_not_given_a_worker_thread(self):
         _res, run_callable, _classify = _run(_raster(200, 200))
@@ -63,7 +65,9 @@ class TestBackgroundWiring(unittest.TestCase):
         classify = MagicMock(return_value=("p", {}, 1))
         with patch.object(raster_numpy, "classify_raster_file", classify):
             captured["fn"]()
-        classify.assert_called_once_with("C:/data/image.tif", 4, seed=3)
+        # R04 (PLAN-118): the output folder is chosen on the main thread and handed over as a plain string.
+        classify.assert_called_once_with("C:/data/image.tif", 4, seed=3, out_dir=ANY)
+        self.assertIsInstance(classify.call_args.kwargs["out_dir"], str)
 
     def test_a_value_error_from_the_classifier_still_reads_as_before(self):
         classify = MagicMock(side_effect=ValueError("the raster has 500,000,000 cells, above the 400,000,000 limit; clip it first."))

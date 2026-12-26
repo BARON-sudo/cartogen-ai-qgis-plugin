@@ -1950,6 +1950,28 @@
    "files": [],
    "pass_if": "every Expect line holds. A layer that draws nothing or shows a warning icon after the restart, a source in the Windows Temp folder, or a PDF that cuts off the north or south of Jordan is a Fail.",
    "cost": "two model requests and two downloads, 45 minutes including the wait"
+  },
+  {
+   "id": "C46-data-persistence",
+   "issue": "S",
+   "session": "C",
+   "title": "Results, notes and downloads stay with their project",
+   "covers": [
+    "two-phase-success-log-on-main-thread",
+    "project-notes-stay-with-their-project",
+    "save-project-asks-before-replacing",
+    "tool-outputs-kept-in-the-project-folder",
+    "analysis-results-kept-with-the-project",
+    "chat-turn-does-not-mark-project-changed"
+   ],
+   "needs": "QGIS on Windows with the plugin and a working model key; internet for the HDX download; Note saving and Save the conversation in the project file both on in Settings",
+   "starts_from": "A new, unsaved project with any polygon layer of a few areas, the map canvas open.",
+   "do": "(1) send: Load the Jordan admin 1 boundaries from HDX. (2) send: Draw a survey sample of 20 points in the polygon layer. (3) send: Save the project as C46A.qgz in a new folder. (4) send: Remember that the survey team is based in Mafraq. (5) Close QGIS when asked nothing more; reopen C46A.qgz. (6) Create a new empty project, then send: What do you remember about this project? (7) send: Save the project as C46A.qgz in the same folder. (8) Restart the computer and open C46A.qgz.",
+   "expect": "(3) the save reply says the sample was kept with the project; the source of the boundary layer (Layer Properties > Information) is in the data\\00_raw\\downloads folder of the project. (5) QGIS asks nothing about saving after a chat-only turn; after reopening, the sample has its 20 points. (6) the reply knows nothing about Mafraq. (7) a confirmation card appears before the file is replaced, and pressing Cancel leaves C46A.qgz as it was. (8) both layers still draw, with no warning icon.",
+   "evidence": "snap('C46'). A screenshot of Layer Properties > Information for each layer -> results\\screens\\C46-sources.png; a screenshot of the card from step 7 -> results\\screens\\C46-card.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A sample that reopens empty, a source in the Windows Temp or profile folder after step 3, Mafraq in the step 6 reply, C46A.qgz replaced without a card, or a layer with a warning icon after the restart is a Fail.",
+   "cost": "four model requests and one download, 30 minutes including the restart"
   }
  ],
  "v2_overrides": {

@@ -5370,6 +5370,116 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live layouts (QGIS 4.2.2 docker, no map canvas). Not run on Windows QGIS with the canvas open, and atlas pages are not covered.",
   "hand_row": "C45-release-blockers"
+ },
+ {
+  "id": "two-phase-success-log-on-main-thread",
+  "feature": "The two-phase tools' success log (notes action log, the lineage tag the cloud egress check reads, learning, plan advance) runs on the main thread, and a turn whose project changed logs nothing (register R32: N25; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_r32_success_log_on_main_thread.py::TestSuccessLogRunsOnTheMainThread::test_every_write_happens_on_the_main_thread",
+   "tests/test_r32_success_log_on_main_thread.py::TestSuccessLogRunsOnTheMainThread::test_a_turn_from_a_closed_project_logs_nothing"
+  ],
+  "hand_verified": "not verified: offline thread test only; a native QGIS run with a download and a save and reopen has not been done.",
+  "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "project-notes-stay-with-their-project",
+  "feature": "Opening or clearing a project resets the notes manager: the previous project's notes and actions are dropped and the sidecar database follows the open project, so project B shows and saves none of project A's notes (register R07: N5; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/memory.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_r07_notes_stay_with_their_project.py::TestNotesStayWithTheirProject::test_project_b_shows_none_of_a_s_notes",
+   "tests/test_r07_notes_stay_with_their_project.py::TestNotesStayWithTheirProject::test_clearing_notes_in_b_leaves_a_s_file",
+   "tests/test_notes_stay_with_their_project_live.py::TestNotesStayWithTheirProject::test_project_b_s_saved_file_holds_only_its_own_note"
+  ],
+  "hand_verified": "not verified: offline tests and a CI-live test (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows through the panel's project switch.",
+  "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "save-project-asks-before-replacing",
+  "feature": "save_project to a path that holds another file shows a confirmation card first (only the person's Apply replaces it); a failed save puts the project's old file name back (register R08: N6; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/project_tools.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_r08_save_asks_before_replacing.py::TestSaveAsksBeforeReplacing::test_saving_over_another_file_asks_first",
+   "tests/test_r08_save_asks_before_replacing.py::TestSaveAsksBeforeReplacing::test_a_failed_save_keeps_the_old_name",
+   "tests/test_save_asks_before_replacing_live.py::TestSaveAsksBeforeReplacing::test_the_other_file_is_untouched_until_apply"
+  ],
+  "hand_verified": "not verified: offline tests and a CI-live test (QGIS 4.2.2 docker, Linux). The card itself has not been pressed in the panel.",
+  "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "tool-outputs-kept-in-the-project-folder",
+  "feature": "WorldPop clips, Copernicus EMS products and the unsupervised-classification and histogram-equalisation rasters are written under the project's data folder (the QGIS profile until first save), not the OS temporary folder; the first save_project of an unsaved project copies the profile-kept files its layers read into the project and points the layers there; every save names layers still reading a temporary file (register R04: A03, B2; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/_kept_downloads.py",
+   "src/cartogen_ai/core/agent/tools/_first_save.py",
+   "src/cartogen_ai/core/agent/tools/project_tools.py",
+   "src/cartogen_ai/core/agent/tools/humanitarian_tools.py",
+   "src/cartogen_ai/core/agent/tools/copernicus_ems_tools.py",
+   "src/cartogen_ai/core/agent/tools/raster_numpy.py",
+   "src/cartogen_ai/core/agent/tools/raster_tools.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_r04_outputs_kept_in_the_project.py::TestOutputFiles::test_worldpop_clip_goes_to_the_cache_folder",
+   "tests/test_outputs_kept_in_the_project_live.py::TestOutputsKeptInTheProject::test_first_save_moves_the_profile_download_into_the_project",
+   "tests/test_outputs_kept_in_the_project_live.py::TestOutputsKeptInTheProject::test_a_raster_result_is_written_in_the_project_folder",
+   "tests/test_outputs_kept_in_the_project_live.py::TestOutputsKeptInTheProject::test_a_save_names_a_layer_on_a_temp_file"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). No reboot with Windows Storage Sense has been done.",
+  "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "analysis-results-kept-with-the-project",
+  "feature": "After each successful tool call the memory layers it added are written into the project's results GeoPackage, and save_project first writes Cartogen's remaining memory layers, so results come back with their features after Save and Reopen; a memory layer the person made is left alone (register R05: N4; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/results_store.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "src/cartogen_ai/core/agent/tools/project_tools.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_results_kept_with_the_project_live.py::TestResultsKeptWithTheProject::test_a_result_in_a_saved_project_is_kept_right_away",
+   "tests/test_results_kept_with_the_project_live.py::TestResultsKeptWithTheProject::test_a_result_made_before_the_first_save_is_kept_at_that_save"
+  ],
+  "hand_verified": "not verified: CI-live tests (QGIS 4.2.2 docker, Linux) with one tool (design_sampling_frame) through the real dispatcher. The other memory-layer tools have not each been saved and reopened.",
+  "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "chat-turn-does-not-mark-project-changed",
+  "feature": "Saving the chat into the open project no longer marks the project as changed; the chat goes into the .qgz when the person saves, and Clear Saved Chat leaves none of it in the saved file (register R06 part: A09, N7, B3; PLAN-118)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/chat_persistence.py",
+   "docs/plans/PLAN-118-1.20.1-data-persistence.md"
+  ],
+  "guards": [
+   "tests/test_r06_chat_save_keeps_project_clean.py::TestChatSaveKeepsTheProjectClean::test_a_clean_project_stays_clean",
+   "tests/test_chat_does_not_mark_the_project_changed_live.py::TestChatDoesNotMarkTheProjectChanged::test_a_chat_turn_leaves_the_project_unchanged",
+   "tests/test_chat_does_not_mark_the_project_changed_live.py::TestChatDoesNotMarkTheProjectChanged::test_clear_saved_chat_leaves_none_in_the_file"
+  ],
+  "hand_verified": "not verified: offline tests and a CI-live test (QGIS 4.2.2 docker, Linux). Closing QGIS after a chat (no save prompt) has not been checked by hand.",
+  "hand_row": "C46-data-persistence"
  }
 ]
 }

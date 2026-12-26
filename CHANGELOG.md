@@ -13,6 +13,17 @@ The three P0 items of the 1.20.0 merged findings register. Built on a branch and
 - **WorldPop raster survives the lookup cache (R03):** the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
 - **Print layouts show the whole area (R02):** the main map is zoomed to its area after its frame has its final size and checked; a map that would still leave part out fails instead of reporting success. On 1.20.0 a Jordan-sized layer printed latitudes 29.52 to 33.04 of 29.19 to 33.37. The CRS and scale line now gives the scale the map prints at, also on A3.
 
+## Unreleased: data persistence for 1.20.1 (2026-12-26, PLAN-118, not released)
+
+Phase 2 of the 1.20.0 task list, stacked on the release blockers above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Results come back after Save and Reopen (R05):** a tool's memory-layer result is written into the project's results GeoPackage right after the call, or at the first save of an unsaved project. On 1.20.0 about 28 tools left their result in memory and it reopened empty.
+- **Downloads and outputs live in the project folder (R04):** WorldPop clips, Copernicus EMS products and raster-analysis results are no longer written to the system temporary folder; the first save copies an unsaved project's downloads and outputs into its data folder; a save names any layer that still reads a temporary file.
+- **Notes stay with their project (R07):** after opening another project, the earlier project's notes are no longer shown or written into the new project's file.
+- **Saving asks before replacing another file (R08):** a save to a file that is not this project's own shows a confirmation card first, and a failed save keeps the project's file name.
+- **A chat turn no longer marks the project as changed (R06, part):** QGIS no longer asks to save after a chat that changed nothing on the map; the chat still goes into the project file when you save. Asking on first use whether to keep the chat waits on the owner's decision.
+- **Layer properties are written on the main thread (R32):** the success log of the download and fetch tools, which writes the lineage tag the cloud data check reads, no longer runs on the background thread.
+
 ## Folded into 1.20.0 (rebuilt 2026-12-24)
 
 The owner chose on 2026-12-24 to rebuild 1.20.0 with this fix instead of a 1.20.1; the [1.20.0] entry lists these as "Clean secrets, code and QGIS 4 scans" and "A grouped menu and the new repository address".

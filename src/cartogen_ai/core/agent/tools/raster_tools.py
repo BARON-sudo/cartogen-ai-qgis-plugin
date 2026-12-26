@@ -878,7 +878,9 @@ def unsupervised_classification(layer_name, num_classes, seed=0):
         # Audit A14 / master list AR-4: the work is GDAL and numpy only, so it runs on a worker thread while QGIS stays responsive and Stop works. It is given
         # the source PATH, never the layer (QgsMapLayer objects are only safe on the GUI thread). A raster too small to be felt (under 250,000 cells) is run in place.
         source, cells = ras.source(), int(ras.width()) * int(ras.height())
-        path, info, valid_cells = _bg.run_callable(lambda: raster_numpy.classify_raster_file(source, k, seed=int(seed)),
+        from ._kept_downloads import kept_outputs_root
+        out_dir = kept_outputs_root()      # R04: asked here, on the main thread; the worker only writes into it
+        path, info, valid_cells = _bg.run_callable(lambda: raster_numpy.classify_raster_file(source, k, seed=int(seed), out_dir=out_dir),
                                                    label="Unsupervised classification", use_background=cells >= _BACKGROUND_MIN_CELLS)
         new_layer = QgsRasterLayer(path, f"{layer_name}_classified")
         if not new_layer.isValid():
@@ -945,7 +947,8 @@ def histogram_equalization(raster_layer, band=1):
         from . import raster_numpy
         values, valid, info = raster_numpy.read_bands(ras.source(), [int(band)])
         out = raster_numpy.equalize(values[..., 0], valid[...])
-        path = raster_numpy.write_single_band(out, info, nodata=0)
+        from ._kept_downloads import kept_outputs_root
+        path = raster_numpy.write_single_band(out, info, nodata=0, out_dir=kept_outputs_root())   # R04: not the OS temp folder
         new_layer = QgsRasterLayer(path, f"{raster_layer}_equalized")
         if not new_layer.isValid():
             return {"error": "The equalised raster could not be loaded."}
