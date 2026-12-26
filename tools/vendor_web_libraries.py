@@ -117,14 +117,17 @@ def build():
     import folium
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "LICENSES").mkdir(exist_ok=True)
-    for old in OUT.iterdir():
-        if old.is_file():
-            old.unlink()
+    for folder in (OUT, OUT / "LICENSES"):
+        for old in folder.iterdir():
+            if old.is_file():
+                old.unlink()
     manifest = {}
     for name, version, licence, tarball, top, licence_file, entries in LIBRARIES:
         url = tarball or NPM.format(name=name, base=name.split("/")[-1], version=version)
         files = _files(_download(url), top)
-        (OUT / "LICENSES" / (name.replace("/", "_").lstrip("@") + ".txt")).write_bytes(files[licence_file])
+        licence_path = OUT / "LICENSES" / (name.replace("/", "_").lstrip("@") + ".txt")
+        if not licence_path.exists():          # Leaflet 1.9.4 comes first; its licence text (copyright to 2023) is the one kept
+            licence_path.write_bytes(files[licence_file])
         for cdn, source, target in entries:
             data = files[source]
             note = None
