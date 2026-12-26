@@ -151,6 +151,7 @@
   }
  },
  "not_hand_testable": {
+    "code-size-and-broad-handler-guard": "a test-only guard on the source code (tests/test_code_size_guard.py); nothing in QGIS changes, so there is nothing for a person to see",
     "live-crisis-scenarios": "its rows are not stored in this file: the six live-data rows L1 to L6 are generated from docs/CRISIS_SCENARIOS.json when the computer-use package is built (tools/crisis_data.py card_rows), and the headless half runs in CI on snapshots and on the PC with RUN_CRISIS.bat",
     "layout-title-fits-bar": "the title text is measured against its bar in CI on real QGIS fonts (the long title needs no more height than the bar has); what a person would add is how the page looks, which this smoke run does not judge",
     "cli-router": "routing, cool-down and failover are decided by plain logic and are fully covered by offline tests with fake backends; the part only a person with two signed-in accounts can see (that two login folders stay separate) is not something this smoke run can set up",
@@ -2071,6 +2072,25 @@
    "files": [],
    "pass_if": "every Expect line holds. Tiny text at 150%, a grey line that is hard to read in either theme, Arabic laid out from the left, Narrator saying only button, or a notice that mentions Plugin Reloader is a Fail.",
    "cost": "one model request, 30 minutes"
+  },
+  {
+   "id": "C51-owner-choices",
+   "issue": "S",
+   "session": "C",
+   "title": "An untagged layer asks before it goes to the cloud, and dashboards open offline",
+   "covers": [
+    "untagged-layers-ask-before-cloud",
+    "warn-mode-tells-the-person",
+    "dashboards-work-offline"
+   ],
+   "needs": "QGIS on Windows with the plugin, a cloud model key and folium installed; a way to turn the network off (aeroplane mode)",
+   "starts_from": "A project with one untagged point layer named sites and one layer tagged SENSITIVE named camps; Settings > Privacy set to Warn.",
+   "do": "(1) send: List the fields of sites. (2) On the card, press Send to cloud once. (3) send: Count the features in sites. (4) send: List the fields of camps. (5) Press New chat and send: List the fields of sites. (6) send: Make an HTML dashboard of sites. Turn the network off and open the dashboard file.",
+   "expect": "(1) a card names sites as having no sensitivity tag and nothing runs before the press. (2) the fields are listed. (3) runs with no card. (4) the reply ends with a Note that names camps as protected data. (5) the card comes back. (6) with no network the dashboard shows its points, legend and controls; only the map tiles are grey.",
+   "evidence": "snap('C51'). The card of step 1 -> results\\screens\\C51-card.png; the offline dashboard of step 6 -> results\\screens\\C51-offline.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A field list before the card is pressed, a second card in step 3, no Note in step 4, or a blank dashboard offline is a Fail.",
+   "cost": "five model requests, 20 minutes"
   }
  ],
  "v2_overrides": {

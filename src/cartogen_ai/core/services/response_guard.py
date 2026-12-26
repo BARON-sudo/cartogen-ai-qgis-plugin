@@ -642,3 +642,14 @@ def apply_unbacked_action_banner(final_text, succeeded_tools, evidence=""):
     banner = (f"\u26a0\ufe0f **{ACTION_BANNER_MARK}:** no tool that does this finished successfully here, so these statements below may not be "
               f"true: {listed}. Check the map, the Layers panel or the folder before relying on them.")
     return f"{banner}\n\n{final_text}"
+
+
+def apply_cloud_data_note(final_text, protected_warnings):
+    """`final_text` with a note naming the protected data that went to a cloud AI provider in this reply (Warn mode), or unchanged.
+
+    Warn mode used to tell only the model (the tool result's egress_warning), so a person whose RESTRICTED or SENSITIVE layer went to the cloud
+    saw nothing unless the model repeated it (found while answering the owner's R29 question, 2026-12-26). Deterministic, no extra model call."""
+    lines = [f"Protected data: {warning}" for warning in dict.fromkeys(w for w in protected_warnings or [] if w)]
+    if not lines:
+        return final_text
+    return (final_text or "") + "\n\n**Note:** " + "\n\n".join(lines)

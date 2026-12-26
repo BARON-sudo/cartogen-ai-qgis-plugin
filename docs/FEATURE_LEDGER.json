@@ -4127,7 +4127,7 @@
     "guards": [
       "tests/test_rename_gate_live.py::TestRenameNeverRunsPastTheGate::test_a_rename_of_a_protected_layer_waits_for_a_card_and_changes_nothing",
       "tests/test_rename_gate_live.py::TestRenameNeverRunsPastTheGate::test_confirming_one_card_renames_only_that_layer",
-      "tests/test_rename_gate_live.py::TestRenameNeverRunsPastTheGate::test_an_untagged_layer_renames_with_no_card"
+      "tests/test_rename_gate_live.py::TestRenameNeverRunsPastTheGate::test_an_untagged_layer_asks_once_then_renames"
     ],
     "hand_verified": "Developer run 2026-12-01 in real QGIS 4.2.2 (Linux, headless, scripted calls, no model): no run-without-click path found. The tester's own chat on Windows was not reproduced.",
     "hand_row": "E1-protection-lineage"
@@ -6054,6 +6054,77 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C50-visual-findings"
+ },
+ {
+  "id": "untagged-layers-ask-before-cloud",
+  "feature": "An untagged layer's data waits for the person's confirmation before it first goes to a cloud AI provider in a conversation (register R29, owner decision 2026-12-26; PLAN-123)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/models/egress_gate.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-123-1.20.1-owner-choices.md"
+  ],
+  "guards": [
+   "tests/test_phase6b_owner_choices.py::TestTheAgentAsksBeforeAnUntaggedLayerGoesToTheCloud::test_an_untagged_layer_waits_for_the_card_then_is_not_asked_again",
+   "tests/test_owner_choices_live.py::TestUntaggedLayersAskFirst::test_an_untagged_layer_waits_for_the_card_once_per_conversation"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C51-owner-choices"
+ },
+ {
+  "id": "warn-mode-tells-the-person",
+  "feature": "In Warn mode, a protected layer that went to a cloud provider is named in the reply, not only to the model (PLAN-123)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/services/response_guard.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-123-1.20.1-owner-choices.md"
+  ],
+  "guards": [
+   "tests/test_phase6b_owner_choices.py::TestCloudDataNote::test_protected_warnings_are_shown_to_the_person",
+   "tests/test_phase6b_owner_choices.py::TestTheAgentAsksBeforeAnUntaggedLayerGoesToTheCloud::test_a_warn_decision_is_kept_for_the_reply"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C51-owner-choices"
+ },
+ {
+  "id": "dashboards-work-offline",
+  "feature": "HTML dashboards carry their web libraries and open offline apart from the map tiles (register R36, owner decision 2026-12-26; PLAN-123)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/services/offline_web.py",
+   "src/cartogen_ai/core/web_libraries/manifest.json",
+   "tools/vendor_web_libraries.py",
+   "src/cartogen_ai/core/agent/tools/export_tools.py",
+   "docs/plans/PLAN-123-1.20.1-owner-choices.md"
+  ],
+  "guards": [
+   "tests/test_phase6b_owner_choices.py::TestR36BundledWebLibraries::test_a_built_dashboard_loads_no_library_from_the_network",
+   "tests/test_phase6b_owner_choices.py::TestR36BundledWebLibraries::test_every_library_folium_names_is_bundled",
+   "tests/test_phase6b_owner_choices.py::TestR36BundledWebLibraries::test_every_bundled_file_matches_its_manifest_entry_and_has_a_licence"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C51-owner-choices"
+ },
+ {
+  "id": "code-size-and-broad-handler-guard",
+  "feature": "Large modules cannot grow and broad exception handlers cannot increase (register R38, R39, owner decision 2026-12-26; PLAN-123)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "tools/code_size_baseline.py",
+   "tests/fixtures/code_size_baseline.json",
+   "docs/plans/PLAN-123-1.20.1-owner-choices.md"
+  ],
+  "guards": [
+   "tests/test_code_size_guard.py::TestCodeDoesNotGetWorse::test_no_module_grew_past_its_recorded_size",
+   "tests/test_code_size_guard.py::TestCodeDoesNotGetWorse::test_broad_exception_handlers_do_not_increase"
+  ],
+  "hand_verified": "not applicable: a test-only guard.",
+  "hand_row": "C51-owner-choices"
  }
 ]
 }

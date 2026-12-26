@@ -137,6 +137,7 @@ class TestOutputAccuracy(unittest.TestCase):
         _clinics()
         second = _clinics()
         agent = agent_mod.CartogenAi()
+        agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
         asked = agent._real_execute_tool("get_feature_count", {"layer_name": "clinics"})
         self.assertTrue(asked.get("ambiguous_layer"), asked)
         self.assertIn(second.id(), asked["error"])

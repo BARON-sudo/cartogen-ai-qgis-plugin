@@ -62,6 +62,7 @@ class TestOi150RealFlow(unittest.TestCase):
         _add_gpkg(self.workdir, "smoke_hubs")
         self.assertTrue(sensitivity.set_layer_sensitivity(self.points, "SENSITIVE", "rc48 evidence"))
         self.agent = agent_mod.CartogenAi()
+        self.agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
         self.agent.client = CLOUD
 
     def _run(self, tool, args, confirmed=False):
@@ -122,6 +123,7 @@ class TestOi128RealProject(unittest.TestCase):
         for layer in ("smoke_boundary", "smoke_zones", "smoke_points", "smoke_hubs"):
             _add_gpkg(self.workdir, layer)                          # vector layers above the rasters, as in the smoke project
         self.agent = agent_mod.CartogenAi()
+        self.agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
 
     def _canvas_colours(self):
         project = QgsProject.instance()

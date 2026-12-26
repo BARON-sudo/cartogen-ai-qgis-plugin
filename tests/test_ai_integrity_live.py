@@ -125,6 +125,7 @@ class TestCardsThroughTheDispatcher(unittest.TestCase):
         from cartogen_ai.core.agent.agent_orchestrator import CartogenAi
         QgsProject.instance().clear()
         self.agent = CartogenAi()
+        self.agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
         self.agent._is_plan_gate_enabled = lambda: False
 
     def _pending(self, tool):
@@ -171,6 +172,7 @@ class TestTurnWithRealTools(unittest.TestCase):
         QgsProject.instance().clear()
         QgsProject.instance().addMapLayer(_points("sites"))
         self.agent = CartogenAi()
+        self.agent._unconfirmed_untagged = lambda name, args: []  # PLAN-123: the untagged-layer question is not what this test checks
         self.agent._is_plan_gate_enabled = lambda: False
 
     def test_an_unknown_argument_is_reported(self):
