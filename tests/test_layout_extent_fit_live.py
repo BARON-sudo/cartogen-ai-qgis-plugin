@@ -75,10 +75,12 @@ class TestPrintedMapShowsTheWholeLayer(unittest.TestCase):
                     map_item = layout.itemById("MAP_MAIN")
                     self._assert_shows_layer(map_item, f"{size} {orientation}")
                     self.assertTrue(os.path.isfile(out) and os.path.getsize(out) > 0, res)
-                    # the CRS/scale line states the scale the map prints at, after the final fit
+                    # the CRS/scale line states the scale the map prints at, after the final fit; on a lat/lon map that is the scale the
+                    # scale bar draws (measured on the ellipsoid), not QGIS's map.scale() (1.20.1 test run, PLAN-129)
                     info = layout.itemById("MAP_INFO")
                     if info is not None:
-                        self.assertIn(f"1:{round(map_item.scale()):,}", info.text())
+                        from cartogen_ai.core.agent.tools.printed_scale import printed_scale
+                        self.assertIn(f"1:{round(printed_scale(map_item)):,}", info.text())
                     QgsProject.instance().layoutManager().removeLayout(layout)
 
     def test_a_shorter_map_frame_still_shows_the_whole_layer(self):

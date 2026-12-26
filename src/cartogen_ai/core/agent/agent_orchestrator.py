@@ -1145,7 +1145,7 @@ class CartogenAi:
             turn_tool_log.append(ToolLogEntry(tool, failed, problem, resolved))
             if tool_results.succeeded(result):
                 self.__dict__.setdefault("_succeeded_tools", set()).add(tool)
-            guard.record_call(tool, resolved, failed, problem or "", tool_operations.get_tool_operation_type(tool))
+            guard.record_call(tool, resolved, failed, problem or "", tool_operations.get_tool_operation_type(tool), tool_results.outcome_of(result) == tool_results.PENDING)
             status = tool_results.status_of(result)
             if status in response_guard.NOT_RUN_STATUSES:
                 turn_pending.append(tool)
@@ -2156,7 +2156,7 @@ class CartogenAi:
         if outcome == tool_results.SUCCEEDED:
             self.__dict__.setdefault("_succeeded_tools", set()).add(name)
         ctx.guard.record_call(name, arguments, is_error, problem or "",
-                          tool_operations.get_tool_operation_type(name))
+                          tool_operations.get_tool_operation_type(name), outcome == tool_results.PENDING)
         data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
         if name == "find_tools" and not is_error and isinstance(tool_result, dict):
             active_tools = self._offer_found_tools(active_tools, tool_result, ctx.base_tool_names)

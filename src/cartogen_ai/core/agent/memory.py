@@ -100,6 +100,7 @@ class SpatialMemoryManager:
         self._in_memory_actions = []
         self._db_path = self._get_db_path()
         self._init_db()
+        self._forget_unsaved_project()
 
     def switch_project(self):
         """R07 (merged register N5): forget the previous project's notes and actions and point the sidecar database at the project now
@@ -111,6 +112,52 @@ class SpatialMemoryManager:
         self._in_memory_actions = []
         self._db_path = self._get_db_path()
         self._init_db()
+        self._forget_unsaved_project()
+
+    @staticmethod
+    def _unsaved_db_path() -> str:
+        """The one file every project that has never been saved writes its notes to (it has no folder of its own yet)."""
+        return os.path.join(os.path.expanduser("~"), "cartogen_ai_spatial_memory.sqlite")
+
+    def _forget_unsaved_project(self):
+        """1.20.1 test run (2026-12-26, row C46 step 6): every unsaved project shares _unsaved_db_path(), so a note made in one new project
+        showed up in the next. A new unsaved project starts empty: the project notes and actions left in that shared file are dropped. They
+        belonged to a project that was never saved; one that was saved took its notes along (adopt_file_name). Global notes are not touched."""
+        if os.path.normcase(self._db_path) != os.path.normcase(self._unsaved_db_path()):
+            return
+        try:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM spatial_notes WHERE scope = 'project'")
+                conn.execute("DELETE FROM spatial_actions")
+        except (sqlite3.Error, OSError) as e:
+            log_event("sqlite_forget_unsaved_failed", tag="MemoryManager", error_class=type(e).__name__, error=True)
+
+    def adopt_file_name(self):
+        """Called when the open project gets a file name (its first Save As, by hand or by save_project). Before, the manager kept writing to
+        the shared unsaved-project file until the project was reopened, so a note made right after the first save leaked into every new
+        project. The project notes and actions made while it was unsaved move into the project's own sidecar file, and later notes go there.
+        Does nothing when the path does not change (a plain save) or when notes are not kept in files (the setting is off)."""
+        new_path = self._get_db_path()
+        old_path = self._db_path
+        if os.path.normcase(new_path) == os.path.normcase(old_path):
+            return
+        moved = os.path.normcase(old_path) == os.path.normcase(self._unsaved_db_path())
+        self._db_path = new_path
+        self._init_db()
+        if not moved or not is_project_memory_persist_enabled():
+            return
+        try:
+            with _closing_connection(old_path) as old:
+                notes = old.execute("SELECT key, value FROM spatial_notes WHERE scope = 'project'").fetchall()
+                actions = old.execute("SELECT action, details FROM spatial_actions").fetchall()
+            with self._connect() as conn:
+                conn.executemany("INSERT OR REPLACE INTO spatial_notes (scope, key, value) VALUES ('project', ?, ?)", notes)
+                conn.executemany("INSERT INTO spatial_actions (action, details) VALUES (?, ?)", actions)
+            with _closing_connection(old_path) as old:
+                old.execute("DELETE FROM spatial_notes WHERE scope = 'project'")
+                old.execute("DELETE FROM spatial_actions")
+        except (sqlite3.Error, OSError) as e:
+            log_event("sqlite_adopt_failed", tag="MemoryManager", error_class=type(e).__name__, error=True)
 
     def _get_db_path(self) -> str:
         if QGIS_AVAILABLE:
@@ -124,8 +171,7 @@ class SpatialMemoryManager:
                 log_event("swallowed_exception", tag="Memory", tool="memory_db_path_lookup",
                           error_class=type(e).__name__, error=True)
 
-        home_dir = os.path.expanduser("~")
-        return os.path.join(home_dir, "cartogen_ai_spatial_memory.sqlite")
+        return self._unsaved_db_path()
 
     def _connect(self):
         """Opens the sidecar DB as a context manager that commits on success, rolls back on error and ALWAYS closes.

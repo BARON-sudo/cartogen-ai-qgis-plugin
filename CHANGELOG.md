@@ -5,6 +5,17 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129, not released)
+
+Problems found by running the full test checklist on the 1.20.1 test build, stacked on the window redesign. Built on a branch and a draft pull request; no version bump, tag, build for release or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **The printed scale matches the scale bar:** on a map in latitude and longitude, the "Scale 1:N" line under the map now gives the scale the scale bar draws. Before, Jordan on A3 printed 1:1,506,056 beside a bar that drew about 1:2,000,000.
+- **Notes stay with their project:** a new project that has never been saved starts with no notes, and the first Save As takes the notes made so far into the project's own file. Before, a note made after a first Save As showed up in every new project.
+- **Result cards after a load and a buffer:** loading a GeoPackage and buffering a layer now show the layer's result card.
+- **Stop closes the request's cards:** a confirmation card from a stopped request closes, and "Done so far" no longer lists a step that only waited for its card.
+- **Plain layer names:** counting points in polygons names the new layer after the two layers, never after an internal layer ID.
+- **Night Mapping:** the privacy note under the panel's welcome is readable in QGIS's dark Night Mapping theme (its text was 3.3:1 on its background, now 4.5:1).
+
 ## Unreleased: the windows match the panel (2026-12-26, PLAN-128, not released)
 
 The Settings, Connections, Memory and Layer sensitivity windows rebuilt to match the panel, stacked on part 4. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

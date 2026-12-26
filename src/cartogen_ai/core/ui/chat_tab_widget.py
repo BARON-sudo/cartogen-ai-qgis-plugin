@@ -1859,6 +1859,8 @@ class ChatTabWidget(QWidget):
             self._flush_tool_steps_summary()
             if self._turn_stopped:
                 self.presenter.render_plan_stopped()          # UI-12: the progress card says Stopped only once the turn has really ended
+                # 1.20.1 test run: a confirmation card from the stopped request stayed pressable and would have run its step.
+                self.gate_cards.close_all("Stopped with the request. Nothing was changed.")
             if err:
                 self._advance_job_queue(False)
                 self._dock.receiveMessageSignal.emit("ai", format_send_error(err))
@@ -1879,7 +1881,8 @@ class ChatTabWidget(QWidget):
                     self._contract_followup_used = False
                 else:
                     self._enforce_output_contract(sent_text)
-                self._show_safety_gate_in_chat(agent)
+                if not self._turn_stopped:
+                    self._show_safety_gate_in_chat(agent)
 
         def on_status(msg):
             self._dock.statusSignal.emit(msg)
