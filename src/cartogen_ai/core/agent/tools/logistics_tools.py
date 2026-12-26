@@ -1670,14 +1670,21 @@ def _build_network_distance_matrix(network, geoms, extra_params=None, source_crs
         # Master list HU-3: one Dijkstra tree per origin (the routine travel_time_matrix uses, checked against the native tool in CI) instead of a graph build per pair.
         extra = extra_params or {}
         ellipsoid = context.ellipsoid()
+        cost_args = ("fastest" if fastest else "shortest", default_speed, extra.get("SPEED_FIELD"), extra.get("DIRECTION_FIELD"),
+                     extra.get("VALUE_FORWARD", "yes"), extra.get("VALUE_BACKWARD", "-1"), extra.get("VALUE_BOTH", "no"), ellipsoid)
 
-        def tree_costs(i, dests):
+        def per_origin_tree_costs(i, dests):
             origin_xy = _point_xy_in_network_crs(geoms[i].asPoint(), source_crs, network)
             dest_xys = [_point_xy_in_network_crs(geoms[j].asPoint(), source_crs, network) for j in dests]
-            return _single_tree_costs(network, origin_xy, dest_xys, "fastest" if fastest else "shortest", default_speed, extra.get("SPEED_FIELD"),
-                                      extra.get("DIRECTION_FIELD"), extra.get("VALUE_FORWARD", "yes"), extra.get("VALUE_BACKWARD", "-1"),
-                                      extra.get("VALUE_BOTH", "no"), ellipsoid)
+            return _single_tree_costs(network, origin_xy, dest_xys, *cost_args)
 
+        # One graph for the whole request (see _shared_stop_graph); if any stop cannot be tied in, the per-origin trees run as before.
+        tree_costs = per_origin_tree_costs
+        try:
+            stop_xys = [_point_xy_in_network_crs(g.asPoint(), source_crs, network) for g in geoms]
+            tree_costs = _stop_tree_costs(*_shared_stop_graph(network, stop_xys, *cost_args))
+        except Exception as exc:
+            log_event("swallowed_exception", tag="Logistics", tool="delivery_matrix_shared_graph", error_class=type(exc).__name__, error=True)
         return _matrix_from_trees(n, undirected, tree_costs, pair_cost, cancel_signal.is_cancelled)
 
     matrix = [[0.0] * n for _ in range(n)]
@@ -2432,13 +2439,11 @@ def _director_both_directions(director_cls):
     return value if value is not None else getattr(director_cls, "DirectionBoth", 2)
 
 
-def _build_cost_tree(network, origin_xy, strategy, default_speed, speed_field, direction_field,
-                     value_forward, value_backward, value_both, ellipsoid):
-    """(graph, costs, to_output, start_vertex): the road graph with ONLY the origin tied in, and the cost from the origin
-    to every vertex (QgsGraphAnalyzer.dijkstra). `to_output` converts a cost to the reported unit (metres, or hours for
-    strategy='fastest'). Raises RuntimeError with a reason when the origin cannot be tied into the graph."""
-    from qgis.analysis import (QgsGraphAnalyzer, QgsGraphBuilder, QgsNetworkDistanceStrategy,
-                               QgsNetworkSpeedStrategy, QgsVectorLayerDirector)
+def _cost_director(network, strategy, default_speed, speed_field, direction_field, value_forward, value_backward, value_both):
+    """(director, to_output): the QgsVectorLayerDirector that turns `network` into a routing graph with the cost strategy asked for, and the factor
+    that converts a graph cost to the reported unit (metres, or hours for strategy='fastest'). Shared by the one-origin tree and the shared stop graph,
+    so both read directions and speeds the same way."""
+    from qgis.analysis import QgsNetworkDistanceStrategy, QgsNetworkSpeedStrategy, QgsVectorLayerDirector
     direction_idx = network.fields().indexOf(direction_field) if direction_field else -1
     director = QgsVectorLayerDirector(
         network, direction_idx, value_forward if direction_field else "", value_backward if direction_field else "",
@@ -2450,6 +2455,17 @@ def _build_cost_tree(network, origin_xy, strategy, default_speed, speed_field, d
     else:
         director.addStrategy(QgsNetworkDistanceStrategy())
         to_output = 1.0
+    return director, to_output
+
+
+def _build_cost_tree(network, origin_xy, strategy, default_speed, speed_field, direction_field,
+                     value_forward, value_backward, value_both, ellipsoid):
+    """(graph, costs, to_output, start_vertex): the road graph with ONLY the origin tied in, and the cost from the origin
+    to every vertex (QgsGraphAnalyzer.dijkstra). `to_output` converts a cost to the reported unit (metres, or hours for
+    strategy='fastest'). Raises RuntimeError with a reason when the origin cannot be tied into the graph."""
+    from qgis.analysis import QgsGraphAnalyzer, QgsGraphBuilder
+    director, to_output = _cost_director(network, strategy, default_speed, speed_field, direction_field,
+                                         value_forward, value_backward, value_both)
     builder = QgsGraphBuilder(network.crs(), True, 0.0, ellipsoid)
     tied = director.makeGraph(builder, [QgsPointXY(origin_xy)])
     graph = builder.graph()
@@ -2533,6 +2549,48 @@ def _single_tree_costs(network, origin_xy, dest_xys, strategy, default_speed, sp
         cost = partial_edge_cost(costs[a], costs[b], directed.get((a, b)), directed.get((b, a)), t)
         out.append(None if cost is None else cost * to_output)
     return out
+
+
+def _shared_stop_graph(network, stop_xys, strategy, default_speed, speed_field, direction_field,
+                       value_forward, value_backward, value_both, ellipsoid):
+    """(graph, stop_vertices, to_output): ONE road graph with EVERY stop tied in, and the graph vertex of each stop, for a stop-to-stop matrix.
+
+    Why (profiling report 2026-12-20, owner's go-ahead 2026-12-26): the delivery-route matrix called _single_tree_costs once per origin, and each call
+    built the whole road graph again (about 1 ms per road: 25 s for 39,000 roads, 125 s for 108,000, BUG-2026-09-25-2) and then walked every graph edge
+    in Python to index it. For a 20-stop route on 108,000 roads that is 19 builds, about 40 minutes. A stop list is small, so tying all stops into one
+    graph is cheap (the F08 slowness came from tying 3,369 destinations, not 20), and one Dijkstra per origin on that graph reads the cost to every other
+    stop at its own tied vertex: the same placement as native:shortestpathpointtopoint, which ties both ends. The leg from a stop to the road is not added,
+    as before. Raises RuntimeError when a stop cannot be tied in; the caller then keeps the per-origin path."""
+    from qgis.analysis import QgsGraphBuilder
+    director, to_output = _cost_director(network, strategy, default_speed, speed_field, direction_field,
+                                         value_forward, value_backward, value_both)
+    builder = QgsGraphBuilder(network.crs(), True, 0.0, ellipsoid)
+    tied = director.makeGraph(builder, [QgsPointXY(xy) for xy in stop_xys])
+    graph = builder.graph()
+    if not tied or len(tied) != len(stop_xys):
+        raise RuntimeError("the stops could not all be tied into the road network")
+    vertices = []
+    for point in tied:
+        vertex = graph.findVertex(point) if point is not None else -1
+        if vertex < 0:
+            raise RuntimeError("a stop's snapped point is not a vertex of the road graph")
+        vertices.append(vertex)
+    return graph, vertices, to_output
+
+
+def _stop_tree_costs(graph, stop_vertices, to_output):
+    """tree_costs(i, dest_indices) for _matrix_from_trees over a graph from _shared_stop_graph: one Dijkstra from stop i, the cost read at each
+    destination stop's vertex (None when unreachable). No graph is built here."""
+    from qgis.analysis import QgsGraphAnalyzer
+
+    def tree_costs(i, dests):
+        _tree, costs = QgsGraphAnalyzer.dijkstra(graph, stop_vertices[i], 0)
+        out = []
+        for j in dests:
+            cost = costs[stop_vertices[j]]
+            out.append(None if cost is None or cost >= UNREACHABLE_COST else cost * to_output)
+        return out
+    return tree_costs
 
 
 def _cost_graded_roads(network, origin_xy, strategy, default_speed, speed_field, direction_field,
