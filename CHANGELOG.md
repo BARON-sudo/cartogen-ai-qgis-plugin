@@ -5,6 +5,15 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: the rebuilt panel, part 3: result cards (2026-12-26, PLAN-126, not released)
+
+The third part of the panel rebuild (phase 7), stacked on part 2. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Result cards that are checked, not claimed:** after a request that added a layer, wrote a file or edited a layer, a card under the reply says what happened. The count is read back from the layer itself, the source file is looked for on disk, and "Project source: verified & saved" appears only when the data sits in the saved project's folder. A temporary folder, the profile folder or a memory layer is named as such.
+- **Failures look like failures:** a load whose file went missing, or a layer with 0 readable features, shows a red card that says why and what was left, with Retry (it puts the request in the box, nothing is sent) and Copy error.
+- **Buttons that act on the real layer:** Zoom to layer, Print map, Open file and Show in folder use the layer or file the card is about. When you send the next message the card stays in the chat without buttons.
+- **A confirmed step reports the same way:** after you press a card's button, the outcome is a result card instead of a "Confirmed & executed" line.
+
 ## Unreleased: the rebuilt panel, part 2: the chat and its cards (2026-12-26, PLAN-125, not released)
 
 The second part of the panel rebuild (phase 7), stacked on part 1. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

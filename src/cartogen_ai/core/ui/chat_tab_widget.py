@@ -222,9 +222,10 @@ class ChatTabWidget(QWidget):
             failed = outcome != "succeeded"
             agent.task_manager.update_task(task_id, "FAILED" if failed else "DONE",
                                            f"Executed `{pending_tool}`: {exec_res}")
-            heading = {"succeeded": "**Confirmed & executed", "partial": "**Confirmed, but only part of it was applied",
-                       "pending": "**Confirmed, but it is still waiting"}.get(outcome, "**Confirmed, but it failed")
-            self._dock.receiveMessageSignal.emit("ai", f"{heading} (Task {task_id}, `{pending_tool}`):** {readable}")
+            if self.result_cards.show_confirmed(pending_tool, pending_args, exec_res) is None:     # UI-14: a result card when it made something
+                heading = {"succeeded": "**Confirmed & executed", "partial": "**Confirmed, but only part of it was applied",
+                           "pending": "**Confirmed, but it is still waiting"}.get(outcome, "**Confirmed, but it failed")
+                self._dock.receiveMessageSignal.emit("ai", f"{heading} (Task {task_id}, `{pending_tool}`):** {readable}")
             self._continue_request_after_confirmation(failed, pending_tool, readable, task.get("origin_request"))
         else:
             agent.task_manager.update_task(task_id, "FAILED", "Cancelled by User")
@@ -293,7 +294,10 @@ class ChatTabWidget(QWidget):
 
     def _add_system_note(self, text):
         from .conversation import system_note_html
-        self.chat_browser.append(system_note_html(text, theme_colors()["subtle"]))
+        self._append_card_html(system_note_html(text, theme_colors()["subtle"]))
+
+    def _append_card_html(self, html):
+        self.chat_browser.append(html)
         self._scroll_to_bottom()
 
     def _open_layer_context_picker(self):
@@ -326,6 +330,8 @@ class ChatTabWidget(QWidget):
         from .gate_card import GateCardController
         self.gate_cards = GateCardController(self.conversation, self.conversation._tokens, reply_vocab.PREVIEW_MAX_AGE_SECONDS,
                                              self._resolve_task_by_id, self._add_system_note)
+        from .result_card import ResultCardController           # UI-13/UI-14: result cards from checked receipts
+        self.result_cards = ResultCardController(self.conversation, self.conversation._tokens, self._append_card_html, self._stage_prompt)
         # openExternalLinks=False is REQUIRED so Qt's anchorClicked signal fires for custom
         # schemes like cartogen:// (Qt specification: openExternalLinks=True suppresses anchorClicked
         # for non-empty schemes and hands them to QDesktopServices). Real http(s) and file links
@@ -532,6 +538,7 @@ class ChatTabWidget(QWidget):
         self.chat_browser.clear()
         self._dismiss_welcome()
         self.gate_cards.discard_all()
+        self.result_cards.discard_all()
         # A pending requirement question's chat bubble is about to be wiped by the clear()
         # above -- without resetting this too, a message typed after switching projects would
         # be silently merged into a now-invisible original request instead of treated as its
@@ -1760,12 +1767,9 @@ class ChatTabWidget(QWidget):
         text as its own message when the preview question was first asked -- without this,
         confirming would show the same original message a second time, verbatim, as if the
         user had just retyped it."""
-        # receiveMessageSignal is a direct (same-thread) connection, so this emit
-        # runs _add_message synchronously right here -- and _add_message always
-        # re-enables send_btn (it's also used for messages that aren't part of a
-        # running task). So the "disable while a task is in flight" state has to
-        # be set AFTER this emit, not before, or it gets immediately clobbered.
+        # receiveMessageSignal runs _add_message synchronously and that re-enables send_btn, so the in-flight state is set AFTER the emit.
         text = self._with_map_request(text, already_echoed)
+        self.result_cards.freeze_all()          # UI-14: no button on a stale result
         if text.startswith(reply_vocab.CONTINUATION_MARKER):
             self._continuation_count = getattr(self, "_continuation_count", 0) + 1
         else:
@@ -1872,25 +1876,18 @@ class ChatTabWidget(QWidget):
                 # #147: the project was cleared or replaced while this request ran; its reply belongs to the old project and
                 # the chat has already been reloaded for the new one.
                 return
-            # Runs on the main GUI thread already (this function directly calls
-            # receiveMessageSignal.emit below with no extra thread-marshalling), so touching
-            # chat_browser here directly is safe. Flushed before the turn's own response bubble
-            # so the summary block reads in chronological order: user message, tool-call
-            # summary, then the answer.
+            # Main GUI thread. Flushed before the reply so the order is: user message, tool-call summary, answer.
             self._flush_tool_steps_summary()
             if self._turn_stopped:
                 self.presenter.render_plan_stopped()          # UI-12: the progress card says Stopped only once the turn has really ended
             if err:
                 self._advance_job_queue(False)
                 self._dock.receiveMessageSignal.emit("ai", format_send_error(err))
-                # A multi-tool-call turn can accumulate usage on earlier,
-                # successful client.complete() calls before a later one in the
-                # same turn errors out -- refresh here too so that usage isn't
-                # silently dropped from the displayed total just because the
-                # turn as a whole ended in an error.
+                # Earlier calls of a turn that later errored still used tokens: refresh so that usage is not dropped from the total.
                 self._refresh_usage_label(agent)
             else:
                 self._dock.receiveMessageSignal.emit("ai", response if response else "_(empty response)_")
+                self.result_cards.show_turn(getattr(agent, "_turn_calls", None), response, getattr(self, "_last_user_request", ""))
                 self._after_successful_response(agent, response)
                 # a tool that failed and was recovered from does not pause the queue; a Stop or a guard/budget stop does
                 self._advance_job_queue(not (self._turn_stopped or str(response or "").startswith("[Agent stopped]")))

@@ -896,8 +896,8 @@ class TestChatWidgetLive(unittest.TestCase):
         self.assertEqual(agent.client.calls, 0,
                           "a plain confirm reply must never go through the LLM loop")
         self.assertEqual(agent.task_manager.tasks[0]["status"], "DONE")
-        log = self._chat_text(ct)
-        self.assertIn("Confirmed & executed", log)
+        # UI-14 (phase 7c): the confirmed step's outcome is a result card, checked against the project (this layer is not loaded here)
+        self.assertEqual([c.heading.text() for c in ct.result_cards.cards], ["Couldn't edit GDACS Disaster Alerts - Yemen"])
 
     def test_chat_typed_cancel_resolves_pending_destructive_action_without_executing(self):
         agent = _FakeAgent(script=[{"message": {"role": "assistant", "content": "should not be reached"}}])
@@ -1075,7 +1075,7 @@ class TestChatWidgetLive(unittest.TestCase):
         self.assertEqual(ct.gate_cards.open_cards(), {}, "the card shrinks to one line in the transcript")
         self.assertIn("You chose Add field at", self._chat_text(ct))
         self.assertEqual(agent.task_manager.tasks[0]["status"], "DONE")
-        self.assertIn("Confirmed & executed", self._chat_text(ct))
+        self.assertEqual(len(ct.result_cards.cards), 1, "UI-14: the outcome is a result card, not a text line")
 
     def test_a_download_card_reads_confirm_and_a_typed_confirm_runs_it(self):
         """LR-2 (row C17): the Sentinel-2 download card said 'Apply edit' and nothing told the tester typing 'confirm' works. A step that changes nothing
