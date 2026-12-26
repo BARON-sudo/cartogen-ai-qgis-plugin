@@ -6359,6 +6359,30 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C55-dock-layout-a11y-rtl"
+ },
+ {
+  "id": "windows-restyled-with-panel-tokens",
+  "feature": "The Settings, Connections, Memory and Layer sensitivity windows use the panel's design tokens; Settings no longer scrolls sideways, Memory groups its data buttons and Layer sensitivity lists every layer's protection (owner choice 2026-12-26; PLAN-128)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/dialog_style.py",
+   "src/cartogen_ai/core/ui/settings_dialog.py",
+   "src/cartogen_ai/core/ui/connections_dialog.py",
+   "src/cartogen_ai/core/ui/memory_dialog.py",
+   "src/cartogen_ai/core/ui/layer_sensitivity_dialog.py",
+   "docs/plans/PLAN-128-1.20.1-dialogs-restyle.md"
+  ],
+  "guards": [
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_all_four_windows_use_the_panel_tokens_and_no_inline_grey",
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_settings_does_not_scroll_sideways_at_its_narrow_widths",
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_settings_section_numbers_are_teal_not_magenta",
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_memory_shows_no_undrawable_character_and_its_data_buttons_sit_in_two_rows",
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_sensitivity_lists_every_layer_with_its_protection_and_a_row_picks_the_layer",
+   "tests/test_dialogs_restyle_live.py::TestDialogsRestyle::test_links_in_the_connections_window_are_the_panel_teal"
+  ],
+  "hand_verified": "not verified: CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C56-windows-restyle"
  }
 ]
 }

@@ -15,7 +15,8 @@ from ..models.model_view import SCHEMA_DISCLOSURE
 from ..personas.selection import write_selection
 from ..services.prompt_refiner import PROMPT_REFINEMENT_ENABLED_KEY, PROMPT_PREVIEW_ENABLED_KEY, get_persona_selection
 from .persona_picker import PersonaPicker
-from .chat_formatting import build_dock_stylesheet, readable_colour, BRAND_TEAL
+from . import dialog_style
+from .dock_header import scaled_font
 from ...infrastructure.settings_keys import (
     SETTINGS_API_TRACE_ENABLED,
     SETTINGS_EVIDENCE_ENABLED,
@@ -38,7 +39,6 @@ from ...infrastructure.settings_keys import (
     SETTINGS_OVERPASS_MIRRORS as OVERPASS_MIRRORS_KEY,
 )
 from .connections_catalog import PROVIDERS, _CLI_PROVIDERS
-from .theme_palette import extract_theme_palette as _extract_theme_palette
 from ..logger import log_event
 
 
@@ -51,7 +51,7 @@ class CartogenAiSettingsDialog(QDialog):
     def __init__(self, parent=None, focus=None):
         super().__init__(parent)
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI — Settings"))
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(480)          # the widest checkbox plus margins; below this a field would be cut, not wrapped
         self.settings = QgsSettings()
         self._collapsibles = []
         self.init_ui()
@@ -100,6 +100,11 @@ class CartogenAiSettingsDialog(QDialog):
         self._build_cloud_data_protection()
         self._assemble_sections(layout)
         self._add_buttons_and_style(outer_layout)
+        # Restyle (Dec 26): at 560 to 620 px the label column plus the widest field (the persona picker, the backup-servers checkbox) was
+        # wider than the window, so the page scrolled sideways and cut its right edge. A field that does not fit now goes under its label.
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        for form in content.findChildren(QFormLayout):
+            form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
     def _add_connection_row(self, layout):
         """The row that says which connection is in use and opens the Connections window."""
@@ -108,7 +113,7 @@ class CartogenAiSettingsDialog(QDialog):
         connection_row = QHBoxLayout()
         self.connection_summary_label = QLabel()
         self.connection_summary_label.setWordWrap(True)
-        self.connection_summary_label.setStyleSheet("font-size: 9pt;")
+        self.connection_summary_label.setFont(scaled_font("body"))
         connection_row.addWidget(self.connection_summary_label, 1)
         self.open_connections_button = QPushButton(QCoreApplication.translate("CartogenAI", "Connections…"))
         self.open_connections_button.setToolTip(QCoreApplication.translate("CartogenAI", "API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex."))
@@ -407,13 +412,13 @@ class CartogenAiSettingsDialog(QDialog):
             "whether your deployment's DPIA is complete, so it is not switched automatically.")
         )
         egress_recommendation.setWordWrap(True)
-        egress_recommendation.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(egress_recommendation)
         privacy_gate_col.addWidget(egress_recommendation)
 
         # #93: what the setting does NOT hide, stated where the setting is.
         schema_disclosure = QLabel(SCHEMA_DISCLOSURE)
         schema_disclosure.setWordWrap(True)
-        schema_disclosure.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(schema_disclosure)
         privacy_gate_col.addWidget(schema_disclosure)
 
         self.egress_gate_strict_checkbox = QCheckBox(
@@ -500,33 +505,9 @@ class CartogenAiSettingsDialog(QDialog):
         self.button_box.rejected.connect(self.reject)
         outer_layout.addWidget(self.button_box)
 
-        # Real live report, 2026-09-16: a first pass at this redesign left OK/Cancel as the
-        # shared build_dock_stylesheet's default QPushButton rule -- large, rounded, and
-        # colored from _brand_accent(), which BLENDS the live QGIS theme's own accent toward
-        # the brand teal rather than using it outright, so on a theme with a strong native
-        # blue it read as generic Windows-blue, not the design proposal's teal. Confirmed via
-        # a real screenshot: the result looked nothing like the approved mockup. This extra,
-        # narrowly-scoped stylesheet (appended after, so it wins) pins OK/Cancel and the
-        # active provider pill to the actual brand teal constant, and trims their padding
-        # closer to the mockup's compact pills -- scoped to object names unique to this
-        # dialog so it can't affect the chat dock's own Send/Stop buttons, which still use
-        # the shared, theme-blended style on purpose.
-        self.setStyleSheet(build_dock_stylesheet(_extract_theme_palette()) + f"""
-QPushButton#settingsOkButton, QPushButton#settingsCancelButton {{
-    padding: 5px 16px;
-    font-size: 9pt;
-    border-radius: 4px;
-}}
-QPushButton#settingsOkButton {{
-    background-color: {BRAND_TEAL};
-    color: #ffffff;
-}}
-QPushButton#settingsCancelButton {{
-    background-color: transparent;
-    color: {BRAND_TEAL};
-    border: 1px solid {BRAND_TEAL};
-}}
-""")
+        # One look with the panel (dock UI spec, "Theme and colours"): OK is the one primary button, Cancel is outlined, both from the
+        # design tokens. This replaces the 2026-09-16 pin to BRAND_TEAL over build_dock_stylesheet's theme blend.
+        dialog_style.apply(self)
 
 
     def _build_environment_section(self):
@@ -556,8 +537,7 @@ QPushButton#settingsCancelButton {{
         """A one-line, grey description under a section heading, saying what the section governs."""
         note = QLabel(text)
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 8pt;")
-        return note
+        return dialog_style.mark(note)
 
     def _collapsible(self, title, content_layout, expanded=False):
         """A heading with a show/hide arrow above `content_layout`. It opens by itself when anything inside is already switched on, so a
@@ -571,7 +551,7 @@ QPushButton#settingsCancelButton {{
         toggle.setChecked(expanded)
         toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
-        toggle.setStyleSheet("QToolButton { border: none; font-weight: 600; font-size: 9pt; }")
+        toggle.setFont(scaled_font("card_title"))
         body = QWidget()
         body.setLayout(content_layout)
         body.setVisible(expanded)
@@ -597,12 +577,9 @@ QPushButton#settingsCancelButton {{
         row_layout.setContentsMargins(0, 10, 0, 2)
         row_layout.setSpacing(8)
         no_label = QLabel(number)
-        no_label.setStyleSheet(
-            f"color: {readable_colour('#a3255a', _extract_theme_palette())}; font-weight: 700; font-size: 10pt; "      # V4
-            "font-family: Georgia, 'Times New Roman', serif;"
-        )
+        dialog_style.mark(no_label, "sectionNumber", "card_title")      # the panel's teal, not the old magenta serif numeral
         title_label = QLabel(title)
-        title_label.setStyleSheet("font-weight: 700; font-size: 9.5pt;")
+        title_label.setFont(scaled_font("card_title"))
         row_layout.addWidget(no_label)
         row_layout.addWidget(title_label)
         row_layout.addStretch(1)

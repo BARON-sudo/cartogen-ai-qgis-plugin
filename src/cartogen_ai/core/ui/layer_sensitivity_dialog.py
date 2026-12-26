@@ -24,8 +24,8 @@ around it.
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import QgsProject
 from qgis.PyQt.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
-    QLineEdit, QMessageBox,
+    QAbstractItemView, QDialog, QFormLayout, QHeaderView, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
+    QLineEdit, QMessageBox, QTableWidget, QTableWidgetItem,
 )
 
 from ..agent.tools._layer_lookup import AmbiguousLayerNameError
@@ -36,6 +36,7 @@ from ..agent.tools.sensitivity_tools import (
 from ..models.sensitivity import SENSITIVITY_LEVELS
 from ..models import egress_gate as _egress
 from ..models.model_view import SCHEMA_DISCLOSURE
+from . import dialog_style
 from .dialog_messages import push_dialog_message
 from ..logger import log_event
 
@@ -44,12 +45,28 @@ class LayerSensitivityDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Layer Data Sensitivity"))
-        self.resize(420, 340)
+        self.resize(480, 520)
         self.init_ui()
         self.refresh_layers()
 
     def init_ui(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 12)
+        layout.setSpacing(8)
+
+        # Restyle (Dec 26): every layer and its protection in one list first, so the state of the project is visible at a glance; a row
+        # picks the layer for the form below. The form, the checks and what Apply writes are unchanged.
+        self.layer_table = QTableWidget(0, 2)
+        self.layer_table.setHorizontalHeaderLabels([QCoreApplication.translate("CartogenAI", "Layer"),
+                                                    QCoreApplication.translate("CartogenAI", "Protection")])
+        self.layer_table.setAccessibleName(QCoreApplication.translate("CartogenAI", "Layers and their protection"))
+        self.layer_table.verticalHeader().setVisible(False)
+        self.layer_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.layer_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.layer_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.layer_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.layer_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.layer_table.itemSelectionChanged.connect(self._on_table_selection)
 
         intro = QLabel(
             QCoreApplication.translate("CartogenAI", "Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export "
@@ -58,44 +75,50 @@ class LayerSensitivityDialog(QDialog):
             "layer is only as sensitive as what you set here.")
         )
         intro.setWordWrap(True)
-        intro.setObjectName("secondaryLabel")
+        dialog_style.mark(intro)
         layout.addWidget(intro)
+        layout.addWidget(self.layer_table, 1)
 
-        disclosure = QLabel(SCHEMA_DISCLOSURE)      # #93: said where the user sets protection, not only in SECURITY.md
-        disclosure.setWordWrap(True)
-        disclosure.setObjectName("secondaryLabel")
-        layout.addWidget(disclosure)
-
-        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "Layer:")))
+        form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.layer_combo = QComboBox()
         self.layer_combo.currentIndexChanged.connect(self._on_layer_changed)
-        layout.addWidget(self.layer_combo)
+        form.addRow(QCoreApplication.translate("CartogenAI", "Layer:"), self.layer_combo)
 
-        self.current_level_label = QLabel(QCoreApplication.translate("CartogenAI", "Current: (no layers loaded)"))
-        self.current_level_label.setObjectName("secondaryLabel")
-        layout.addWidget(self.current_level_label)
+        self.current_level_label = dialog_style.mark(QLabel(QCoreApplication.translate("CartogenAI", "Current: (no layers loaded)")))
+        self.current_level_label.setWordWrap(True)
+        form.addRow("", self.current_level_label)
 
-        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "New classification:")))
         self.level_combo = QComboBox()
         self.level_combo.addItems(SENSITIVITY_LEVELS)
-        layout.addWidget(self.level_combo)
+        form.addRow(QCoreApplication.translate("CartogenAI", "New classification:"), self.level_combo)
 
         self.reason_edit = QLineEdit()
         self.reason_edit.setPlaceholderText(
             QCoreApplication.translate("CartogenAI", "Optional reason, e.g. 'contains individual beneficiary GPS coordinates'")
         )
-        layout.addWidget(self.reason_edit)
+        form.addRow(QCoreApplication.translate("CartogenAI", "Reason:"), self.reason_edit)
+        layout.addLayout(form)
+
+        disclosure = QLabel(SCHEMA_DISCLOSURE)      # #93: said where the user sets protection, not only in SECURITY.md
+        disclosure.setWordWrap(True)
+        dialog_style.mark(disclosure)
+        layout.addWidget(disclosure)
 
         btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
         self.apply_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Apply"))
         self.apply_btn.setObjectName("successButton")
         self.apply_btn.clicked.connect(self._apply_clicked)
         self.close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         self.close_btn.setObjectName("secondaryButton")
         self.close_btn.clicked.connect(self.accept)
-        btn_row.addWidget(self.apply_btn)
+        self.apply_btn.setAutoDefault(False)
+        self.close_btn.setAutoDefault(False)
         btn_row.addWidget(self.close_btn)
+        btn_row.addWidget(self.apply_btn)
         layout.addLayout(btn_row)
+        dialog_style.apply(self)
 
     def refresh_layers(self):
         """Re-reads the live project's loaded layers -- called once on open (same
@@ -110,7 +133,31 @@ class LayerSensitivityDialog(QDialog):
         self.layer_combo.addItems(names)
         self.layer_combo.blockSignals(False)
         self.apply_btn.setEnabled(bool(names))
+        self._fill_table(names)
         self._on_layer_changed()
+
+    def _fill_table(self, names):
+        """One row per layer with its protection as the panel words it (its own tag, inherited protection, or untagged)."""
+        from ..agent.protection import effective_sensitivity
+        layers = list(QgsProject.instance().mapLayers().values())
+        self.layer_table.blockSignals(True)
+        self.layer_table.setRowCount(len(names))
+        for row, name in enumerate(names):
+            same = QgsProject.instance().mapLayersByName(name)
+            if len(same) != 1:
+                text = QCoreApplication.translate("CartogenAI", "Name used twice")
+            else:
+                info = effective_sensitivity(same[0], layers)
+                level, source = info.get("level"), info.get("derived_from")
+                text = (f"{level} (from {source})" if source else level) if level else QCoreApplication.translate("CartogenAI", "untagged")
+            self.layer_table.setItem(row, 0, QTableWidgetItem(name))
+            self.layer_table.setItem(row, 1, QTableWidgetItem(text))
+        self.layer_table.blockSignals(False)
+
+    def _on_table_selection(self):
+        rows = self.layer_table.selectionModel().selectedRows()
+        if rows:
+            self.layer_combo.setCurrentIndex(rows[0].row())
 
     def _on_layer_changed(self, *_args):
         name = self.layer_combo.currentText()
@@ -203,6 +250,7 @@ class LayerSensitivityDialog(QDialog):
             push_dialog_message(self, "Layer Data Sensitivity", f"Failed: {result['error']}", "warning")
             return
         self.reason_edit.clear()
+        self._fill_table([self.layer_combo.itemText(i) for i in range(self.layer_combo.count())])
         self._on_layer_changed()
         # rc7 smoke test F15: a successful change used to give no feedback at all, so the operator
         # could not tell whether the click had applied anything.

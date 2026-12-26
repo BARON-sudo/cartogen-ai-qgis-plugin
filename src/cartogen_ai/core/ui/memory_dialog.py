@@ -7,15 +7,21 @@ opened from a header button, rather than tab content competing for space with th
 live plan."""
 
 from qgis.PyQt.QtCore import QCoreApplication
+import re
+
 from qgis.PyQt.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser,
+    QDialog, QGridLayout, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser,
     QComboBox, QLineEdit, QMessageBox, QFileDialog,
 )
 
 from .chat_formatting import render_markdown
 from .dialog_messages import push_dialog_message
+from . import dialog_style
+from .dock_header import scaled_font
 from .theme import theme_colors
 from ..logger import log_event
+
+_NON_BMP = re.compile("[\U00010000-\U0010FFFF]")       # emoji the window's font cannot draw (a box was shown before the heading)
 
 
 class CartogenAiMemoryDialog(QDialog):
@@ -25,7 +31,7 @@ class CartogenAiMemoryDialog(QDialog):
         self._raw_memory_context = ""
         self._learned_item_keys = []
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Project Notes & Memory"))
-        self.resize(420, 520)
+        self.resize(460, 540)
         self.init_ui()
         self.refresh()
 
@@ -35,8 +41,8 @@ class CartogenAiMemoryDialog(QDialog):
 
     def init_ui(self):
         layout = QVBoxLayout(self)
-
-        actions_row = QHBoxLayout()
+        layout.setContentsMargins(14, 14, 14, 12)
+        layout.setSpacing(8)
         self.export_data_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Export My Data"))
         self.export_data_btn.setObjectName("secondaryButton")
         self.export_data_btn.setToolTip(
@@ -59,18 +65,16 @@ class CartogenAiMemoryDialog(QDialog):
             "reach copies of the project file that were already shared.")
         )
         self.clear_saved_chat_btn.clicked.connect(self._clear_saved_chat_clicked)
-        actions_row.addWidget(self.export_data_btn)
-        actions_row.addWidget(self.clear_memory_btn)
-        actions_row.addWidget(self.clear_global_memory_btn)
-        actions_row.addWidget(self.clear_saved_chat_btn)
-        layout.addLayout(actions_row)
+        title = QLabel(QCoreApplication.translate("CartogenAI", "Project notes and memory"))
+        title.setFont(scaled_font("card_title"))
+        layout.addWidget(title)
 
         self.memory_search_edit = QLineEdit()
         self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Filter memory notes..."))
         self.memory_search_edit.textChanged.connect(self._on_memory_search_changed)
         layout.addWidget(self.memory_search_edit)
 
-        self.storage_label = QLabel("")
+        self.storage_label = dialog_style.mark(QLabel(""))
         self.storage_label.setWordWrap(True)
         layout.addWidget(self.storage_label)
 
@@ -78,7 +82,9 @@ class CartogenAiMemoryDialog(QDialog):
         self.memory_browser.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Project Notes and Memory..."))
         layout.addWidget(self.memory_browser, stretch=1)
 
-        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "<b>Learned Preferences and Rules</b>")))
+        learned_title = QLabel(QCoreApplication.translate("CartogenAI", "Learned preferences and rules"))
+        learned_title.setFont(scaled_font("card_title"))
+        layout.addWidget(learned_title)
         forget_row = QHBoxLayout()
         self.learned_items_combo = QComboBox()
         self.learned_items_combo.setPlaceholderText(QCoreApplication.translate("CartogenAI", "(no learned preferences or rules yet)"))
@@ -89,10 +95,29 @@ class CartogenAiMemoryDialog(QDialog):
         forget_row.addWidget(self.forget_learned_btn)
         layout.addLayout(forget_row)
 
+        # Restyle (Dec 26): the four action buttons were squeezed into one row above the notes. Export and the three deletions now sit
+        # in two columns below them, deletions in the danger outline, and Close at the end of its own row.
+        data_title = QLabel(QCoreApplication.translate("CartogenAI", "Your stored data"))
+        data_title.setFont(scaled_font("card_title"))
+        layout.addWidget(data_title)
+        actions = QGridLayout()
+        actions.setHorizontalSpacing(6)
+        actions.setVerticalSpacing(6)
+        actions.addWidget(self.export_data_btn, 0, 0)
+        actions.addWidget(self.clear_saved_chat_btn, 0, 1)
+        actions.addWidget(self.clear_memory_btn, 1, 0)
+        actions.addWidget(self.clear_global_memory_btn, 1, 1)
+        layout.addLayout(actions)
+
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
         close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
         close_btn.setObjectName("secondaryButton")
+        close_btn.setAutoDefault(False)
         close_btn.clicked.connect(self.accept)
-        layout.addWidget(close_btn)
+        close_row.addWidget(close_btn)
+        layout.addLayout(close_row)
+        dialog_style.apply(self)
 
     def refresh(self):
         """Builds fresh state from the live agent -- called once on open (matches
@@ -231,4 +256,4 @@ class CartogenAiMemoryDialog(QDialog):
         if query:
             matched = [line for line in text.split("\n") if query in line.lower()]
             text = "\n".join(matched) if matched else "(no matches)"
-        self.memory_browser.setHtml(render_markdown(text, theme_colors()))
+        self.memory_browser.setHtml(render_markdown(_NON_BMP.sub("", text), theme_colors()))
