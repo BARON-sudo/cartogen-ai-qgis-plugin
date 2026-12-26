@@ -20,9 +20,11 @@ except ImportError:
     iface = None
 
 
-def get_map_context_summary() -> dict:
+def get_map_context_summary(include_ids=False) -> dict:
     """Returns a capped, lightweight summary of loaded layers, CRS, and the
-    active layer. Returns {} if QGIS isn't available or nothing is loaded."""
+    active layer. Returns {} if QGIS isn't available or nothing is loaded.
+    include_ids adds each layer's QGIS id (UI-15: the context row and the picker choose layers by id, so two layers with one name are never
+    confused); filter_layers_by_selection removes the ids again before anything reaches the model."""
     if not QGIS_AVAILABLE:
         return {}
 
@@ -58,6 +60,8 @@ def get_map_context_summary() -> dict:
                 "feature_count": feature_count,
                 "fields": fields,
             }
+            if include_ids:
+                entry["id"] = layer.id()
             with contextlib.suppress(Exception):
                 # F21: one rule for what the cloud model may see about a layer (models/model_view.py).
                 from ..models import model_view, sensitivity
@@ -120,14 +124,28 @@ def filter_layers_by_selection(map_ctx, selection):
     common case -- the user never opened the picker) is KEPT, not dropped: the picker is
     opt-out, not opt-in, so a user who never touches it gets today's unchanged behavior
     of sending every loaded layer's schema. Only a layer explicitly set to False is
-    excluded."""
-    if not map_ctx or not selection:
+    excluded.
+
+    UI-15: `selection` is keyed by layer id ({layer_id: bool}); a key that is a layer name (a selection made before ids) still works. The ids
+    that get_map_context_summary(include_ids=True) added are removed from the copy, so the model never sees them."""
+    if not map_ctx:
         return map_ctx
     layers = map_ctx.get("layers") or []
-    kept = [layer for layer in layers if selection.get(layer.get("name")) is not False]
-    if len(kept) == len(layers):
+    has_ids = any("id" in layer for layer in layers)
+    if not selection and not has_ids:
+        return map_ctx
+    selection = selection or {}
+
+    def chosen(layer):
+        key = layer.get("id")
+        value = selection[key] if key is not None and key in selection else selection.get(layer.get("name"))
+        return value is not False
+
+    kept = [{k: v for k, v in layer.items() if k != "id"} for layer in layers if chosen(layer)]
+    if len(kept) == len(layers) and not has_ids:
         return map_ctx
     filtered = dict(map_ctx)
     filtered["layers"] = kept
-    filtered["layer_count"] = len(kept)
+    if len(kept) != len(layers):
+        filtered["layer_count"] = len(kept)
     return filtered

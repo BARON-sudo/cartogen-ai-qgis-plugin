@@ -53,3 +53,19 @@ def accessible_names_filter():
             return False
 
     return AccessibleNamesFilter()
+
+
+def announce(widget, text):
+    """Tells a screen reader `text` (a new card, a step change, task stopped or failed; dock UI spec, Accessibility). PyQt6 does not expose
+    QAccessible, so the announcement event cannot be sent from Python; the spec's fallback is used: a hidden status label is renamed, and
+    QWidget.setAccessibleName itself sends Qt's name-changed event. The last text is kept on the widget as `_last_announcement` (for tests)."""
+    from qgis.PyQt.QtWidgets import QLabel
+    widget._last_announcement = text
+    label = getattr(widget, "_announcer", None)
+    if label is None:
+        label = QLabel(widget)
+        label.setObjectName("announcer")
+        label.resize(0, 0)
+        widget._announcer = label
+    label.setAccessibleName(text)
+    return text

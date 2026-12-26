@@ -4074,11 +4074,12 @@
     "issues": [],
     "since": "1.20.0-rc12",
     "sources": [
-      "src/cartogen_ai/core/ui/chat_formatting.py",
+      "src/cartogen_ai/core/ui/card_model.py",
+      "src/cartogen_ai/core/ui/gate_card.py",
       "src/cartogen_ai/core/ui/help_content.py"
     ],
     "guards": [
-      "tests/test_chat_formatting.py::TestSummarizeToolResult::test_a_step_that_changes_nothing_says_confirm_not_apply_edit_and_the_card_says_typing_works",
+      "tests/test_gate_card_model.py::TestActNamedLabels::test_every_primary_label_is_a_verb_and_its_object",
       "tests/test_chat_widget_live.py::TestChatWidgetLive::test_a_download_card_reads_confirm_and_a_typed_confirm_runs_it"
     ],
     "hand_verified": "Developer run 2026-12-01 in real QGIS 4.2.2 (Linux, headless): the dock rendered at 340 and 420 px wide shows the card with its button on screen; the label and hint were changed after the picture was read. NOT a Windows run, no model.",
@@ -6179,6 +6180,82 @@
   ],
   "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
   "hand_row": "C52-dock-header-composer"
+ },
+ {
+  "id": "act-named-confirmation-cards",
+  "feature": "A step that changes data, or sends protected data to the cloud, stops at a real card widget whose button names the act; Enter never presses it, an expired card cannot run, a newer card cancels the older one and says so (UI-10, UI-11, UI-16; PLAN-125)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/gate_card.py",
+   "src/cartogen_ai/core/ui/card_model.py",
+   "src/cartogen_ai/core/ui/chat_tab_widget.py",
+   "docs/plans/PLAN-125-1.20.1-dock-ui-conversation-cards.md"
+  ],
+  "guards": [
+   "tests/test_dock_cards_live.py::TestDockCards::test_the_card_is_a_widget_whose_button_names_the_act_and_is_never_the_default",
+   "tests/test_dock_cards_live.py::TestDockCards::test_enter_in_the_composer_never_approves_a_card",
+   "tests/test_dock_cards_live.py::TestDockCards::test_an_expired_card_cannot_run",
+   "tests/test_gate_card_model.py::TestActNamedLabels::test_every_primary_label_is_a_verb_and_its_object"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C53-dock-cards-context"
+ },
+ {
+  "id": "welcome-block-and-notice-banner",
+  "feature": "The empty chat shows a short welcome with three starters that fill the box and a privacy note, within 60% of the conversation; setup notices are one line above the chat (UI-09; PLAN-125)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/welcome.py",
+   "src/cartogen_ai/core/ui/conversation.py",
+   "docs/plans/PLAN-125-1.20.1-dock-ui-conversation-cards.md"
+  ],
+  "guards": [
+   "tests/test_dock_cards_live.py::TestDockCards::test_the_welcome_block_fits_60_percent_at_360_by_600_and_goes_with_the_first_message",
+   "tests/test_dock_cards_live.py::TestDockCards::test_the_dependency_notice_is_a_banner_not_a_chat_message"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C53-dock-cards-context"
+ },
+ {
+  "id": "progress-card-real-steps-and-stopped",
+  "feature": "The progress card counts real steps (Step 3 of 4, bar of finished steps) with icons, and after Stop becomes a Stopped card listing what was done and Resume (UI-12; PLAN-125)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/progress_card.py",
+   "src/cartogen_ai/core/ui/chat_view_presenter.py",
+   "docs/plans/PLAN-125-1.20.1-dock-ui-conversation-cards.md"
+  ],
+  "guards": [
+   "tests/test_dock_conversation_model.py::TestProgressCard::test_step_counter_counts_real_steps",
+   "tests/test_dock_conversation_model.py::TestProgressCard::test_the_stopped_card_lists_only_done_steps_as_done",
+   "tests/test_dock_cards_live.py::TestDockCards::test_the_progress_card_counts_steps_and_turns_into_the_stopped_card"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C53-dock-cards-context"
+ },
+ {
+  "id": "context-row-by-layer-id",
+  "feature": "A line under the header says which layers the next question uses, chosen by layer ID with a qualifier for repeated names; the model never sees the ids (UI-15, register R10/A05; PLAN-125)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/ui/context_row.py",
+   "src/cartogen_ai/core/ui/context_model.py",
+   "src/cartogen_ai/core/ui/layer_context_picker_dialog.py",
+   "src/cartogen_ai/core/agent/map_context.py",
+   "docs/plans/PLAN-125-1.20.1-dock-ui-conversation-cards.md"
+  ],
+  "guards": [
+   "tests/test_dock_conversation_model.py::TestContextRowByLayerId::test_duplicates_get_a_qualifier_group_first",
+   "tests/test_dock_conversation_model.py::TestContextRowByLayerId::test_the_model_gets_the_layer_chosen_by_id_and_never_the_id",
+   "tests/test_dock_cards_live.py::TestDockCards::test_the_model_gets_only_the_layer_chosen_by_id",
+   "tests/test_dock_cards_live.py::TestDockCards::test_two_layers_with_one_name_are_told_apart_and_a_removed_layer_leaves_the_selection"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C53-dock-cards-context"
  }
 ]
 }

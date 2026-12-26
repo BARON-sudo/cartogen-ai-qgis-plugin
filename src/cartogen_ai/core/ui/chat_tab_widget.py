@@ -32,7 +32,7 @@ import threading
 from qgis.PyQt.QtCore import QTimer, QCoreApplication
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QTextBrowser,
+    QWidget, QVBoxLayout,
 )
 from ..logger import log_event, log_warning
 
@@ -127,11 +127,8 @@ class ChatTabWidget(QWidget):
         # anchor resolves against (_on_starter_prompt_clicked). Each one maps to a real,
         # already-shipped tool (buffer_analysis, estimate_population_exposure,
         # calculate_service_area -- see docs/TOOLS_REFERENCE.md), not an aspirational example.
-        self._starter_prompts = [
-            "Buffer 5 km around active GDACS alerts",
-            "Population within the flood extent",
-            "Health facilities beyond one hour's travel",
-        ]
+        from .welcome import STARTERS
+        self._starter_prompts = [prompt for _icon, _title, _hint, prompt in STARTERS]
         # Tool names that ran during the turn in flight -- the evidence
         # agent/output_router.py checks the output contract against.
         self._executed_tools = []
@@ -210,6 +207,9 @@ class ChatTabWidget(QWidget):
         disagree about what "Confirm" does."""
         task_id = task.get("id")
         self._posted_safety_gate_task_ids.discard(task_id)
+        from . import card_model
+        closed = self.gate_cards.close(task_id, card_model.chosen_line(self.gate_cards.label_of(task_id) or card_model.confirm_label(task))
+                                       if confirmed else card_model.CANCELLED)
         if confirmed:
             pending_tool = task.get("pending_tool")
             pending_args = task.get("pending_args", {})
@@ -228,8 +228,8 @@ class ChatTabWidget(QWidget):
             self._continue_request_after_confirmation(failed, pending_tool, readable, task.get("origin_request"))
         else:
             agent.task_manager.update_task(task_id, "FAILED", "Cancelled by User")
-            self._dock.receiveMessageSignal.emit(
-                "ai", f"**Cancelled Task {task_id}:** {task.get('description')}")
+            if not closed:                       # typed "cancel" with no card on screen: still one muted line (spec: Cancel is always safe)
+                self._add_system_note(card_model.CANCELLED)
 
     def _continue_request_after_confirmation(self, failed, tool_name, summary, original=None):
         """After a confirmed step succeeded, resumes the user's original request once if it asked for more than that step.
@@ -251,6 +251,7 @@ class ChatTabWidget(QWidget):
         for task in list(agent.task_manager.tasks):
             if task.get("status") == "PREVIEW_READY" and task.get("pending_tool"):
                 self._posted_safety_gate_task_ids.discard(task.get("id"))
+                self.gate_cards.close(task.get("id"), "Cancelled: you sent a new request.")
                 agent.task_manager.update_task(task["id"], "FAILED", "Expired: a new request was sent")
 
     def _show_safety_gate_in_chat(self, agent):
@@ -270,51 +271,61 @@ class ChatTabWidget(QWidget):
         self._posted_safety_gate_task_ids.add(task_id)
         # The request that produced THIS card, kept on the task so a continuation after Apply never uses a later, unrelated message.
         task.setdefault("origin_request", getattr(self, "_last_user_request", None))
-        from .chat_formatting import render_safety_gate_html
-        html = render_safety_gate_html(task, theme_colors())
-        self._add_message("ai", "", _raw_html=html)
+        from .dock_status import endpoint_host
+        where = endpoint_host(getattr(getattr(agent, "client", None), "base_url", None)) or "the cloud provider"
+        self.gate_cards.show(task, where=where if task.get("egress_override") else None)       # UI-10/UI-11: a real card with real buttons
 
     def _on_safety_gate_link_clicked(self, url):
-        """A cartogen://confirm/{task_id} or cartogen://cancel/{task_id} link, from
-        _show_safety_gate_in_chat's card. Resolves the SAME task_manager task a plain-text
-        "Confirm"/"cancel" chat reply already resolves (see send_message()'s
-        _pending_confirmation_task check) -- this is a second, clickable entry point onto
-        the identical _resolve_pending_confirmation path, not a new confirmation mechanism.
-        Silently no-ops if the agent or the task is gone (e.g. the task was cleared/the
-        plan reset since the card was shown) rather than erroring on a stale click."""
-        agent = self._agent_provider() if self._agent_provider else None
-        if agent is None or not hasattr(agent, "task_manager"):
-            return
+        """A cartogen://confirm/{task_id} or cartogen://cancel/{task_id} link (older saved chats); the same path as the card's buttons."""
         parts = [p for p in url.path().split("/") if p]
-        task_id = parts[-1] if parts else None
-        if not task_id:
+        if parts:
+            self._resolve_task_by_id(parts[-1], url.host() == "confirm")
+
+    def _resolve_task_by_id(self, task_id, confirmed):
+        """A gate card's button (or an older link): resolves that task through _resolve_pending_confirmation, the path a typed reply uses.
+        A task that is gone or no longer pending closes its card and says why, instead of failing silently."""
+        agent = self._agent_provider() if self._agent_provider else None
+        task = next((t for t in getattr(getattr(agent, "task_manager", None), "tasks", []) if str(t.get("id")) == str(task_id)), None)
+        if task is None or task.get("status") != "PREVIEW_READY":
+            self.gate_cards.close(task_id, "This request is no longer waiting. Ask again to redo it.")
             return
-        task = next((t for t in agent.task_manager.tasks if t.get("id") == task_id), None)
-        if task is None:
-            return
-        self._resolve_pending_confirmation(agent, task, confirmed=(url.host() == "confirm"))
+        self._resolve_pending_confirmation(agent, task, confirmed=confirmed)
+
+    def _add_system_note(self, text):
+        from .conversation import system_note_html
+        self.chat_browser.append(system_note_html(text, theme_colors()["subtle"]))
+        self._scroll_to_bottom()
 
     def _open_layer_context_picker(self):
-        """Opens layer_context_picker_dialog.py's checklist against the CURRENT live
-        layer list, and replaces self._layer_context_selection wholesale with whatever
-        was checked on accept. A cancelled dialog leaves the prior selection untouched."""
+        """The context picker (Change in the context row, or Layers in the composer), keyed by layer ID with a qualifier for repeated names
+        (UI-15). A cancelled dialog leaves the prior selection untouched."""
         from ..agent.map_context import get_map_context_summary
-        map_ctx = get_map_context_summary()
-        layers = map_ctx.get("layers") or []
+        from .context_row import layer_qualifiers, project_layers
+        layers = get_map_context_summary(include_ids=True).get("layers") or []
         if not layers:
             self._dock.statusSignal.emit("No layers loaded to choose from.")
             return
+        info = project_layers()
+        sources = {layer["id"]: layer.get("file", "") for layer in info}
         from .layer_context_picker_dialog import LayerContextPickerDialog
-        dialog = LayerContextPickerDialog(layers, self._layer_context_selection, parent=self)
+        dialog = LayerContextPickerDialog(layers, self._layer_context_selection, parent=self, qualifiers=layer_qualifiers(info), sources=sources)
         if dialog.exec():
             self._layer_context_selection = dialog.result_selection()
+            self._dock.refresh_context_row()
 
     def init_ui(self):
         chat_layout = QVBoxLayout(self)
         chat_layout.setContentsMargins(4, 4, 4, 4)
 
-        self.chat_browser = QTextBrowser()
+        # UI-08: the transcript sits in a ConversationView with the card tray below it; both scroll together (conversation.py).
+        from .conversation import ConversationView, TranscriptBrowser
+        from .design_tokens import tokens as design_tokens_for
+        self.chat_browser = TranscriptBrowser()
+        self.conversation = ConversationView(self.chat_browser, design_tokens_for(extract_theme_palette()), parent=self)
         self.chat_browser.setAccessibleName(QCoreApplication.translate("CartogenAI", "Conversation"))      # V6
+        from .gate_card import GateCardController
+        self.gate_cards = GateCardController(self.conversation, self.conversation._tokens, reply_vocab.PREVIEW_MAX_AGE_SECONDS,
+                                             self._resolve_task_by_id, self._add_system_note)
         # openExternalLinks=False is REQUIRED so Qt's anchorClicked signal fires for custom
         # schemes like cartogen:// (Qt specification: openExternalLinks=True suppresses anchorClicked
         # for non-empty schemes and hands them to QDesktopServices). Real http(s) and file links
@@ -328,9 +339,10 @@ class ChatTabWidget(QWidget):
         if sb:
             sb.rangeChanged.connect(self._on_scrollbar_range_changed)
             sb.actionTriggered.connect(self._on_user_scroll_action)
-        chat_layout.addWidget(self.chat_browser)
+        chat_layout.addWidget(self.conversation)
 
-        self.status_label = QLabel("")
+        from .conversation import AutoHideLabel
+        self.status_label = AutoHideLabel("")
         self.status_label.setStyleSheet("color: gray; font-size: 8pt;")
         chat_layout.addWidget(self.status_label)
 
@@ -342,7 +354,7 @@ class ChatTabWidget(QWidget):
         # (empty text) until the first successful response reports usage -- see
         # CartogenAi.get_session_usage_text()'s docstring for why nothing is shown before
         # that instead of a misleading "0 tokens".
-        self.usage_label = QLabel("")
+        self.usage_label = AutoHideLabel("")
         self.usage_label.setStyleSheet("color: gray; font-size: 7.5pt;")
         self.usage_label.setToolTip(
             QCoreApplication.translate("CartogenAI", "Approximate token usage for this session, from provider-reported counts. "
@@ -452,31 +464,9 @@ class ChatTabWidget(QWidget):
                 log_warning(f"Failed to restore chat history: {e}", tag="ChatTabWidget")
 
         if restored:
-            self._dock.receiveMessageSignal.emit("ai", "_(Restored previous conversation for this project.)_")
+            self._add_system_note("Chat restored from this project")
         else:
-            # Design proposal, 2026-09-16 (Dateline Dock artifact): the plain welcome
-            # paragraph gains a numbered capability index (adapted from Cartogen Panel.pdf's
-            # option 1B, "The spatial desk") and clickable starter prompts (see
-            # self._starter_prompts / _on_starter_prompt_clicked). Real live feedback on the
-            # first pass ("its not following the design notes"): going through plain markdown
-            # (a numbered list + bullet links) lost the mockup's actual visual treatment -- a
-            # big teal numeral beside each capability, and each starter as its own bordered
-            # card, not inline text. render_welcome_html builds that directly; called through
-            # _add_message's _raw_html path, not the receiveMessageSignal emit every other
-            # message uses, since this is the one message that needs to bypass render_markdown.
-            from .chat_formatting import render_welcome_html
-            welcome_html = render_welcome_html(
-                intro="Your spatial analysis assistant for humanitarian GIS . What are we working on?",
-                capabilities=[
-                    ("Monitor", "Real-time GDACS alerts, flood extents, earthquake footprints."),
-                    ("Ingest", "HDX/OCHA boundaries, OSM infrastructure, satellite basemaps."),
-                    ("Analyse", "Population exposure, facility accessibility, buffer zones."),
-                    ("Publish", "Thematic maps, hi-res layouts, cluster summary reports."),
-                ],
-                starters=self._starter_prompts,
-                colors=theme_colors(),
-            )
-            self._add_message("ai", "", _raw_html=welcome_html)
+            self._show_welcome()               # UI-09: a block of real widgets in the conversation, not the long welcome message
 
         from ...infrastructure.auth import CredentialManager
         missing_key_msg = CredentialManager.missing_credential_message(
@@ -485,7 +475,34 @@ class ChatTabWidget(QWidget):
             self._dock.receiveMessageSignal.emit("ai", missing_key_msg)
 
         if self._dep_warning and not self._dep_notice_already_shown():
-            self._dock.receiveMessageSignal.emit("ai", self._dep_warning)
+            self._dock.notice_banner.show_notice(self._dep_warning)       # UI-09: the notice slot above the conversation, not a chat message
+
+    def _show_welcome(self):
+        from .welcome import WelcomeBlock
+        self._dismiss_welcome()
+        status = getattr(self._dock, "data_status", None) or {}
+        self._welcome = WelcomeBlock(self.conversation._tokens, status.get("key", "not_connected"))
+        self._welcome.starterChosen.connect(self._use_starter)
+        self._welcome.reviewRequested.connect(lambda: self._dock.open_settings(focus="privacy"))
+        self.conversation.add_card(self._welcome)
+
+    def _resume_after_stop(self):
+        """The Stopped card's Resume: sends the steps that were not done as a new request (spec; the owner may prefer them in the box)."""
+        from .progress_card import resume_request
+        text = resume_request((self._plan_block or {}).get("plan_data", {}).get("tasks") or [])
+        if text and self.send_btn.isEnabled():
+            self.input_edit.setPlainText(text)
+            self.send_message()
+
+    def _use_starter(self, prompt):
+        """A starter row: its prompt goes in the box and the box takes focus; nothing is sent."""
+        self._stage_prompt("starter", prompt)
+        self.input_edit.setFocus()
+
+    def _dismiss_welcome(self):
+        welcome, self._welcome = getattr(self, "_welcome", None), None
+        if welcome is not None:
+            self.conversation.remove_card(welcome)
 
     def _dep_notice_already_shown(self):
         """V3 (task list phase 6, register A18): the missing-package notice is shown once for a given set of missing packages, not on every
@@ -513,6 +530,8 @@ class ChatTabWidget(QWidget):
     def _reset_chat_state(self):
         """Clears the visible chat and every pending-question flag that belonged to it. Shared by a project change and by New chat."""
         self.chat_browser.clear()
+        self._dismiss_welcome()
+        self.gate_cards.discard_all()
         # A pending requirement question's chat bubble is about to be wiped by the clear()
         # above -- without resetting this too, a message typed after switching projects would
         # be silently merged into a now-invisible original request instead of treated as its
@@ -573,6 +592,7 @@ class ChatTabWidget(QWidget):
         # Table-based alignment, not a floated div -- Qt's rich-text engine
         # supports table cell alignment reliably; float-based layout is flaky.
         if role == "user":
+            self._dismiss_welcome()                 # the welcome block goes with the first message and does not return for this chat
             staged, self._staged = getattr(self, "_staged", None), None
             log_event("chat_user_message", tag="ChatTabWidget", chars=len(text or ""), restored=bool(restore_ts),
                       source=reply_vocab.user_message_source(text, restored=bool(restore_ts), job_running=bool(getattr(self, "_job_queue_running", False)), staged=staged))
@@ -642,6 +662,8 @@ class ChatTabWidget(QWidget):
             # plugin unload, or in CI when a test tears its window down. An uncaught RuntimeError inside a Qt slot aborts the
             # whole process under PyQt6 (seen: "Aborted (core dumped)" in the live job once the panel opened at startup).
             with contextlib.suppress(RuntimeError):
+                if not self._follow_bottom:          # the reader scrolled up before this delayed call ran: leave them there
+                    return
                 self.chat_browser.moveCursor(QTextCursor.MoveOperation.End)
                 sb = self.chat_browser.verticalScrollBar()
                 if sb:
@@ -760,6 +782,9 @@ class ChatTabWidget(QWidget):
         }
         if host in simple:
             simple[host](url)
+            return
+        if host == "resume":
+            self._resume_after_stop()
             return
         if host == "clearplan":
             self._clear_plan()
@@ -1082,8 +1107,9 @@ class ChatTabWidget(QWidget):
                 self._dock.receiveMessageSignal.emit(
                     "ai",
                     "That confirmation request is more than "
-                    f"{reply_vocab.PREVIEW_MAX_AGE_SECONDS // 60} minutes old, so typing Confirm no longer "
-                    "applies it. Use the Confirm button in the Activity tab, or ask again.")
+                    f"{reply_vocab.PREVIEW_MAX_AGE_SECONDS // 60} minutes old, so it no longer applies "
+                    "and its card is closed. Ask again to redo this step.")
+                self.gate_cards.close(pending_task.get("id"), "Expired. Ask again to redo this step.")
                 return True
             if pending_task is not None and decision is not None:
                 self._dock.receiveMessageSignal.emit("user", text)
@@ -1793,7 +1819,7 @@ class ChatTabWidget(QWidget):
 
         # Gathered here, on the main thread, before the background QgsTask
         # starts -- QgsProject/layers aren't thread-safe to touch from run().
-        map_ctx = get_map_context_summary()
+        map_ctx = get_map_context_summary(include_ids=True)          # ids only to apply the ID-keyed selection; removed below
         # Broadsheet redesign Phase 3 (mockup 1l, layer context picker): a no-op filter
         # (returns map_ctx unchanged) unless the user has actually opened
         # layer_context_btn at least once this session and unchecked something.
@@ -1852,6 +1878,8 @@ class ChatTabWidget(QWidget):
             # so the summary block reads in chronological order: user message, tool-call
             # summary, then the answer.
             self._flush_tool_steps_summary()
+            if self._turn_stopped:
+                self.presenter.render_plan_stopped()          # UI-12: the progress card says Stopped only once the turn has really ended
             if err:
                 self._advance_job_queue(False)
                 self._dock.receiveMessageSignal.emit("ai", format_send_error(err))

@@ -117,7 +117,10 @@ class DockHeader(QWidget):
         self.provider_chip.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.provider_chip.setFont(scaled_font("small"))
         self.provider_chip.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.provider_chip.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        # The chip takes the room left beside the status and elides the model itself (_refresh_chip_text), so a long model name never
+        # sets the panel's minimum width.
+        self.provider_chip.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.provider_chip.setMinimumWidth(96)
         self._provider_menu = QMenu(self.provider_chip)
         self._provider_group = QActionGroup(self._provider_menu)
         self._provider_group.setExclusive(True)

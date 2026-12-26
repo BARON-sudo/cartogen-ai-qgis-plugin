@@ -147,12 +147,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="348"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="360"/>
         <source>Approximate token usage for this session, from provider-reported counts. Not shown for providers/models that don't report usage. "Served from cache" (2026-09-13) is how many of those tokens were a provider-side prompt-cache hit -- billed at a steep discount rather than full price. Claude sends explicit cache breakpoints; Gemini 2.5+/3.x models cache repeated content automatically, no setup needed, as long as the request stays above the model's own minimum cacheable size. No dollar-cost estimate is shown -- accurate per-model pricing across 5 providers isn't something this plugin can keep reliably current.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_view_presenter.py" line="243"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_view_presenter.py" line="275"/>
         <source>Archive the current plan and reset the tracker?</source>
         <translation type="unfinished"></translation>
     </message>
@@ -187,7 +187,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="90"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="99"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -222,7 +222,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="58"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="62"/>
         <source>Cartogen sends each checked layer's schema and a sample of rows -- never the whole table. Uncheck anything sensitive.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -247,7 +247,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_view_presenter.py" line="243"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_view_presenter.py" line="275"/>
         <source>Clear Plan</source>
         <translation type="unfinished"></translation>
     </message>
@@ -282,12 +282,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="35"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="37"/>
         <source>Context for this question</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="317"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="325"/>
         <source>Conversation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -532,7 +532,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="88"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_context_picker_dialog.py" line="97"/>
         <source>OK</source>
         <translation type="unfinished"></translation>
     </message>
@@ -679,22 +679,22 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1506"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1532"/>
         <source>Reply download or online, or use the buttons above...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1357"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1383"/>
         <source>Reply run to continue with the rest, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1315"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1341"/>
         <source>Reply run, first, or cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1625"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1651"/>
         <source>Reply to confirm, or type what to change... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -844,7 +844,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1268"/>
+        <location filename="../src/cartogen_ai/core/ui/chat_tab_widget.py" line="1294"/>
         <source>Type your answer... (Enter to send)</source>
         <translation type="unfinished"></translation>
     </message>

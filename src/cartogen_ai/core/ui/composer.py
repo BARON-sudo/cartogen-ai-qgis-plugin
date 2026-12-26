@@ -277,6 +277,7 @@ class Composer(QWidget):
         self.edition_label = QLabel(edition if edition is not None else _tr("Community"), self)
         self.edition_label.setFont(scaled_font("caption"))
         self.edition_label.setToolTip(_tr("The edition in use: free, no sign-in."))
+        self.hint_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # never sets the panel's minimum width
         hint_row.addWidget(self.hint_label, 1)
         hint_row.addWidget(self.edition_label)
         outer.addLayout(hint_row)

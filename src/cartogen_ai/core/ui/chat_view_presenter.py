@@ -23,9 +23,9 @@ from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QTextCursor
 
 from .chat_formatting import (
-    render_tool_steps_toggle_html, render_tool_steps_failure_details_html,
-    render_task_progress_html, friendly_tool_name, PLAN_SPINNER_FRAMES,
+    render_tool_steps_toggle_html, render_tool_steps_failure_details_html, friendly_tool_name,
 )
+from . import progress_card
 from .theme import theme_colors
 
 
@@ -148,7 +148,6 @@ class ChatViewPresenter:
         w = self.widget
         title = plan_data.get("title", "")
         tasks = plan_data.get("tasks", [])
-        colors = theme_colors()
 
         if not title and not tasks:
             w._plan_spinner_timer.stop()
@@ -156,7 +155,8 @@ class ChatViewPresenter:
 
         is_new_plan = w._plan_block is None or w._plan_block["title"] != title
         spinner_frame = 0 if is_new_plan else w._plan_block["spinner_frame"]
-        html = render_task_progress_html(plan_data, colors, spinner_frame=spinner_frame)
+        html = self._progress_html(plan_data, spinner_frame)
+        self._announce(progress_card.announcement(plan_data))
 
         if is_new_plan:
             cursor = QTextCursor(w.chat_browser.document())
@@ -195,12 +195,44 @@ class ChatViewPresenter:
         if w._plan_block is None:
             w._plan_spinner_timer.stop()
             return
-        w._plan_block["spinner_frame"] = (w._plan_block["spinner_frame"] + 1) % len(PLAN_SPINNER_FRAMES)
-        colors = theme_colors()
-        html = render_task_progress_html(
-            w._plan_block["plan_data"], colors, spinner_frame=w._plan_block["spinner_frame"],
-        )
-        self.replace_tracked_block(w._plan_block, html)
+        w._plan_block["spinner_frame"] = (w._plan_block["spinner_frame"] + 1) % progress_card.SPINNER_FRAMES
+        self.replace_tracked_block(w._plan_block, self._progress_html(w._plan_block["plan_data"], w._plan_block["spinner_frame"]))
+
+    def _icon_url(self, spinner_frame=0):
+        """An icon-URL maker for the progress card: the bundled SVGs as images on the transcript's document; the spinner turns per frame."""
+        document = self.widget.chat_browser.document()
+
+        def url(name, colour):
+            rotation = spinner_frame * (360 // progress_card.SPINNER_FRAMES) if name == "spinner" else 0
+            return progress_card.register_icon(document, name, colour, rotation=rotation)
+        return url
+
+    def _progress_html(self, plan_data, spinner_frame=0):
+        w = self.widget
+        stopping = bool(getattr(w, "_turn_stopped", False))
+        return progress_card.render_progress_html(plan_data, w.conversation._tokens, self._icon_url(spinner_frame), stopping=stopping)
+
+    def render_plan_stopped(self):
+        """After a Stop has really ended the turn, the progress card turns into the Stopped card (UI-12)."""
+        w = self.widget
+        if w._plan_block is None:
+            return
+        w._plan_spinner_timer.stop()
+        self.replace_tracked_block(w._plan_block, progress_card.render_stopped_html(w._plan_block["plan_data"], w.conversation._tokens,
+                                                                                   self._icon_url()))
+        self._announce("Task stopped")
+
+    def _announce(self, text):
+        """Step changes are announced to screen readers, at most one every 2 seconds (spec, Accessibility)."""
+        import time
+        if not text:
+            return
+        now = time.monotonic()
+        if now - getattr(self, "_last_announce", 0.0) < 2.0 and text != "Task stopped":
+            return
+        self._last_announce = now
+        from .accessibility import announce
+        announce(self.widget, text)
 
     def replace_tracked_block(self, block, new_html):
         """Shared in-place-edit primitive for any tracked chat_browser span (currently the
