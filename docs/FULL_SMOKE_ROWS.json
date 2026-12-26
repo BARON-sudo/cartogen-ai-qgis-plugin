@@ -2167,6 +2167,23 @@
    "files": [],
    "pass_if": "every Expect line holds. A control Narrator reads without a name, a Tab order that jumps into the composer before the cards, a cut button at 320 px, or a file name that breaks apart inside Arabic text is a Fail.",
    "cost": "three model requests, a QGIS restart, 35 minutes"
+  },
+  {
+   "id": "C56-windows-restyle",
+   "issue": "S",
+   "session": "C",
+   "title": "Settings, Connections, Memory and Layer sensitivity look like the panel",
+   "covers": [
+    "windows-restyled-with-panel-tokens"
+   ],
+   "needs": "QGIS on Windows with the plugin; a project with three layers, one of them tagged RESTRICTED; light and dark QGIS themes",
+   "starts_from": "The panel open. Settings opened from the gear menu.",
+   "do": "(1) Drag the Settings window to its narrowest and scroll through it. (2) Open Connections from Settings and look at a hosted connection. (3) Open Memory from the gear menu. (4) Open Privacy (layer sensitivity) from the gear menu, click the RESTRICTED layer in the list, then an untagged one, pick INTERNAL and press Apply. (5) Switch QGIS to the dark theme (Settings > Options > General > UI theme: Night Mapping), restart and repeat (1) to (4).",
+   "expect": "(1) each window opens with the same header as the panel (icon tile, title, one grey line); Settings shows five cards, the connection in use under its title and Connections on the right; no sideways scroll bar and nothing cut at the right edge; OK filled teal, Cancel outlined. (2) the page of the selected connection sits in a card; the in-use mark green, links teal, Use this connection and OK filled. (3) no box character before the memory heading; three cards: the notes, learned preferences, then Export and the three Clear buttons in two columns. (4) the list shows each layer with its protection; a click picks the layer in the form; after Apply the list shows INTERNAL for it; the long explanation is closed under About sensitivity tags. (5) the same in the dark theme, every text readable.",
+   "evidence": "snap('C56'). Settings -> results\\screens\\C56-settings.png; Layer sensitivity -> results\\screens\\C56-sensitivity.png; dark theme -> results\\screens\\C56-dark.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A sideways scroll bar in Settings, blue links, a magenta section number, a box character in Memory, or a list that does not change after Apply is a Fail.",
+   "cost": "no model request, a QGIS restart, 15 minutes"
   }
  ],
  "v2_overrides": {

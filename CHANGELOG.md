@@ -5,6 +5,16 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: the windows match the panel (2026-12-26, PLAN-128, not released)
+
+The Settings, Connections, Memory and Layer sensitivity windows rebuilt to match the panel, stacked on part 4. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **One look:** every window opens with the panel's header and groups its settings in the panel's cards, with the same colours, outlined buttons with one filled main action, the same focus ring and teal links, in light and dark themes.
+- **Less to read at once:** long explanations sit in closed groups you open when you need them; the Settings section numbers are gone, and the connection in use is shown under the Settings title.
+- **Settings fits its window:** it no longer scrolls sideways or cuts off its right edge when the window is narrow; a setting that does not fit moves under its label.
+- **Memory is easier to read:** no stray box character before the notes, and Export and the three Clear buttons sit in two columns under the notes.
+- **Layer sensitivity shows the whole project:** a list of every layer with its protection comes first; click a row to change that layer.
+
 ## Unreleased: the rebuilt panel, part 4: narrow, wide, keyboard and right to left (2026-12-26, PLAN-127, not released)
 
 The last part of the panel rebuild (phase 7), stacked on part 3. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows. Arabic translation is not part of it.

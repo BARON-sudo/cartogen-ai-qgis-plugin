@@ -7,15 +7,20 @@ opened from a header button, rather than tab content competing for space with th
 live plan."""
 
 from qgis.PyQt.QtCore import QCoreApplication
+import re
+
 from qgis.PyQt.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser,
+    QDialog, QGridLayout, QVBoxLayout, QHBoxLayout, QPushButton, QTextBrowser,
     QComboBox, QLineEdit, QMessageBox, QFileDialog,
 )
 
 from .chat_formatting import render_markdown
 from .dialog_messages import push_dialog_message
+from . import dialog_style
 from .theme import theme_colors
 from ..logger import log_event
+
+_NON_BMP = re.compile("[\U00010000-\U0010FFFF]")       # emoji the window's font cannot draw (a box was shown before the heading)
 
 
 class CartogenAiMemoryDialog(QDialog):
@@ -25,7 +30,7 @@ class CartogenAiMemoryDialog(QDialog):
         self._raw_memory_context = ""
         self._learned_item_keys = []
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Project Notes & Memory"))
-        self.resize(420, 520)
+        self.resize(480, 640)
         self.init_ui()
         self.refresh()
 
@@ -34,9 +39,44 @@ class CartogenAiMemoryDialog(QDialog):
         return self._dock._agent_provider
 
     def init_ui(self):
-        layout = QVBoxLayout(self)
+        """Redesign (owner, Dec 26: match the panel, simplify, unify): the panel's header, three cards (the notes, learned preferences, your
+        stored data) and a footer with Close. Every button and its action are the same as before."""
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.header = dialog_style.WindowHeader("notes", QCoreApplication.translate("CartogenAI", "Memory"))
+        self.storage_label = self.header.subtitle          # where the notes are kept: shown under the title
+        outer.addWidget(self.header)
+        area, layout = dialog_style.scroll_page(self)
+        outer.addWidget(area, 1)
 
-        actions_row = QHBoxLayout()
+        notes, notes_body = dialog_style.card(QCoreApplication.translate("CartogenAI", "Project notes"))
+        self.memory_search_edit = QLineEdit()
+        self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Filter memory notes..."))
+        self.memory_search_edit.setAccessibleName(QCoreApplication.translate("CartogenAI", "Filter memory notes"))
+        self.memory_search_edit.textChanged.connect(self._on_memory_search_changed)
+        notes_body.addWidget(self.memory_search_edit)
+        self.memory_browser = QTextBrowser()
+        self.memory_browser.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Project Notes and Memory..."))
+        self.memory_browser.setMinimumHeight(150)
+        notes_body.addWidget(self.memory_browser)
+        layout.addWidget(notes, 1)      # the list takes the spare height, not an empty gap
+
+        learned, learned_body = dialog_style.card(QCoreApplication.translate("CartogenAI", "Learned preferences and rules"))
+        forget_row = QHBoxLayout()
+        self.learned_items_combo = QComboBox()
+        self.learned_items_combo.setPlaceholderText(QCoreApplication.translate("CartogenAI", "(no learned preferences or rules yet)"))
+        self.forget_learned_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Forget Selected"))
+        self.forget_learned_btn.setObjectName("dangerButton")
+        self.forget_learned_btn.clicked.connect(self._forget_selected_learned_item_clicked)
+        forget_row.addWidget(self.learned_items_combo, stretch=1)
+        forget_row.addWidget(self.forget_learned_btn)
+        learned_body.addLayout(forget_row)
+        layout.addWidget(learned)
+
+        stored, stored_body = dialog_style.card(
+            QCoreApplication.translate("CartogenAI", "Your stored data"),
+            QCoreApplication.translate("CartogenAI", "Export everything kept for this project and this computer, or delete it. Each deletion asks first."))
         self.export_data_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Export My Data"))
         self.export_data_btn.setObjectName("secondaryButton")
         self.export_data_btn.setToolTip(
@@ -59,40 +99,21 @@ class CartogenAiMemoryDialog(QDialog):
             "reach copies of the project file that were already shared.")
         )
         self.clear_saved_chat_btn.clicked.connect(self._clear_saved_chat_clicked)
-        actions_row.addWidget(self.export_data_btn)
-        actions_row.addWidget(self.clear_memory_btn)
-        actions_row.addWidget(self.clear_global_memory_btn)
-        actions_row.addWidget(self.clear_saved_chat_btn)
-        layout.addLayout(actions_row)
-
-        self.memory_search_edit = QLineEdit()
-        self.memory_search_edit.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Filter memory notes..."))
-        self.memory_search_edit.textChanged.connect(self._on_memory_search_changed)
-        layout.addWidget(self.memory_search_edit)
-
-        self.storage_label = QLabel("")
-        self.storage_label.setWordWrap(True)
-        layout.addWidget(self.storage_label)
-
-        self.memory_browser = QTextBrowser()
-        self.memory_browser.setPlaceholderText(QCoreApplication.translate("CartogenAI", "Project Notes and Memory..."))
-        layout.addWidget(self.memory_browser, stretch=1)
-
-        layout.addWidget(QLabel(QCoreApplication.translate("CartogenAI", "<b>Learned Preferences and Rules</b>")))
-        forget_row = QHBoxLayout()
-        self.learned_items_combo = QComboBox()
-        self.learned_items_combo.setPlaceholderText(QCoreApplication.translate("CartogenAI", "(no learned preferences or rules yet)"))
-        self.forget_learned_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Forget Selected"))
-        self.forget_learned_btn.setObjectName("dangerButton")
-        self.forget_learned_btn.clicked.connect(self._forget_selected_learned_item_clicked)
-        forget_row.addWidget(self.learned_items_combo, stretch=1)
-        forget_row.addWidget(self.forget_learned_btn)
-        layout.addLayout(forget_row)
+        actions = QGridLayout()
+        actions.setHorizontalSpacing(6)
+        actions.setVerticalSpacing(6)
+        actions.addWidget(self.export_data_btn, 0, 0)
+        actions.addWidget(self.clear_saved_chat_btn, 0, 1)
+        actions.addWidget(self.clear_memory_btn, 1, 0)
+        actions.addWidget(self.clear_global_memory_btn, 1, 1)
+        stored_body.addLayout(actions)
+        layout.addWidget(stored)
 
         close_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Close"))
-        close_btn.setObjectName("secondaryButton")
+        close_btn.setObjectName("secondaryButton")      # filled buttons change something; Close only closes
         close_btn.clicked.connect(self.accept)
-        layout.addWidget(close_btn)
+        outer.addWidget(dialog_style.footer(close_btn))
+        dialog_style.apply(self)
 
     def refresh(self):
         """Builds fresh state from the live agent -- called once on open (matches
@@ -231,4 +252,4 @@ class CartogenAiMemoryDialog(QDialog):
         if query:
             matched = [line for line in text.split("\n") if query in line.lower()]
             text = "\n".join(matched) if matched else "(no matches)"
-        self.memory_browser.setHtml(render_markdown(text, theme_colors()))
+        self.memory_browser.setHtml(render_markdown(_NON_BMP.sub("", text), theme_colors()))

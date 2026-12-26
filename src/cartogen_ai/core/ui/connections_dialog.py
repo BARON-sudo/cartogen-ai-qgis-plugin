@@ -19,7 +19,7 @@ import time
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QTimer, QEvent, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QMessageBox, QApplication, QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QStackedWidget,
-    QWidget, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QFrame, QListWidget, QListWidgetItem, QFileDialog,
+    QWidget, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QFrame, QListWidget, QListWidgetItem, QFileDialog, QSizePolicy,
 )
 from qgis.core import QgsSettings
 
@@ -35,9 +35,9 @@ from ...infrastructure.settings_keys import (
     provider_model_list_key,
 )
 from ..model_selector import AUTO_SENTINEL
-from .chat_formatting import build_dock_stylesheet, BRAND_TEAL
+from . import dialog_style
+from .dock_header import scaled_font
 from .connections_catalog import AUTO_LABEL, PROVIDERS, _CLI_PROVIDERS, _GROUP_TITLES, _group_of
-from .theme_palette import extract_theme_palette
 
 FIRMS_KEY = "firms"  # the NASA FIRMS data key's name in the credential store (not an LLM provider)
 # Short headings for the list on the left (the long ones in connections_catalog are the page subtitles), in the order shown.
@@ -131,24 +131,20 @@ class CartogenAiConnectionsDialog(QDialog):
             height = min(height, max(460, int(screen.availableGeometry().height() * 0.85)))
         self.resize(900, height)
 
-        # ---- header: what is in use now, and the hosted account
-        header = QWidget()
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(16, 12, 16, 4)
-        self.summary_label = QLabel()
-        self.summary_label.setStyleSheet("font-size: 10pt; font-weight: 600;")
-        header_layout.addWidget(self.summary_label, 1)
+        # ---- header (redesign, Dec 26: the panel's header in every window): Connections, what is in use now, and the hosted account
+        header = dialog_style.WindowHeader("cloud", QCoreApplication.translate("CartogenAI", "Connections"))
+        self.summary_label = header.subtitle
         self.account_button = QPushButton(QCoreApplication.translate("CartogenAI", "Manage account"))
         self.account_button.setObjectName("secondaryButton")
         self.account_button.setToolTip(QCoreApplication.translate("CartogenAI", "Sign in to or manage your hosted Cartogen AI account."))
         self.account_button.clicked.connect(self._open_account_dialog)
-        header_layout.addWidget(self.account_button)
+        header.addWidget(self.account_button)
         self.account_button.setVisible(False)       # the hosted account has no deployed service behind it (release 1.20 rule: nothing half done is shown); the dialog stays in the code for when one exists
         outer_layout.addWidget(header)
 
         data_note = QLabel(QCoreApplication.translate("CartogenAI", "Chat text and any layer or attribute data a tool surfaces go to the connection in use."))
-        data_note.setStyleSheet("color: gray; font-size: 8pt;")
-        data_note.setContentsMargins(16, 0, 16, 8)
+        dialog_style.mark(data_note)
+        data_note.setContentsMargins(16, 10, 16, 8)
         data_note.setToolTip(
             QCoreApplication.translate("CartogenAI", "Ollama stays on this computer; a CLI login sends it to that CLI's vendor. A provider's Data Processing Addendum link is a "
             "starting point, not a substitute for your organization's own GDPR review. See docs/USER_GUIDE.md and SECURITY.md."))
@@ -177,7 +173,7 @@ class CartogenAiConnectionsDialog(QDialog):
         self.experimental_cli_checkbox.toggled.connect(self._on_cli_ack_toggled)
         left_col.addWidget(self.experimental_cli_checkbox)
         legend = QLabel(f"{_MARKS['verified']} ready or checked    {_MARKS['set']} set    {_MARKS['unset']} not set")
-        legend.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(legend)
         left_col.addWidget(legend)
         body.addWidget(left)
 
@@ -186,7 +182,10 @@ class CartogenAiConnectionsDialog(QDialog):
         page_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.provider_stack = QStackedWidget()
         page_scroll.setWidget(self.provider_stack)
-        body.addWidget(page_scroll, 1)
+        page_card, page_body = dialog_style.card()           # the selected connection's page sits in the panel's card
+        page_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        page_body.addWidget(page_scroll)
+        body.addWidget(page_card, 1)
 
         self._active_provider = normalize_provider(self.settings.value(PROVIDER_KEY, "openrouter"))
         for entry in self._providers:
@@ -219,58 +218,23 @@ class CartogenAiConnectionsDialog(QDialog):
 
         self.fetch_status_label = QLabel(QCoreApplication.translate("CartogenAI", "Model lists refresh automatically when you leave an API key field."))
         self.fetch_status_label.setObjectName("secondaryLabel")
-        self.fetch_status_label.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(self.fetch_status_label)
         self.fetch_status_label.setWordWrap(True)
         self.fetch_status_label.setContentsMargins(16, 6, 16, 0)
         outer_layout.addWidget(self.fetch_status_label)
 
         # OK/Cancel are added to outer_layout, NOT to a scroll area, so they stay reachable at any window height.
         self.button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.button_box.setContentsMargins(16, 8, 16, 12)
         self.button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("settingsOkButton")
         self.button_box.button(QDialogButtonBox.StandardButton.Cancel).setObjectName("settingsCancelButton")
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
-        outer_layout.addWidget(self.button_box)
+        outer_layout.addWidget(dialog_style.footer(self.button_box))
 
-        # Same narrowly scoped styling as the Settings window for OK and Cancel, scoped to object names unique to these windows so it
-        # cannot touch the chat dock's own buttons. Only "Use this connection" keeps the filled brand colour; every other button on a
-        # page is the quiet secondaryButton style, so the one action that matters is the one that stands out.
-        self.setStyleSheet(build_dock_stylesheet(extract_theme_palette()) + f"""
-QListWidget#connectionList {{
-    border: 1px solid palette(mid);
-    outline: 0;
-}}
-QListWidget#connectionList::item {{
-    padding: 7px 8px;
-}}
-QListWidget#connectionList::item:selected {{
-    background-color: {BRAND_TEAL};
-    color: #ffffff;
-}}
-QPushButton#primaryAction {{
-    background-color: {BRAND_TEAL};
-    color: #ffffff;
-}}
-QPushButton#primaryAction:disabled {{
-    background-color: palette(mid);
-    color: palette(window);
-}}
-QPushButton#settingsOkButton, QPushButton#settingsCancelButton {{
-    padding: 5px 16px;
-    font-size: 9pt;
-    border-radius: 4px;
-}}
-QPushButton#settingsOkButton {{
-    background-color: {BRAND_TEAL};
-    color: #ffffff;
-}}
-QPushButton#settingsCancelButton {{
-    background-color: transparent;
-    color: palette(window-text);
-    border: 1px solid {BRAND_TEAL};
-}}
-""")
+        # One look with the panel and the Settings window (dialog_style.py): "Use this connection" and OK are the filled actions, every
+        # other button is outlined, and the list's selected row uses the panel's teal tint.
+        dialog_style.apply(self)
+        self.connection_list.setStyleSheet("QListWidget#connectionList { outline: 0; } QListWidget#connectionList::item { padding: 7px 8px; }")
         self._refresh_rows()
         self._show_provider(self._active_provider if self._active_provider in self._page_index else DEFAULT_PROVIDER)
 
@@ -284,10 +248,9 @@ QPushButton#settingsCancelButton {{
         col.setSpacing(6)
         title_row = QHBoxLayout()
         title = QLabel(entry["provider_label"])
-        title.setStyleSheet("font-size: 11pt; font-weight: 700;")
+        title.setFont(scaled_font("title"))
         in_use = QLabel(QCoreApplication.translate("CartogenAI", "\u2713 In use"))
-        from .chat_formatting import readable_colour
-        in_use.setStyleSheet(f"font-size: 9pt; font-weight: 700; color: {readable_colour('#1c7a4d', extract_theme_palette())};")      # V4
+        dialog_style.mark(in_use, "success", "card_title")      # V4: the token success colour, held to 4.5:1 on the live palette
         title_row.addWidget(title)
         title_row.addWidget(in_use)
         title_row.addStretch(1)
@@ -295,7 +258,7 @@ QPushButton#settingsCancelButton {{
         col.addLayout(title_row)
         where = QLabel(_GROUP_TITLES[group])
         where.setWordWrap(True)
-        where.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(where)
         col.addWidget(where)
         use_row = QHBoxLayout()
         use_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Use this connection"))
@@ -315,7 +278,7 @@ QPushButton#settingsCancelButton {{
             detect_row = QHBoxLayout()
             detect_label = QLabel(QCoreApplication.translate("CartogenAI", "Looking..."))
             detect_label.setWordWrap(True)
-            detect_label.setStyleSheet("font-size: 9pt; font-weight: 600;")
+            detect_label.setFont(scaled_font("card_title"))
             self._detect_labels[pv] = detect_label
             detect_row.addWidget(detect_label, 1)
             detect_btn = QPushButton(QCoreApplication.translate("CartogenAI", "Detect again"))
@@ -328,7 +291,7 @@ QPushButton#settingsCancelButton {{
             col.addLayout(detect_row)
             step_detail = QLabel("")
             step_detail.setWordWrap(True)
-            step_detail.setStyleSheet("color: gray; font-size: 8pt;")
+            dialog_style.mark(step_detail)
             step_detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self._step_details[pv] = step_detail
             col.addWidget(step_detail)
@@ -372,13 +335,13 @@ QPushButton#settingsCancelButton {{
         if page_note:
             note_label = QLabel(page_note)
             note_label.setWordWrap(True)
-            note_label.setStyleSheet("color: gray; font-size: 8pt;")
+            dialog_style.mark(note_label)
             page_form.addRow("", note_label)
 
         if is_setting:
             status_label = QLabel(self._cli_quick_status(pv, key_edit.text()))
             status_label.setWordWrap(True)
-            status_label.setStyleSheet("font-size: 8pt;")
+            status_label.setFont(scaled_font("small"))
             self._cli_status_labels[pv] = status_label
             page_form.addRow("", status_label)
             button_row = QHBoxLayout()
@@ -419,7 +382,7 @@ QPushButton#settingsCancelButton {{
             page_form.addRow("", test_holder)
             api_status = QLabel("")
             api_status.setWordWrap(True)
-            api_status.setStyleSheet("font-size: 8pt;")
+            api_status.setFont(scaled_font("small"))
             self._api_status_labels[pv] = api_status
             page_form.addRow("", api_status)
 
@@ -427,7 +390,7 @@ QPushButton#settingsCancelButton {{
         if key_help_url:
             help_label = QLabel(f'<a href="{key_help_url}">Get a key \u2192</a>')
             help_label.setOpenExternalLinks(True)
-            help_label.setStyleSheet("color: gray; font-size: 8pt;")
+            dialog_style.mark(help_label)
             page_form.addRow("", help_label)
 
         # GDPR review (docs/GDPR_COMPLIANCE_REVIEW.docx) finding F4: the deploying organisation needs its own Data Processing Agreement
@@ -437,7 +400,7 @@ QPushButton#settingsCancelButton {{
             dpa_label_text = entry.get("dpa_label", "Data Processing Agreement")
             dpa_label = QLabel(f'<a href="{dpa_url}">{dpa_label_text} \u2192</a>')
             dpa_label.setOpenExternalLinks(True)
-            dpa_label.setStyleSheet("color: gray; font-size: 8pt;")
+            dialog_style.mark(dpa_label)
             dpa_label.setWordWrap(True)
             page_form.addRow("", dpa_label)
 
@@ -477,12 +440,12 @@ QPushButton#settingsCancelButton {{
         col.setContentsMargins(0, 0, 4, 0)
         col.setSpacing(6)
         title = QLabel(QCoreApplication.translate("CartogenAI", "NASA FIRMS (active fires)"))
-        title.setStyleSheet("font-size: 11pt; font-weight: 700;")
+        title.setFont(scaled_font("title"))
         col.addWidget(title)
         note = QLabel(QCoreApplication.translate("CartogenAI", "A data key, not a model: it powers fetch_nasa_active_fires. Leave it blank if you do not need live fire "
                       "monitoring; every other tool works without it."))
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(note)
         col.addWidget(note)
         form = QFormLayout()
         form.setContentsMargins(0, 8, 0, 2)
@@ -496,7 +459,7 @@ QPushButton#settingsCancelButton {{
         col.addLayout(form)
         help_label = QLabel(QCoreApplication.translate("CartogenAI", '<a href="https://firms.modaps.eosdis.nasa.gov/api/area/">Get a free key \u2192</a>'))
         help_label.setOpenExternalLinks(True)
-        help_label.setStyleSheet("color: gray; font-size: 8pt;")
+        dialog_style.mark(help_label)
         col.addWidget(help_label)
         col.addStretch(1)
         return page

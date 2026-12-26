@@ -1,9 +1,9 @@
 
-from qgis.PyQt.QtCore import Qt, pyqtSignal, QCoreApplication
+from qgis.PyQt.QtCore import pyqtSignal, QCoreApplication
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QApplication,
-    QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QWidget, QCheckBox, QHBoxLayout, QPushButton, QSpinBox,
-    QScrollArea, QFrame, QToolButton, QPlainTextEdit, QMessageBox,
+    QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QCheckBox, QHBoxLayout, QPushButton, QSpinBox,
+    QPlainTextEdit, QMessageBox,
 )
 from qgis.core import QgsSettings
 
@@ -15,7 +15,7 @@ from ..models.model_view import SCHEMA_DISCLOSURE
 from ..personas.selection import write_selection
 from ..services.prompt_refiner import PROMPT_REFINEMENT_ENABLED_KEY, PROMPT_PREVIEW_ENABLED_KEY, get_persona_selection
 from .persona_picker import PersonaPicker
-from .chat_formatting import build_dock_stylesheet, readable_colour, BRAND_TEAL
+from . import dialog_style
 from ...infrastructure.settings_keys import (
     SETTINGS_API_TRACE_ENABLED,
     SETTINGS_EVIDENCE_ENABLED,
@@ -38,7 +38,6 @@ from ...infrastructure.settings_keys import (
     SETTINGS_OVERPASS_MIRRORS as OVERPASS_MIRRORS_KEY,
 )
 from .connections_catalog import PROVIDERS, _CLI_PROVIDERS
-from .theme_palette import extract_theme_palette as _extract_theme_palette
 from ..logger import log_event
 
 
@@ -51,7 +50,7 @@ class CartogenAiSettingsDialog(QDialog):
     def __init__(self, parent=None, focus=None):
         super().__init__(parent)
         self.setWindowTitle(QCoreApplication.translate("CartogenAI", "Cartogen AI — Settings"))
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(520)          # the widest checkbox, its card and the page margins; below this a field would be cut
         self.settings = QgsSettings()
         self._collapsibles = []
         self.init_ui()
@@ -73,18 +72,14 @@ class CartogenAiSettingsDialog(QDialog):
         # except the button row inside a QScrollArea, and keeping the button row fixed outside
         # it in its own outer layout, so OK/Cancel always stay reachable regardless of content
         # height or screen size.
+        # Redesign (owner, Dec 26: match the panel, simplify, unify): the window is the panel's header, a page of cards and a footer.
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.setSpacing(0)
-
-        scroll_area = self._scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
-        scroll_area.setWidget(content)
+        self._add_connection_row(outer_layout)
+        scroll_area, layout = dialog_style.scroll_page(self)
+        self._scroll_area = scroll_area
+        content = scroll_area.widget()
         outer_layout.addWidget(scroll_area)
 
         screen = QApplication.primaryScreen()
@@ -92,7 +87,6 @@ class CartogenAiSettingsDialog(QDialog):
             self.setMaximumHeight(max(300, int(screen.availableGeometry().height() * 0.85)))
 
 
-        self._add_connection_row(layout)
         self._create_section_columns()
         self._build_behaviour_and_history_options()
         self._build_experimental_options()
@@ -100,21 +94,24 @@ class CartogenAiSettingsDialog(QDialog):
         self._build_cloud_data_protection()
         self._assemble_sections(layout)
         self._add_buttons_and_style(outer_layout)
+        # At 560 to 620 px the label column plus the widest field (the persona picker, the backup-servers checkbox) was wider than the
+        # window, so the page scrolled sideways and cut its right edge. scroll_page has no sideways bar; a field that does not fit now
+        # goes under its label.
+        for form in content.findChildren(QFormLayout):
+            form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
-    def _add_connection_row(self, layout):
-        """The row that says which connection is in use and opens the Connections window."""
+    def _add_connection_row(self, outer_layout):
+        """The window header: Settings, which connection is in use, and the Connections button on the right (as the panel header puts
+        the provider chip)."""
         # The connections (hosted API keys, Ollama, a CLI login, NASA FIRMS) have their own window since PLAN-041; this row says which one
         # is in use and opens it. Choosing a connection is saved by that window's own OK, not by this window's.
-        connection_row = QHBoxLayout()
-        self.connection_summary_label = QLabel()
-        self.connection_summary_label.setWordWrap(True)
-        self.connection_summary_label.setStyleSheet("font-size: 9pt;")
-        connection_row.addWidget(self.connection_summary_label, 1)
         self.open_connections_button = QPushButton(QCoreApplication.translate("CartogenAI", "Connections…"))
         self.open_connections_button.setToolTip(QCoreApplication.translate("CartogenAI", "API keys, models, Ollama, and signed-in CLIs such as Claude Code or Codex."))
         self.open_connections_button.clicked.connect(self._open_connections)
-        connection_row.addWidget(self.open_connections_button)
-        layout.addLayout(connection_row)
+        self.header = dialog_style.WindowHeader("gear", QCoreApplication.translate("CartogenAI", "Settings"))
+        self.header.addWidget(self.open_connections_button)
+        self.connection_summary_label = self.header.subtitle
+        outer_layout.addWidget(self.header)
         self._update_connection_summary()
 
 
@@ -407,14 +404,18 @@ class CartogenAiSettingsDialog(QDialog):
             "whether your deployment's DPIA is complete, so it is not switched automatically.")
         )
         egress_recommendation.setWordWrap(True)
-        egress_recommendation.setStyleSheet("color: gray; font-size: 8pt;")
-        privacy_gate_col.addWidget(egress_recommendation)
-
-        # #93: what the setting does NOT hide, stated where the setting is.
+        dialog_style.mark(egress_recommendation)
+        # #93: what the setting does NOT hide, stated where the setting is. Both paragraphs now sit closed under one line (redesign,
+        # Dec 26), so the section shows its settings first; the words are unchanged.
         schema_disclosure = QLabel(SCHEMA_DISCLOSURE)
         schema_disclosure.setWordWrap(True)
-        schema_disclosure.setStyleSheet("color: gray; font-size: 8pt;")
-        privacy_gate_col.addWidget(schema_disclosure)
+        dialog_style.mark(schema_disclosure)
+        about = QVBoxLayout()
+        about.setContentsMargins(0, 0, 0, 0)
+        about.addWidget(egress_recommendation)
+        about.addWidget(schema_disclosure)
+        self.privacy_about = dialog_style.Disclosure(QCoreApplication.translate("CartogenAI", "About cloud data protection"), about)
+        privacy_gate_col.addWidget(self.privacy_about)
 
         self.egress_gate_strict_checkbox = QCheckBox(
             QCoreApplication.translate("CartogenAI", "Treat layers with no sensitivity tag as protected")
@@ -432,33 +433,34 @@ class CartogenAiSettingsDialog(QDialog):
 
 
     def _assemble_sections(self, layout):
-        """Put the columns into the numbered sections of the scrolling page, in reading order."""
+        """Put the columns into the sections of the scrolling page, in reading order: one card per section (redesign, Dec 26)."""
         privacy_gate_col = self._privacy_gate_col
         privacy_keep_col = self._privacy_keep_col
         behaviour_col = self._behaviour_col
         experimental_col = self._experimental_col
         layouts_col = self._layouts_col
         diag_col = self._diag_col
-        layout.addWidget(self._section_header("01", QCoreApplication.translate("CartogenAI", "Privacy and data protection")))
-        layout.addWidget(self._section_note(
-            QCoreApplication.translate("CartogenAI", "What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first.")))
-        layout.addLayout(privacy_gate_col)
-        layout.addLayout(privacy_keep_col)
+        privacy, body = self._section_header("01", QCoreApplication.translate("CartogenAI", "Privacy and data protection"), QCoreApplication.translate(
+            "CartogenAI", "What may leave this machine, and what is saved into files that can be shared. Settings here are the ones to review first."))
+        body.addLayout(privacy_gate_col)
+        body.addLayout(privacy_keep_col)
+        layout.addWidget(privacy)
 
-        layout.addWidget(self._section_header("02", QCoreApplication.translate("CartogenAI", "How the assistant works")))
-        layout.addWidget(self._section_note(QCoreApplication.translate("CartogenAI", "Prompts, limits and downloads. The experimental options are off by default.")))
-        layout.addLayout(behaviour_col)
-        layout.addWidget(self._collapsible(
+        behaviour, body = self._section_header("02", QCoreApplication.translate("CartogenAI", "How the assistant works"), QCoreApplication.translate(
+            "CartogenAI", "Prompts, limits and downloads. The experimental options are off by default."))
+        body.addLayout(behaviour_col)
+        body.addWidget(self._collapsible(
             QCoreApplication.translate("CartogenAI", "Experimental options"), experimental_col,
             expanded=self.project_inspector_checkbox.isChecked() or self.plan_validation_gate_checkbox.isChecked()))
+        layout.addWidget(behaviour)
 
-        layout.addWidget(self._section_header("03", QCoreApplication.translate("CartogenAI", "Who the assistant writes for")))
+        personas, body = self._section_header("03", QCoreApplication.translate("CartogenAI", "Who the assistant writes for"))
 
         # R1-3: two persona dropdowns and the readiness panel (one widget shared with the onboarding dialog). The old name of the primary dropdown is kept for code that still reads it.
         primary_persona, secondary_persona = get_persona_selection()
         self.persona_picker = PersonaPicker(self, primary_persona, secondary_persona)
         self.user_profile_combo = self.persona_picker.primary_combo
-        layout.addWidget(self.persona_picker)
+        body.addWidget(self.persona_picker)
 
         # Not to be confused with "Refinement Persona" just above -- this is the separate
         # onboarding profile (role/experience/communication style, agent/onboarding_profile.py),
@@ -472,19 +474,25 @@ class CartogenAiSettingsDialog(QDialog):
             "also edit by hand.")
         )
         self.edit_onboarding_profile_btn.clicked.connect(self._open_onboarding_profile)
-        layout.addWidget(self.edit_onboarding_profile_btn)
+        profile_row = QHBoxLayout()
+        profile_row.addWidget(self.edit_onboarding_profile_btn)
+        profile_row.addStretch(1)
+        body.addLayout(profile_row)
+        layout.addWidget(personas)
 
-        layout.addWidget(self._section_header("04", QCoreApplication.translate("CartogenAI", "Print layouts")))
-        layout.addWidget(self._section_note(QCoreApplication.translate("CartogenAI", "How exported maps look and what their footer says.")))
-        layout.addLayout(layouts_col)
+        layouts, body = self._section_header("04", QCoreApplication.translate("CartogenAI", "Print layouts"), QCoreApplication.translate(
+            "CartogenAI", "How exported maps look and what their footer says."))
+        body.addLayout(layouts_col)
+        layout.addWidget(layouts)
 
-        layout.addWidget(self._section_header("05", QCoreApplication.translate("CartogenAI", "Diagnostics")))
-        layout.addWidget(self._section_note(
-            QCoreApplication.translate("CartogenAI", "For testing and support. These write raw request data to local folders; nothing is uploaded.")))
-        layout.addWidget(self._collapsible(
+        diagnostics, body = self._section_header("05", QCoreApplication.translate("CartogenAI", "Diagnostics"), QCoreApplication.translate(
+            "CartogenAI", "For testing and support. These write raw request data to local folders; nothing is uploaded."))
+        body.addWidget(self._collapsible(
             QCoreApplication.translate("CartogenAI", "Diagnostic recording"), diag_col,
             expanded=self.evidence_checkbox.isChecked() or self.api_trace_checkbox.isChecked()))
-        layout.addWidget(self._collapsible(QCoreApplication.translate("CartogenAI", "This computer"), self._build_environment_section()))
+        body.addWidget(self._collapsible(QCoreApplication.translate("CartogenAI", "This computer"), self._build_environment_section()))
+        layout.addWidget(diagnostics)
+        layout.addStretch(1)
 
 
     def _add_buttons_and_style(self, outer_layout):
@@ -493,40 +501,17 @@ class CartogenAiSettingsDialog(QDialog):
         # stay fixed and reachable at the bottom of the dialog regardless of how tall the
         # scrollable content above grows. See init_ui's opening comment for the live bug this fixes.
         self.button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.button_box.setContentsMargins(12, 8, 12, 12)
         self.button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("settingsOkButton")
         self.button_box.button(QDialogButtonBox.StandardButton.Cancel).setObjectName("settingsCancelButton")
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
-        outer_layout.addWidget(self.button_box)
+        for button in self.button_box.buttons():
+            button.setAutoDefault(False)
+        outer_layout.addWidget(dialog_style.footer(self.button_box))
 
-        # Real live report, 2026-09-16: a first pass at this redesign left OK/Cancel as the
-        # shared build_dock_stylesheet's default QPushButton rule -- large, rounded, and
-        # colored from _brand_accent(), which BLENDS the live QGIS theme's own accent toward
-        # the brand teal rather than using it outright, so on a theme with a strong native
-        # blue it read as generic Windows-blue, not the design proposal's teal. Confirmed via
-        # a real screenshot: the result looked nothing like the approved mockup. This extra,
-        # narrowly-scoped stylesheet (appended after, so it wins) pins OK/Cancel and the
-        # active provider pill to the actual brand teal constant, and trims their padding
-        # closer to the mockup's compact pills -- scoped to object names unique to this
-        # dialog so it can't affect the chat dock's own Send/Stop buttons, which still use
-        # the shared, theme-blended style on purpose.
-        self.setStyleSheet(build_dock_stylesheet(_extract_theme_palette()) + f"""
-QPushButton#settingsOkButton, QPushButton#settingsCancelButton {{
-    padding: 5px 16px;
-    font-size: 9pt;
-    border-radius: 4px;
-}}
-QPushButton#settingsOkButton {{
-    background-color: {BRAND_TEAL};
-    color: #ffffff;
-}}
-QPushButton#settingsCancelButton {{
-    background-color: transparent;
-    color: {BRAND_TEAL};
-    border: 1px solid {BRAND_TEAL};
-}}
-""")
+        # One look with the panel (dock UI spec, "Theme and colours"): OK is the one primary button, Cancel is outlined, both from the
+        # design tokens. This replaces the 2026-09-16 pin to BRAND_TEAL over build_dock_stylesheet's theme blend.
+        dialog_style.apply(self)
 
 
     def _build_environment_section(self):
@@ -556,57 +541,22 @@ QPushButton#settingsCancelButton {{
         """A one-line, grey description under a section heading, saying what the section governs."""
         note = QLabel(text)
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 8pt;")
-        return note
+        return dialog_style.mark(note)
 
     def _collapsible(self, title, content_layout, expanded=False):
-        """A heading with a show/hide arrow above `content_layout`. It opens by itself when anything inside is already switched on, so a
-        setting that is in effect is never hidden. Everything inside stays a normal attribute, so Save reads it whether open or not."""
-        holder = QWidget()
-        holder_layout = QVBoxLayout(holder)
-        holder_layout.setContentsMargins(0, 0, 0, 0)
-        toggle = QToolButton()
-        toggle.setText(title)
-        toggle.setCheckable(True)
-        toggle.setChecked(expanded)
-        toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
-        toggle.setStyleSheet("QToolButton { border: none; font-weight: 600; font-size: 9pt; }")
-        body = QWidget()
-        body.setLayout(content_layout)
-        body.setVisible(expanded)
+        """A closed group with an arrow (dialog_style.Disclosure, the same element every window uses). It opens by itself when anything
+        inside is already switched on, so a setting that is in effect is never hidden. Everything inside stays a normal attribute, so Save
+        reads it whether open or not."""
+        group = dialog_style.Disclosure(title, content_layout, expanded)
+        self._collapsibles.append((title, group.toggle, group.body))
+        return group
 
-        def on_toggled(on):
-            body.setVisible(on)
-            toggle.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
-
-        toggle.toggled.connect(on_toggled)
-        holder_layout.addWidget(toggle)
-        holder_layout.addWidget(body)
-        self._collapsibles.append((title, toggle, body))
-        return holder
-
-    def _section_header(self, number, title):
-        """Visual design proposal, 2026-09-16 (adapted from Settings Window.pdf's option 1c):
-        a small serif numeral beside a section title, the same device used for the chat
-        panel's capability index. Purely a scan aid for a dialog that has grown to 4 real,
-        distinct groups (connection, keys, what's kept, who it writes for) -- the numbering
-        isn't claiming any ordering dependency between them, just giving each one a landmark."""
-        row = QWidget()
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(0, 10, 0, 2)
-        row_layout.setSpacing(8)
-        no_label = QLabel(number)
-        no_label.setStyleSheet(
-            f"color: {readable_colour('#a3255a', _extract_theme_palette())}; font-weight: 700; font-size: 10pt; "      # V4
-            "font-family: Georgia, 'Times New Roman', serif;"
-        )
-        title_label = QLabel(title)
-        title_label.setStyleSheet("font-weight: 700; font-size: 9.5pt;")
-        row_layout.addWidget(no_label)
-        row_layout.addWidget(title_label)
-        row_layout.addStretch(1)
-        return row
+    def _section_header(self, number, title, note=""):
+        """One section as the panel's card: its title and a muted line, the settings below. `number` keeps the agreed order (01 to 05);
+        the numerals are no longer drawn (redesign, Dec 26: the cards are the landmarks)."""
+        frame, body = dialog_style.card(title, note)
+        frame.setProperty("section", number)
+        return frame, body
 
     def _open_connections(self):
         from .connections_dialog import CartogenAiConnectionsDialog

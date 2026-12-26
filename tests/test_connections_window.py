@@ -47,7 +47,7 @@ class TestWindowStructure(unittest.TestCase):
             self.assertIn(needle, accept, needle)
 
     def test_the_ok_and_cancel_buttons_sit_outside_the_scroll_areas(self):
-        self.assertIn("outer_layout.addWidget(self.button_box)", DIALOG)
+        self.assertIn("outer_layout.addWidget(dialog_style.footer(self.button_box))", DIALOG)   # the shared footer, under the body
 
     def test_the_firms_key_has_its_own_page_and_is_not_a_model_choice(self):
         from cartogen_ai.core.ui import connections_catalog as c
