@@ -60,7 +60,8 @@ def qgis_python(executable=None, prefix=None, exists=None):
     if windows:
         candidates = [prefix + "\\python.exe", prefix + "\\python3.exe"]
     else:
-        candidates = [os.path.join(prefix, "bin", "python3"), os.path.join(prefix, "bin", "python")]
+        base = str(prefix).rstrip("/")
+        candidates = [base + "/bin/python3", base + "/bin/python"]     # "/" joined by hand: os.path.join would use "\\" when this runs on Windows
     for path in candidates:
         if exists(path):
             return path
