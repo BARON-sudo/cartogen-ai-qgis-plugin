@@ -13,6 +13,7 @@ written without a QGIS install and is exercised by tests/test_watershed_tools_li
 """
 import re
 
+from ._memory_layer import with_crs
 from ...models.confidence import set_layer_confidence
 from . import watershed_delineation as wd
 from .engineering_tools import KIRPICH_CALIBRATION_AREA_KM2, RATIONAL_AREA_LIMIT_KM2, kirpich_tc_minutes, parse_location_text
@@ -349,7 +350,7 @@ def delineate_watershed(location=None, lat=None, lon=None, dem_layer=None, retur
     made = []
 
     def add_layer(kind, name, fields, geometry, attrs, style):
-        vl = QgsVectorLayer(f"{kind}?crs={crs_id}{fields}", name, "memory")
+        vl = with_crs(QgsVectorLayer(f"{kind}?crs={crs_id}{fields}", name, "memory"), layer.crs())
         feat = QgsFeature(vl.fields())
         feat.setGeometry(geometry)
         feat.setAttributes(attrs)

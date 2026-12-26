@@ -10,6 +10,7 @@ Three of them change geometry in place, so each returns a PREVIEW_REQUIRED card 
 * trim_extend_lines: moves line ends onto the nearest point of another line within a tolerance, see line_ops.py (it is pure and tested offline).
 
 Written without a QGIS install; tests/test_line_edit_tools_live.py is their first execution in CI."""
+from ._memory_layer import with_crs
 from . import line_ops as lo
 from ._layer_checks import degrees_value_problem, require_valid_layer
 from .attribute_edit_tools import _layer, _unsaved_note, preview
@@ -263,7 +264,7 @@ def offset_curve(layer_name, distance, join="round", segments=8, miter_limit=2.0
     style = getattr(Qgis.JoinStyle, str(join or "round").strip().capitalize())
     base = (output_name or "").strip() or f"{layer_name}_offset"
     crs = layer.crs().authid() or "EPSG:4326"
-    out = QgsVectorLayer(f"{QgsWkbTypes.displayString(layer.wkbType())}?crs={crs}", base, "memory")
+    out = with_crs(QgsVectorLayer(f"{QgsWkbTypes.displayString(layer.wkbType())}?crs={crs}", base, "memory"), layer.crs())
     try:
         require_valid_layer(out)
     except ValueError as e:

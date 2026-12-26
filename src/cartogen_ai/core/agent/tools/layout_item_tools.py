@@ -265,6 +265,9 @@ def edit_layout_item(layout_name, item_id, x_mm=None, y_mm=None, width_mm=None, 
             item.attemptResize(QgsLayoutSize(geometry.get("width_mm", size.width()), geometry.get("height_mm", size.height()), LAYOUT_MM))
             if shown_before is not None:
                 item.zoomToExtent(shown_before)
+                # R09: the re-zoom changes the scale, so the CRS/scale line follows it (it kept the old scale before).
+                from .layout_tools import refresh_info_scale
+                refresh_info_scale(layout, item)
         if rotation is not None:
             item.setItemRotation(rotation)
         if frame is not None:

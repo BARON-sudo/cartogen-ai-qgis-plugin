@@ -1163,7 +1163,9 @@ class TestBufferAnalysisCrsWarning(unittest.TestCase):
         output_layer = MagicMock()
         mock_processing.run.return_value = {"OUTPUT": output_layer}
 
-        res = buffer_analysis("wgs84_points", 500)
+        # R14 (PLAN-119): 500 on a geographic layer is now refused (tests/test_r14_r16_buffers_and_crs.py); a small degree distance still runs
+        # and still carries the DEGREES warning.
+        res = buffer_analysis("wgs84_points", 0.5)
 
         self.assertTrue(res["success"])
         self.assertIn("warning", res)
@@ -1211,6 +1213,7 @@ class TestBufferAnalysisOnlySelected(unittest.TestCase):
     def test_only_selected_with_nothing_selected_is_a_clean_error(self, mock_find):
         layer = MagicMock()
         layer.selectedFeatureCount.return_value = 0
+        layer.crs.return_value.isGeographic.return_value = False   # a metre CRS: R14's degree check does not apply
         mock_find.return_value = layer
 
         res = buffer_analysis("alerts", 5000, only_selected=True)

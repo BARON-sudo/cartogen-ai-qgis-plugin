@@ -30,6 +30,7 @@ import urllib.parse
 import urllib.error
 from datetime import datetime, timezone
 
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ._paths import resolve_output_path
 from ._edit_session import EditError
@@ -56,10 +57,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 FETCHED_AT_PROPERTY_KEY = PROJECT_PROPERTY_FETCHED_AT

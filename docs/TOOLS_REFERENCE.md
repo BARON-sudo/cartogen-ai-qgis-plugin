@@ -1245,7 +1245,7 @@ Apply text labels to a vector layer, either from a single field (target_field) o
 
 ### `buffer_analysis`
 
-Create a buffer polygon layer around features. `distance` is interpreted in the layer's OWN CRS units, not automatically converted -- meters for a typical projected/UTM CRS, but DEGREES for a geographic CRS (e.g. EPSG:4326/WGS84). Buffering a WGS84 layer by 500 expecting 500 meters actually buffers by 500 degrees (most of the way around the globe), not a small error but a silently nonsensical result. If the target layer's CRS is geographic, reproject it to an appropriate projected/UTM CRS first (or check get_layers()'s crs field before calling this). To buffer only SPECIFIC features (e.g. 'buffer around alerts X and Y', not the whole layer), first select them -- select_by_attribute for one value, or highlight_features with an expression like "event_id IN ('X','Y')" for several -- then call this with only_selected=True. Without only_selected=True, this always buffers every feature in the layer, regardless of any current selection.
+Create a buffer polygon layer around features. `distance` is interpreted in the layer's OWN CRS units, not automatically converted -- meters for a typical projected/UTM CRS, but DEGREES for a geographic CRS (e.g. EPSG:4326/WGS84). Buffering a WGS84 layer by 500 expecting 500 meters actually buffers by 500 degrees (most of the way around the globe), not a small error but a silently nonsensical result. If the target layer's CRS is geographic, reproject it to an appropriate projected/UTM CRS first (or check get_layers()'s crs field before calling this); on a geographic layer a distance over 2 is refused, because 2 degrees is already about 220 km. To buffer only SPECIFIC features (e.g. 'buffer around alerts X and Y', not the whole layer), first select them -- select_by_attribute for one value, or highlight_features with an expression like "event_id IN ('X','Y')" for several -- then call this with only_selected=True. Without only_selected=True, this always buffers every feature in the layer, regardless of any current selection.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1442,7 +1442,7 @@ Invert the current feature selection on a layer -- previously unselected feature
 
 ### `join_by_attribute`
 
-Join attributes from one layer to another by a shared field value (not location -- use spatial_join for that). If target_field/join_field are omitted, suggests fuzzy-matched candidate field pairs instead of running the join -- call again with the fields once you've picked one. Warns if the join field isn't unique on the join layer, since that duplicates features on the target side (1-to-many) rather than a clean 1-to-1 join.
+Join attributes from one layer to another by a shared field value (not location -- use spatial_join for that). If target_field/join_field are omitted, suggests fuzzy-matched candidate field pairs instead of running the join -- call again with the fields once you've picked one. method='first' (default) copies the FIRST matching row only and says how many keys had more than one match (those extra rows are not in the result); method='one_to_many' gives one target feature per matching row instead. To combine several rows per key (a sum or a count), summarise the table first (statistics by category), then join.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1450,6 +1450,7 @@ Join attributes from one layer to another by a shared field value (not location 
 | `join_layer` | string | yes |  |
 | `target_field` | string | no | Field on target_layer to join on. Omit to get fuzzy-matched suggestions. |
 | `join_field` | string | no | Field on join_layer to join on. Omit to get fuzzy-matched suggestions. |
+| `method` | string | no | first (default): one feature per target feature, with the first matching row. one_to_many: one feature per matching row. |
 
 ### `load_tabular_data_as_layer`
 
@@ -1564,12 +1565,13 @@ Simplify (generalize) a layer's geometries by removing vertices within tolerance
 
 ### `spatial_join`
 
-Join attributes from one layer to another by spatial location.
+Join attributes from one layer to another by spatial location. mode='attributes' (default) copies the attributes of the FIRST join feature each target feature touches. To COUNT how many join features fall in each target polygon (how many facilities in each district), pass mode='count': the target polygons come back with a count field, one count per polygon.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `target_layer` | string | yes |  |
 | `join_layer` | string | yes |  |
+| `mode` | string | no | attributes (default): copy the first touching feature's attributes. count: one count of join features per target polygon. |
 
 ### `toggle_visibility`
 

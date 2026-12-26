@@ -9,6 +9,7 @@ Exposes:
 """
 
 from typing import Any
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ..map_intelligence import ChatActionRegistry
 from ...representation.models import RepresentationCandidate
@@ -26,8 +27,7 @@ except ImportError:
 def _get_layer(name: str):
     if not QGIS_AVAILABLE or not QgsProject.instance():
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(

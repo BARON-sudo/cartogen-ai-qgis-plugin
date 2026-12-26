@@ -4,6 +4,8 @@ The statistic, the correction and the classes are the pure, hand-checked steps o
 concentrated), this tests whether the VALUES of a field are unusually high or low among neighbours, and says how sure it is.
 
 Written without a QGIS install; tests/test_hotspot_tool_live.py is its first execution in CI."""
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from . import _spatial_stats as ss
 from . import _spatial_weights as sw
 from ._layer_checks import require_valid_layer
@@ -22,8 +24,7 @@ NORMAL_NOTE = "The p-values come from the normal distribution of the Gi* z-score
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(
@@ -99,8 +100,8 @@ def analyze_hotspots_gi_star(layer_name, field, weights="queen", k=None, distanc
 
 def _write_layer(layer, ids, values, result, name):
     """A new memory layer with the source geometry and gi_z, gi_p, gi_q, gi_class. Returns the layer, or a refusal string."""
-    out = QgsVectorLayer(f"{QgsWkbTypes.displayString(layer.wkbType())}?crs={layer.crs().authid()}&field=src_id:integer&field=value:double&field=gi_z:double&field=gi_p:double&field=gi_q:double"
-                         "&field=gi_class:string&field=neighbours:integer", name, "memory")
+    out = with_crs(QgsVectorLayer(f"{QgsWkbTypes.displayString(layer.wkbType())}?crs={layer.crs().authid()}&field=src_id:integer&field=value:double&field=gi_z:double&field=gi_p:double&field=gi_q:double"
+                         "&field=gi_class:string&field=neighbours:integer", name, "memory"), layer.crs())
     try:
         require_valid_layer(out)
     except ValueError as e:

@@ -35,18 +35,26 @@ class TestSources(unittest.TestCase):
     def test_no_layers_gives_no_line(self):
         self.assertEqual(sources_line([]), "")
 
-    def test_a_long_list_is_cut_and_counts_what_it_left_out(self):
+    def test_a_long_list_names_every_source_in_full_on_several_lines(self):
+        # V8 (PLAN-119): this used to cut the line at the budget and end it with '+N more'; a credit is never cut now.
         entries = [f"layer_number_{i} (publisher {i}; 2024-01-0{i % 9 + 1})" for i in range(12)]
-        line = sources_line(entries, budget=150)
-        self.assertLessEqual(len(line), 150)
-        self.assertRegex(line, r"\+\d+ more$")
-        left = int(line.rsplit("+", 1)[1].split()[0])
-        self.assertEqual(line.count("layer_number_") + left, 12)
+        text = sources_line(entries, budget=150)
+        for entry in entries:
+            self.assertIn(entry, text)
+        self.assertNotIn("more", text)
+        self.assertNotIn("~", text)
+        self.assertTrue(all(len(line) <= 150 for line in text.split("\n")))
+        self.assertGreater(text.count("\n"), 0)
 
-    def test_one_huge_entry_is_shortened_not_dropped(self):
-        line = sources_line(["x" * 400, "y"], budget=100)
-        self.assertTrue(line.startswith("Sources: xxxx"))
-        self.assertLessEqual(len(line), 100)
+    def test_one_huge_entry_is_kept_whole_on_its_own_line(self):
+        text = sources_line(["x" * 400, "y"], budget=100)
+        self.assertEqual(text, "Sources: " + "x" * 400 + ";\ny")
+
+    def test_osm_hdx_and_worldpop_are_all_named(self):
+        entries = ["OpenStreetMap roads (OpenStreetMap contributors; 2026-12-20)", "Jordan ADM1 (OCHA via HDX; 2025-11-04)",
+                   "WorldPop 2020 (WorldPop, University of Southampton; 2020)"]
+        text = sources_line(entries)
+        self.assertTrue(all(e in text for e in entries), text)
 
 
 class TestFooterBlock(unittest.TestCase):

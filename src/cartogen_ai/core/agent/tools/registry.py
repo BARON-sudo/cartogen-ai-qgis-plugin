@@ -9,6 +9,8 @@ import re
 import types
 import typing
 
+from ._layer_lookup import AmbiguousLayerNameError
+
 TOOL_REGISTRY: dict = {}
 TOOLS_SCHEMA: list = []
 # Routing-only phrases a tool declares next to its own definition (PLAN-042 step 2). Never sent to the model: they are not part of the schema.
@@ -27,6 +29,9 @@ def _refuse_wrong_layer_kind(name, func):
     def guarded(*args, **kwargs):
         try:
             return func(*args, **kwargs)
+        except AmbiguousLayerNameError as e:
+            # R10 (PLAN-119): a layer name two layers share is a question for the person, returned as a result, never raised to the caller.
+            return {"error": str(e), "ambiguous_layer": True}
         except AttributeError as e:
             match = _WRONG_LAYER_KIND.search(str(e))
             if not match:

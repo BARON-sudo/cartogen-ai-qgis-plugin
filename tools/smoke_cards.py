@@ -31,6 +31,7 @@ HUMAN_IDS = {
     "W10-import-bad": "its terminal command is now run by the program as row H21 (the validator's six refusal sentences); only clicking each file in the Open workflow dialog is left to a person",
     "C45-release-blockers": "it needs a restart of the computer, a 30-minute wait and a reopened project, which an agent run in one QGIS session cannot do (PLAN-117)",
     "C46-data-persistence": "it needs QGIS closed and reopened, a second project and a computer restart, which an agent run in one QGIS session cannot do (PLAN-118)",
+    "C47-output-accuracy": "it needs a person to look at the printed PDFs (credits readable, atlas scale against the scale bar), which an agent run cannot judge (PLAN-119)",
 }
 SLOW = re.compile(r"overpass|osm|download|geofabrik|worldpop|stac|sentinel|isochrone|service area|large|mirror", re.I)
 RESULT_FIELDS = ["row", "status", "note", "started", "finished", "seconds", "evidence_error"]

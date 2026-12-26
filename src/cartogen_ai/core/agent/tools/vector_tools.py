@@ -8,6 +8,9 @@ import math
 import os
 import random
 import re
+from ._layer_lookup import find_layer
+from ._scope import add_scope, unfiltered_count
+from ._memory_layer import with_crs
 from ... import _background_processing as _bg
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -59,10 +62,7 @@ from ._layer_checks import degrees_value_problem, require_valid_layer
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _run_responsive(alg, params):
@@ -281,7 +281,30 @@ def run_query(layer_name, expression):
     if not layer.setSubsetString(sql_safe_booleans(expression)):
         layer.setSubsetString(previous)
         return {"error": "Failed to apply filter (layer may not support subset strings)"}
-    return {"success": True, "message": f"Filter applied to '{layer_name}'", "count": layer.featureCount()}
+    count = layer.featureCount()
+    return {"success": True, "message": f"Filter applied to '{layer_name}'", "count": count, "unfiltered_total": unfiltered_count(layer),
+            "filter_note": "The filter stays on the layer: later counts, statistics and exports of it cover only these features until it is cleared."}
+
+
+# R14 (merged register N12): a buffer on a latitude/longitude layer is applied in DEGREES. 1.20.0 only warned, after making the layer, so "5 km"
+# sent as 5000 came out about 550 km wide on the second try and 5000 degrees on the first. Above this many degrees the number cannot be a
+# degree distance anyone meant (2 degrees is about 220 km), so it is refused before anything is made.
+MAX_GEOGRAPHIC_BUFFER_DEGREES = 2.0
+
+
+def geographic_buffer_refusal(layer, layer_name, distance):
+    """The refusal for a degree distance no one means on a geographic layer, or None. Never raises."""
+    try:
+        crs = layer.crs()
+        if not (crs.isValid() and crs.isGeographic()) or abs(float(distance)) <= MAX_GEOGRAPHIC_BUFFER_DEGREES:
+            return None
+        authid = crs.authid() or "a latitude/longitude CRS"
+    except Exception as exc:
+        log_event("swallowed_exception", tag="Tools", tool="geographic_buffer_refusal", error_class=type(exc).__name__, error=True)
+        return None
+    return (f"'{layer_name}' is in {authid}, so distance={distance:g} would be applied in DEGREES (over {MAX_GEOGRAPHIC_BUFFER_DEGREES:g} degrees "
+            "is more than 220 km). Nothing was made. Reproject the layer to a projected CRS in metres (reproject_layer, a local UTM zone) and "
+            "buffer that with the distance in metres.")
 
 
 @register_tool(
@@ -292,7 +315,8 @@ def run_query(layer_name, expression):
     "expecting 500 meters actually buffers by 500 degrees (most of the way around the globe), "
     "not a small error but a silently nonsensical result. If the target layer's CRS is "
     "geographic, reproject it to an appropriate projected/UTM CRS first (or check "
-    "get_layers()'s crs field before calling this). To buffer only SPECIFIC features "
+    "get_layers()'s crs field before calling this); on a geographic layer a distance over 2 is refused, because 2 degrees is "
+    "already about 220 km. To buffer only SPECIFIC features "
     "(e.g. 'buffer around alerts X and Y', not the whole layer), first select them -- "
     "select_by_attribute for one value, or highlight_features with an expression like "
     "\"event_id IN ('X','Y')\" for several -- then call this with only_selected=True. "
@@ -333,6 +357,10 @@ def buffer_analysis(layer_name, distance, only_selected=False, output_name=None)
 
     if not isinstance(distance, (int, float)) or isinstance(distance, bool) or not math.isfinite(distance):
         return {"error": "distance must be a finite number."}
+
+    refusal = geographic_buffer_refusal(layer, layer_name, distance)
+    if refusal:
+        return {"error": refusal}
 
     if only_selected and layer.selectedFeatureCount() == 0:
         # Same fail-loudly-not-silently-wrong choice as export_tools.py's _write_vector:
@@ -1945,7 +1973,7 @@ def field_statistics(layer_name, field):
     stats["success"] = True
     stats["layer_name"] = layer_name
     stats["field"] = field
-    return stats
+    return add_scope(stats, layer, layer.featureCount())   # R12: statistics over a filtered layer say so, with the unfiltered total
 
 
 _SELECT_PREDICATES = {
@@ -2079,7 +2107,17 @@ def merge_layers(layer_names_list):
     )
 
 
-@register_tool("spatial_join", "Join attributes from one layer to another by spatial location.", {"type": "object", "properties": {"target_layer": {"type": "string"}, "join_layer": {"type": "string"}}, "required": ["target_layer", "join_layer"]},
+@register_tool(
+    "spatial_join",
+    "Join attributes from one layer to another by spatial location. mode='attributes' (default) copies the attributes of the FIRST "
+    "join feature each target feature touches. To COUNT how many join features fall in each target polygon (how many facilities in "
+    "each district), pass mode='count': the target polygons come back with a count field, one count per polygon.",
+    {"type": "object", "properties": {
+        "target_layer": {"type": "string"},
+        "join_layer": {"type": "string"},
+        "mode": {"type": "string", "enum": ["attributes", "count"],
+                 "description": "attributes (default): copy the first touching feature's attributes. count: one count of join features per target polygon."},
+    }, "required": ["target_layer", "join_layer"]},
     keywords=[
         "count them per district", "count them in each", "how many in each district", "number of facilities per district", "facilities each district has", "facilities per district",
         "spatial join", "join by location", "join based on location", "join the attributes by location",
@@ -2088,7 +2126,7 @@ def merge_layers(layer_names_list):
         "transfer the attributes",
     ],
 )
-def spatial_join(target_layer, join_layer):
+def spatial_join(target_layer, join_layer, mode="attributes"):
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
     a = _find_layer_by_name(target_layer)
@@ -2099,6 +2137,13 @@ def spatial_join(target_layer, join_layer):
         return {"error": f"Layer '{join_layer}' not found"}
 
     crs_info = verify_crs_compatibility(target_layer, join_layer)
+    if mode == "count":
+        res = _count_join_features(a, b, target_layer, join_layer)
+        if isinstance(res, dict) and crs_info.get("warning"):
+            res["crs_warning"] = crs_info["warning"]
+        return res
+    if mode not in (None, "", "attributes"):
+        return {"error": f"mode must be 'attributes' or 'count', not '{mode}'."}
     res = _run_and_add(
         "native:joinattributesbylocation",
         {
@@ -2118,13 +2163,47 @@ def spatial_join(target_layer, join_layer):
     return res
 
 
+def count_field_name(polygon_layer, base="count"):
+    """A field name for the count that the polygon layer does not use yet: count, count_2, ... Pure apart from reading the field names."""
+    taken = {f.name().lower() for f in polygon_layer.fields()}
+    name, n = base, 2
+    while name.lower() in taken:
+        name, n = f"{base}_{n}", n + 1
+    return name
+
+
+def _count_join_features(polygons, points, target_layer, join_layer):
+    """R11 (merged register N9): "how many in each district" was routed to the attribute join, which copies ONE matching feature's
+    attributes (METHOD 1) and counts nothing, so the reply's counts were invented or wrong. Counting is native:countpointsinpolygon:
+    one count per polygon, every polygon kept, zero where none fall inside."""
+    try:
+        if polygons.geometryType() != QgsWkbTypes.GeometryType.PolygonGeometry:
+            return {"error": f"mode='count' counts join features inside polygons, and '{target_layer}' is not a polygon layer."}
+    except Exception as exc:
+        log_event("swallowed_exception", tag="Tools", tool="spatial_join_count", error_class=type(exc).__name__, error=True)
+    field = count_field_name(polygons)
+    res = _run_and_add("native:countpointsinpolygon",
+                       {"POLYGONS": polygons, "POINTS": points, "WEIGHT": "", "CLASSFIELD": "", "FIELD": field, "OUTPUT": "memory:"},
+                       f"{target_layer}_{join_layer}_count")
+    if isinstance(res, dict) and res.get("success"):
+        res["count_field"] = field
+        new = QgsProject.instance().mapLayersByName(res["layer_name"])
+        if new:
+            counts = [int(f[field] or 0) for f in new[-1].getFeatures()]
+            res["polygons"] = len(counts)
+            res["total_counted"] = sum(counts)
+            res["polygons_with_none"] = sum(1 for c in counts if c == 0)
+    return res
+
+
 @register_tool(
     "join_by_attribute",
     "Join attributes from one layer to another by a shared field value (not location -- use "
     "spatial_join for that). If target_field/join_field are omitted, suggests fuzzy-matched "
     "candidate field pairs instead of running the join -- call again with the fields once you've "
-    "picked one. Warns if the join field isn't unique on the join layer, since that duplicates "
-    "features on the target side (1-to-many) rather than a clean 1-to-1 join.",
+    "picked one. method='first' (default) copies the FIRST matching row only and says how many keys had more than one match "
+    "(those extra rows are not in the result); method='one_to_many' gives one target feature per matching row instead. To combine "
+    "several rows per key (a sum or a count), summarise the table first (statistics by category), then join.",
     {
         "type": "object",
         "properties": {
@@ -2132,6 +2211,8 @@ def spatial_join(target_layer, join_layer):
             "join_layer": {"type": "string"},
             "target_field": {"type": "string", "description": "Field on target_layer to join on. Omit to get fuzzy-matched suggestions."},
             "join_field": {"type": "string", "description": "Field on join_layer to join on. Omit to get fuzzy-matched suggestions."},
+            "method": {"type": "string", "enum": ["first", "one_to_many"],
+                       "description": "first (default): one feature per target feature, with the first matching row. one_to_many: one feature per matching row."},
         },
         "required": ["target_layer", "join_layer"],
     },
@@ -2140,7 +2221,7 @@ def spatial_join(target_layer, join_layer):
         "join the spreadsheet", "add the columns from", "table join",
     ],
 )
-def join_by_attribute(target_layer, join_layer, target_field=None, join_field=None):
+def join_by_attribute(target_layer, join_layer, target_field=None, join_field=None, method="first"):
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
     a = _find_layer_by_name(target_layer)
@@ -2177,20 +2258,18 @@ def join_by_attribute(target_layer, join_layer, target_field=None, join_field=No
     if join_field not in join_fields:
         return {"error": f"Field '{join_field}' not found on '{join_layer}'. Available: {join_fields}"}
 
-    # Cardinality check: if the join field isn't unique on the join-layer side, the join will
-    # duplicate features on the target side -- warn rather than silently producing surprise duplicates.
+    if method not in (None, "", "first", "one_to_many"):
+        return {"error": f"method must be 'first' or 'one_to_many', not '{method}'."}
+    one_to_many = method == "one_to_many"
+    # R15 (merged register N11): the join below always ran with METHOD 1 (first match only), but the warning said it "may duplicate
+    # features (1-to-many)": the opposite of what happened. With several rows per key the extra rows were DROPPED and the reply was told
+    # it had duplicates. The warning now says what this run did, and one_to_many is offered as a real choice.
     cardinality_warning = None
     # best-effort; don't block the join if the cardinality check itself fails
     with contextlib.suppress(Exception):
-        join_idx = b.fields().indexOf(join_field)
-        total_features = b.featureCount()
-        unique_count = len(b.uniqueValues(join_idx))
-        if total_features > 0 and unique_count < total_features:
-            cardinality_warning = (
-                f"Join field '{join_field}' on '{join_layer}' is not unique ({unique_count} unique "
-                f"values across {total_features} features) -- this join may duplicate features on "
-                f"'{target_layer}' (1-to-many), not a clean 1-to-1 join."
-            )
+        repeated = extra_rows_count(b, join_field)
+        if repeated:
+            cardinality_warning = cardinality_message(repeated, join_field, join_layer, target_layer, one_to_many)
 
     matched, total, target_sample, join_sample = _join_key_overlap(a, target_field, b, join_field)
     if total and matched == 0:
@@ -2208,13 +2287,15 @@ def join_by_attribute(target_layer, join_layer, target_field=None, join_field=No
             "INPUT_2": b,
             "FIELD_2": join_field,
             "FIELDS_TO_COPY": [],
-            "METHOD": 1,
+            "METHOD": 0 if one_to_many else 1,     # 0: a feature per matching row; 1: the first matching row only
             "DISCARD_NONMATCHING": False,
             "PREFIX": "",
             "OUTPUT": "memory:",
         },
         f"{target_layer}_attrjoined",
     )
+    if isinstance(res, dict):
+        res["join_method"] = "one_to_many" if one_to_many else "first"
     if isinstance(res, dict) and cardinality_warning:
         res["cardinality_warning"] = cardinality_warning
     if isinstance(res, dict) and total:
@@ -2226,6 +2307,23 @@ def join_by_attribute(target_layer, join_layer, target_field=None, join_field=No
 
 
 _JOIN_SCAN_LIMIT = 200000
+
+
+def extra_rows_count(layer, field):
+    """How many rows of `layer` repeat a `field` value an earlier row already has: rows minus distinct values. 0 when every value is unique."""
+    total = layer.featureCount()
+    unique = len(layer.uniqueValues(layer.fields().indexOf(field)))
+    return max(0, total - unique) if total > 0 else 0
+
+
+def cardinality_message(extra, join_field, join_layer, target_layer, one_to_many):
+    """What a join with repeated keys did, in the words of the method that ran. Pure."""
+    if one_to_many:
+        return (f"'{join_field}' is not unique on '{join_layer}' ({extra} row(s) repeat a value of an earlier row), so a matching feature of "
+                f"'{target_layer}' appears once per matching row: the result can have more features than '{target_layer}'.")
+    return (f"'{join_field}' is not unique on '{join_layer}' ({extra} row(s) repeat a value of an earlier row). Only the FIRST matching row "
+            "was copied for each feature; the other rows are not in the result. Run again with method='one_to_many' for one feature per row, or summarise the "
+            "table by that field first if the rows should be added up.")
 
 
 def _join_key_overlap(target, target_field, joined, join_field, sample=3):
@@ -2560,7 +2658,8 @@ def get_feature_count(layer_name):
     layer = _find_layer_by_name(layer_name)
     if layer is None:
         return {"error": f"Layer '{layer_name}' not found"}
-    return {"layer_name": layer_name, "feature_count": layer.featureCount()}
+    count = layer.featureCount()
+    return add_scope({"layer_name": layer_name, "feature_count": count}, layer, count)   # R12: say when a filter or selection is active
 
 
 @register_tool("open_attribute_table", "Open attribute table GUI for layer.", {"type": "object", "properties": {"layer_name": {"type": "string"}}, "required": ["layer_name"]},
@@ -3034,7 +3133,7 @@ def obfuscate_sensitive_points(layer_name, method, radius=None, cell_size=None, 
 
     out_name = output_layer_name or f"{layer_name}_obfuscated"
     crs = layer.crs().authid()
-    new_layer = QgsVectorLayer(f"Point?crs={crs}", out_name, "memory")
+    new_layer = with_crs(QgsVectorLayer(f"Point?crs={crs}", out_name, "memory"), layer.crs())
     require_valid_layer(new_layer)
     provider = new_layer.dataProvider()
     provider.addAttributes(layer.fields())

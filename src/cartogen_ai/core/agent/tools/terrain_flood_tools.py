@@ -10,6 +10,7 @@ import contextlib
 import os
 from itertools import pairwise
 
+from ._memory_layer import with_crs
 from ...models.confidence import set_layer_confidence
 from ...representation import style_profiles
 from . import terrain_hydrology as th
@@ -174,7 +175,7 @@ def extract_stream_network(dem_layer, threshold_km2=None, threshold_cells=None, 
         return {"error": f"No cell collects {cells:,} cells, so there is no stream at this threshold. Use a smaller threshold_km2 (the DEM covers "
                          f"{info['array'].size * info['cell_area_m2'] / 1e6:.2f} km2)."}
     name = (output_name or "").strip() or "Stream network"
-    layer = QgsVectorLayer(f"LineString?crs={info['crs'].authid()}&field=strahler:integer&field=length_m:double&field=reach:integer", name, "memory")
+    layer = with_crs(QgsVectorLayer(f"LineString?crs={info['crs'].authid()}&field=strahler:integer&field=length_m:double&field=reach:integer", name, "memory"), info['crs'])
     feats = []
     for k, line in enumerate(lines, start=1):
         f = QgsFeature(layer.fields())
@@ -289,7 +290,7 @@ def _class_polygons(classes, info):
 def _add_depth_class_layer(classes, info, names, layer_name, suffix, reason, colours=None):
     """The class polygon layer (one category per class, `colours` or DEPTH_COLOURS, 80 % opaque, confidence MODELED). Returns (layer, {class: geometry}); shared by the bathtub footprint and the hydraulic profile (depth, hazard and agreement classes)."""
     palette = tuple(colours) if colours else DEPTH_COLOURS
-    poly = QgsVectorLayer(f"Polygon?crs={info['crs'].authid()}&field=depth_class:integer&field=label:string&field=area_km2:double", layer_name, "memory")
+    poly = with_crs(QgsVectorLayer(f"Polygon?crs={info['crs'].authid()}&field=depth_class:integer&field=label:string&field=area_km2:double", layer_name, "memory"), info['crs'])
     feats = []
     geoms = _class_polygons(classes, info)
     for k, geom in geoms.items():
@@ -578,7 +579,7 @@ def delineate_subbasins(dem_layer, threshold_km2=None, threshold_cells=None, out
     import numpy as np
     gt = info["gt"]
     name = (output_name or "").strip() or "Sub-basins"
-    layer = QgsVectorLayer(f"Polygon?crs={info['crs'].authid()}&field=reach:integer&field=strahler:integer&field=area_km2:double&field=reach_length_m:double", name, "memory")
+    layer = with_crs(QgsVectorLayer(f"Polygon?crs={info['crs'].authid()}&field=reach:integer&field=strahler:integer&field=area_km2:double&field=reach_length_m:double", name, "memory"), info['crs'])
     feats, areas = [], []
     for k, line in enumerate(lines, start=1):
         mask = labels == k

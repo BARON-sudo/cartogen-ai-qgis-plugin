@@ -32,6 +32,8 @@ import contextlib
 import datetime
 import math
 import time
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from .registry import register_tool
 from ._network_closure import routable_network
 from .vector_tools import buffer_analysis
@@ -717,10 +719,7 @@ def _network_direction_speed_params(network, speed_field=None, direction_field=N
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _show_on_top(name):
@@ -931,7 +930,7 @@ def _metric_route_buffer(route, route_geom, route_layer, distance_m):
             return {"error": "Route buffer produced no usable geometry."}
         buffered.transform(to_route)
         name = f"{route_layer}_buffer_{distance_m}"
-        layer = QgsVectorLayer(f"Polygon?crs={route.crs().authid()}", name, "memory")
+        layer = with_crs(QgsVectorLayer(f"Polygon?crs={route.crs().authid()}", name, "memory"), route.crs())
         feature = QgsFeature()
         feature.setGeometry(buffered)
         layer.dataProvider().addFeatures([feature])
@@ -1925,7 +1924,7 @@ def _degenerate_hull_fallback(lines_layer, travel_cost):
             hull = hull.buffer(_degenerate_buffer_size(travel_cost, lines_layer.crs().isGeographic()), 8)
             if not _geom_usable(hull) or hull.type() != QgsWkbTypes.GeometryType.PolygonGeometry:
                 return None
-        layer = QgsVectorLayer(f"Polygon?crs={lines_layer.crs().authid()}", "service_area_hull", "memory")
+        layer = with_crs(QgsVectorLayer(f"Polygon?crs={lines_layer.crs().authid()}", "service_area_hull", "memory"), lines_layer.crs())
         require_valid_layer(layer)
         provider = layer.dataProvider()
         feat = QgsFeature()
@@ -2381,7 +2380,7 @@ def _merge_band_hulls(band_hulls, output_name):
     if not band_hulls:
         return None
     crs = band_hulls[0][1].crs()
-    merged = QgsVectorLayer(f"Polygon?crs={crs.authid()}", output_name, "memory")
+    merged = with_crs(QgsVectorLayer(f"Polygon?crs={crs.authid()}", output_name, "memory"), crs)
     require_valid_layer(merged)
     merged.dataProvider().addAttributes([QgsField("travel_cost_band", QMetaType.Type.Double)])
     merged.updateFields()
@@ -2545,7 +2544,7 @@ def _cost_graded_roads(network, origin_xy, strategy, default_speed, speed_field,
     graph, costs, to_output, _start = _build_cost_tree(
         network, origin_xy, strategy, default_speed, speed_field, direction_field,
         value_forward, value_backward, value_both, ellipsoid)
-    layer = QgsVectorLayer(f"LineString?crs={network.crs().authid()}", name, "memory")
+    layer = with_crs(QgsVectorLayer(f"LineString?crs={network.crs().authid()}", name, "memory"), network.crs())
     require_valid_layer(layer)
     layer.dataProvider().addAttributes([QgsField("travel_cost", QMetaType.Type.Double)])
     layer.updateFields()
@@ -2858,7 +2857,7 @@ def _concave_reach_polygon(line_layers, ratio, name):
     hull = collected.concaveHull(float(ratio), False)
     if hull is None or hull.isNull() or hull.isEmpty() or QgsWkbTypes.geometryType(hull.wkbType()) != QgsWkbTypes.GeometryType.PolygonGeometry:
         raise RuntimeError("no concave-hull polygon could be built (too few reached roads, or GEOS older than 3.11)")
-    layer = QgsVectorLayer(f"Polygon?crs={line_layers[0].crs().authid()}", name, "memory")
+    layer = with_crs(QgsVectorLayer(f"Polygon?crs={line_layers[0].crs().authid()}", name, "memory"), line_layers[0].crs())
     require_valid_layer(layer)
     feat = QgsFeature()
     feat.setGeometry(hull)
@@ -3162,7 +3161,7 @@ def classify_facilities_by_access(origin_layer, facility_layer, road_network_lay
                 routed = True
                 classes = _classify_by_routed_total([f.id() for f in feats], totals, float(travel_cost))
 
-        out = QgsVectorLayer(f"Point?crs={facilities.crs().authid()}", "tmp", "memory")
+        out = with_crs(QgsVectorLayer(f"Point?crs={facilities.crs().authid()}", "tmp", "memory"), facilities.crs())
         require_valid_layer(out)
         provider = out.dataProvider()
         provider.addAttributes([*list(facilities.fields()), QgsField("access_class", QMetaType.Type.QString), QgsField("dist_to_reach_m", QMetaType.Type.Double)])

@@ -24,6 +24,8 @@ just the LLM's text.
 import os
 import re
 import tempfile
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from .registry import register_tool
 from ... import net as _net
 import contextlib
@@ -43,10 +45,7 @@ _DEFAULT_MAX_PIXEL_DIMENSION = 2048
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 _URL = re.compile(r"https?://\S+")
@@ -396,7 +395,7 @@ def extract_features_from_imagery(raster_layer, output_layer_name=None, min_area
     distance_area.setSourceCrs(layer.crs(), QgsProject.instance().transformContext())
     project_ellipsoid = QgsProject.instance().ellipsoid()
     distance_area.setEllipsoid(project_ellipsoid if project_ellipsoid and project_ellipsoid != "NONE" else "WGS84")
-    out_layer = QgsVectorLayer(f"Polygon?crs={crs}", out_name, "memory")
+    out_layer = with_crs(QgsVectorLayer(f"Polygon?crs={crs}", out_name, "memory"), layer.crs())
     require_valid_layer(out_layer)
     provider = out_layer.dataProvider()
     provider.addAttributes([QgsField("confidence", QMetaType.Type.Double)])

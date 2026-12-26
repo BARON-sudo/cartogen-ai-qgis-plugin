@@ -530,24 +530,23 @@ def source_entry(name, publisher="", date="", identifier=""):
 
 
 def sources_line(entries, budget=SOURCES_CHAR_BUDGET):
-    """'Sources: a (...); b (...)' within `budget` characters; layers that do not fit are counted ('+2 more'), never dropped silently. Pure."""
+    """'Sources: a (...); b (...)' with EVERY entry in full, wrapped onto lines of about `budget` characters at entry boundaries. Pure.
+
+    V8 of the 1.20.0 task list: the line used to be cut to fit one line, so a name ended in '~' or the last sources became '+2 more', and an
+    export using OSM, HDX and WorldPop did not name all three. A credit must not be cut, so the footer grows instead (_style_footer), taking
+    the height from the map's bottom edge when the strip under the map is full; the map is then re-fitted to its area (R02)."""
     entries = [e for e in entries if e]
     if not entries:
         return ""
-    prefix = "Sources: "
-    full = prefix + "; ".join(entries)
-    if len(full) <= budget:
-        return full
-    limit = budget - len(" +99 more")
-    kept, used = [], len(prefix)
-    for entry in entries:
-        add = len(entry) + (2 if kept else 0)
-        if kept and used + add > limit:
-            break
-        kept.append(entry if used + add <= limit else entry[: max(10, limit - used - 1)] + "~")
-        used += add
-    left = len(entries) - len(kept)
-    return prefix + "; ".join(kept) + (f" +{left} more" if left else "")
+    lines, current = [], "Sources: "
+    for n, entry in enumerate(entries):
+        piece = entry + (";" if n < len(entries) - 1 else "")
+        if current.strip() not in ("Sources:",) and len(current) + len(piece) > budget:
+            lines.append(current.rstrip())
+            current = ""
+        current += piece + " "
+    lines.append(current.rstrip())
+    return "\n".join(lines)
 
 
 def footer_block(base, levels, sources, disclaimer, credit_text="", extra_lines=()):
@@ -1105,15 +1104,13 @@ def _style_footer(layout, layout_mm, levels, source_entries=(), credit_text="", 
     label.setTextFormat(text_format(TYPE_SCALE["footer"], PALETTE["muted"], italic=True))
     page_height = layout.pageCollection().page(0).pageSize().height()
     warnings = []
-    for budget in (SOURCES_CHAR_BUDGET, 60):
-        text = footer_block(base, levels, sources_line(source_entries, budget), disclaimer, credit_text, extra_lines)
-        label.setText(text)
-        needed = footer_needed_mm(label)          # measured in the real font (PLAN-016 item 5)
-        new_y, new_h, fits = plan_footer_growth(needed, label.rect().height(), label.y(), page_height, _clearance_above(layout, label),
-                                                slack_mm=FOOTER_FIT_SLACK_MM)
-        if fits:
-            break
-    else:
+    # V8: the sources are never shortened to make room (they used to be retried at 60 characters, which cut names and counted the rest).
+    text = footer_block(base, levels, sources_line(source_entries), disclaimer, credit_text, extra_lines)
+    label.setText(text)
+    needed = footer_needed_mm(label)          # measured in the real font (PLAN-016 item 5)
+    new_y, new_h, fits = plan_footer_growth(needed, label.rect().height(), label.y(), page_height, _clearance_above(layout, label),
+                                            slack_mm=FOOTER_FIT_SLACK_MM)
+    if not fits:
         # PLAN-014 3b CI: a profile's footer lines plus sign-off make 6 to 8 lines, more than the strip under the map holds (A3: needs 31 mm, box 18).
         # The owner's full disclaimer (about 600 characters, 2026-10-25) does the same for every layout, so the map gives up the missing height from
         # its bottom edge before anything is warned about.
@@ -1249,13 +1246,55 @@ def _fit_legend(layout, layout_mm, chosen, report):
     final = measure(picked[1])
     final = final if final is not None else measure_legend_size(leg, layout)[1]
     measured = legend_height_measured([*tried, (picked[0], final)], frame_h)
-    leg.attemptResize(QgsLayoutSize(width, frame_h, layout_mm))
+    # R13 (merged register A23/B5): the frame kept the template's height whatever the legend held, so a short legend on A4 landscape sat at the
+    # top of an 88 mm panel that was mostly empty. A legend that was measured and is shorter than its frame now gets a frame its own height
+    # (plus a small margin); the top edge stays where it was.
+    leg.attemptResize(QgsLayoutSize(width, legend_panel_height(frame_h, final, measured), layout_mm))
     if dropped:
         leg.setTitle(legend_title_with_note("Legend", dropped))
     report.update({"frame_mm": round(frame_h, 2), "content_mm": round(final, 2), "scale": picked[0], "columns": picked[1], "dropped": dropped,
                    "measured": measured, "fits": measured and final <= frame_h + LEGEND_FIT_SLACK_MM})
     log_event("legend_fit", tag="Layout", scale=picked[0], columns=picked[1], dropped=dropped, measured=measured, fits=report["fits"])    # numbers only
     return [f"legend: {dropped} layer{'s' if dropped != 1 else ''} did not fit the legend frame and {'are' if dropped != 1 else 'is'} not listed (the title says so)"] if dropped else []
+
+
+LEGEND_PANEL_PAD_MM = 3.0
+
+
+def legend_panel_height(frame_h, content_h, measured):
+    """The legend frame's height once its content is known: the content plus a margin, never taller than the template's frame, and the frame
+    unchanged when the content could not be measured. Pure."""
+    if not measured or content_h is None or content_h <= 0:
+        return frame_h
+    return min(frame_h, content_h + LEGEND_PANEL_PAD_MM)
+
+
+def final_page_checks(layout):
+    """R13: the footer and legend checks again, on the page as it will print (after scale_layout and the map fit). The checks made while
+    styling measured the A4 draft, so an A3 page reported A4 numbers. Returns (report, warnings); never raises."""
+    report, warnings = {}, []
+    label = layout.itemById("FOOTER")
+    if label is not None:
+        try:
+            needed, box = footer_needed_mm(label), label.rect().height()
+            fits = needed <= box + FOOTER_FIT_SLACK_MM
+            report["footer"] = {"needed_mm": round(needed, 2), "box_mm": round(box, 2), "fits": bool(fits)}
+            if not fits:
+                warnings.append(f"footer: on the final page the text needs {needed:.1f} mm and its box is {box:.1f} mm, so its last line may be cut")
+        except Exception as exc:
+            log_event("swallowed_exception", tag="Tools", tool="final_page_footer_check", error_class=type(exc).__name__, error=True)
+    leg = layout.itemById("LEGEND")
+    if leg is not None:
+        try:
+            content = measure_legend_size(leg, layout)[1]
+            frame = leg.rect().height()
+            fits = content <= frame + LEGEND_FIT_SLACK_MM
+            report["legend"] = {"content_mm": round(content, 2), "frame_mm": round(frame, 2), "fits": bool(fits)}
+            if not fits:
+                warnings.append(f"legend: on the final page its entries need {content:.1f} mm and the frame is {frame:.1f} mm, so entries may be cut")
+        except Exception as exc:
+            log_event("swallowed_exception", tag="Tools", tool="final_page_legend_check", error_class=type(exc).__name__, error=True)
+    return report, warnings
 
 
 def _style_scalebar(layout):

@@ -5497,6 +5497,140 @@
   ],
   "hand_verified": "not verified: CI-live test (QGIS 4.2.2 docker, Linux) with the warning answered by the test. The real Settings window has not been used by hand.",
   "hand_row": "C46-data-persistence"
+ },
+ {
+  "id": "spatial-join-counts-per-polygon",
+  "feature": "spatial_join mode='count' gives one count of join features per target polygon (native:countpointsinpolygon), zero where none fall inside, with the totals in the result (register R11: N9; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r11_count_per_district_matches_count_points_in_polygon",
+   "tests/test_phase3_output_accuracy.py::TestR11CountMode::test_an_unknown_mode_is_an_error"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "attribute-join-says-what-it-did",
+  "feature": "join_by_attribute with repeated keys says that only the first matching row was copied (method first) or that each row gives a feature (method one_to_many, now offered) (register R15: N11; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r15_a_join_with_repeated_keys_says_what_it_did",
+   "tests/test_phase3_output_accuracy.py::TestR15JoinMessage::test_first_says_the_other_rows_are_not_in_the_result"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "geographic-buffer-refuses-metre-distances",
+  "feature": "buffer_analysis refuses a distance over 2 on a latitude/longitude layer before anything is made (register R14: N12; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r14_a_metre_distance_on_a_lat_lon_layer_is_refused",
+   "tests/test_phase3_output_accuracy.py::TestR14GeographicBuffer::test_a_metre_number_on_a_lat_lon_layer_is_refused"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "filter-and-selection-named-in-results",
+  "feature": "Feature counts, field statistics and exports name an active filter with the unfiltered total, and a selection that was or was not used; an export with no instruction writes every feature (register R12: N10; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/_scope.py",
+   "src/cartogen_ai/core/agent/tools/vector_tools.py",
+   "src/cartogen_ai/core/agent/tools/export_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r12_statistics_and_counts_say_a_filter_is_on",
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r12_an_export_with_no_instruction_writes_every_feature"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "memory-results-keep-a-crs-with-no-epsg-code",
+  "feature": "The memory layers that tools build from crs.authid() get the CRS object set on them, so a CRS with no EPSG code is kept (register R16: N13; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/_memory_layer.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r16_a_result_keeps_a_crs_that_has_no_epsg_code",
+   "tests/test_phase3_output_accuracy.py::TestR16KeepCrs::test_no_layer_in_the_tools_is_built_from_authid_alone"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "layer-id-wins-and-shared-names-are-asked",
+  "feature": "Every tool's layer lookup takes a layer ID, and a name two layers share is refused with both IDs as a question instead of taking the first layer (register R10: A05; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/_layer_lookup.py",
+   "src/cartogen_ai/core/agent/agent_orchestrator.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_output_accuracy_live.py::TestOutputAccuracy::test_r10_a_name_two_layers_share_asks_which_and_an_id_works",
+   "tests/test_phase3_output_accuracy.py::TestR10FindLayer::test_a_shared_name_is_refused_with_both_ids"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "atlas-pages-print-their-own-scale",
+  "feature": "During an atlas export the CRS/scale line reads the scale of each page's own map, and the plain line is put back after; a resized map frame rewrites the scale (register R09: N8; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/layout_tools.py",
+   "src/cartogen_ai/core/agent/tools/layout_item_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_print_accuracy_live.py::TestPrintAccuracy::test_r09_each_atlas_page_prints_its_own_scale",
+   "tests/test_print_accuracy_live.py::TestPrintAccuracy::test_r09_the_atlas_export_puts_the_plain_line_back"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
+ },
+ {
+  "id": "layout-checks-on-the-final-page-and-full-credits",
+  "feature": "The footer and legend are checked again on the page as it prints (final_page_check), a short legend gets a frame its own height, and every source is named in full in the footer, which grows instead of cutting (register R13: A23, B5; V8; PLAN-119)",
+  "issues": [],
+  "since": "1.20.1 (unreleased)",
+  "sources": [
+   "src/cartogen_ai/core/agent/tools/layout_style.py",
+   "src/cartogen_ai/core/agent/tools/layout_tools.py",
+   "docs/plans/PLAN-119-1.20.1-output-accuracy.md"
+  ],
+  "guards": [
+   "tests/test_print_accuracy_live.py::TestPrintAccuracy::test_r13_an_a3_layout_reports_checks_on_the_final_page",
+   "tests/test_print_accuracy_live.py::TestPrintAccuracy::test_r13_a_short_legend_gets_a_panel_its_own_height",
+   "tests/test_print_accuracy_live.py::TestPrintAccuracy::test_v8_every_source_is_named_in_full"
+  ],
+  "hand_verified": "not verified: offline tests and CI-live tests (QGIS 4.2.2 docker, Linux). Not run in QGIS on Windows.",
+  "hand_row": "C47-output-accuracy"
  }
 ]
 }

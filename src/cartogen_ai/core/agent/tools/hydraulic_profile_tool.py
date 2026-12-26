@@ -11,6 +11,7 @@ Rules it keeps, because a hydraulic result looks authoritative and is not, until
   * Roughness is the caller's assumption. When none is given, mid-range textbook values are used and the reply says they are assumed.
   * It states its limits in every reply: one dimension, steady, one channel (tributaries not modelled), hydraulic jumps not modelled, no structures, no debris, terrain only as good as the DEM.
 No place is assumed: it needs a DEM file in metres, an outlet and a discharge, and works wherever those exist."""
+from ._memory_layer import with_crs
 from ...models.confidence import set_layer_confidence
 from . import flood_hazard_people as fh
 from . import reach_hydraulics as rh
@@ -209,8 +210,8 @@ def calculate_water_surface_profile(dem_layer, discharge_m3s, discharge_source, 
                     "max_depth_m": {"dem_layer": round(float(depth[wet].max()), 2), "compare_dem_layer": round(float(other["depth"][wet2].max()), 2) if wet2.any() else None},
                     "note": "Where the two elevation models disagree the ground is shown as unreliable; the depth and hazard layers are those of dem_layer alone."}
     sect_name = f"Cross-sections ({label})"
-    sect = QgsVectorLayer(f"LineString?crs={info['crs'].authid()}&field=distance_m:double&field=water_level_m:double&field=depth_m:double&field=velocity_ms:double&field=froude:double&field=controlled:integer",
-                          sect_name, "memory")
+    sect = with_crs(QgsVectorLayer(f"LineString?crs={info['crs'].authid()}&field=distance_m:double&field=water_level_m:double&field=depth_m:double&field=velocity_ms:double&field=froude:double&field=controlled:integer",
+                          sect_name, "memory"), info['crs'])
     gt = info["gt"]
     feats = []
     for line, dist, row in zip(built["lines"], built["distance"], solved["rows"], strict=True):

@@ -1973,6 +1973,30 @@
    "files": [],
    "pass_if": "every Expect line holds. A sample that reopens empty, a source in the Windows Temp or profile folder after step 3, Mafraq in the step 6 reply, C46A.qgz replaced without a card, or a layer with a warning icon after the restart is a Fail.",
    "cost": "four model requests and one download, 30 minutes including the restart"
+  },
+  {
+   "id": "C47-output-accuracy",
+   "issue": "S",
+   "session": "C",
+   "title": "Counts, joins, buffers and printed credits match the data",
+   "covers": [
+    "spatial-join-counts-per-polygon",
+    "attribute-join-says-what-it-did",
+    "geographic-buffer-refuses-metre-distances",
+    "filter-and-selection-named-in-results",
+    "memory-results-keep-a-crs-with-no-epsg-code",
+    "layer-id-wins-and-shared-names-are-asked",
+    "atlas-pages-print-their-own-scale",
+    "layout-checks-on-the-final-page-and-full-credits"
+   ],
+   "needs": "QGIS on Windows with the plugin and a working model key; a district polygon layer and a point layer of facilities, both in EPSG:4326",
+   "starts_from": "A saved project with the districts and facilities layers, and a second copy of the facilities layer loaded under the same name.",
+   "do": "(1) send: How many facilities are in each district? (2) send: Buffer the facilities by 5 km. (3) Filter the districts to two of them (Layer > Filter), then send: Export the districts to GeoPackage. (4) send: Make an A3 landscape map of the districts with the sources OpenStreetMap, OCHA via HDX and WorldPop, and export it as PDF. (5) send: Export an atlas of the districts as PDF, one page per district.",
+   "expect": "(1) the reply first asks which facilities layer you mean; after you answer, each district gets one count and the counts add up to the facilities in the districts. (2) the buffer is refused with a note about degrees, or made in metres after a reprojection, never hundreds of kilometres wide. (3) the reply names the filter and the total without it. (4) the footer of the PDF names all three sources in full and is readable. (5) on every atlas page the Scale 1:N line matches the scale bar.",
+   "evidence": "snap('C47'). The A3 PDF -> results\\screens\\C47-A3.pdf; two atlas pages -> results\\screens\\C47-atlas-1.pdf and C47-atlas-2.pdf.",
+   "files": [],
+   "pass_if": "every Expect line holds. A count that is not one number per district, a buffer hundreds of kilometres wide, a source cut short or shown as more, or an atlas page whose scale line differs from its scale bar is a Fail.",
+   "cost": "five model requests, 25 minutes"
   }
  ],
  "v2_overrides": {

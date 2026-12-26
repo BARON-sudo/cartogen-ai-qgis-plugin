@@ -15,6 +15,7 @@ beside, e.g. a scratch/memory layer."""
 import json
 import os
 
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ._paths import fit_file_stem, resolve_output_path
 from .. import provenance as _prov
@@ -30,10 +31,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _sanitize_filename(name):

@@ -28,6 +28,7 @@ from qgis.PyQt.QtWidgets import (
     QLineEdit, QMessageBox,
 )
 
+from ..agent.tools._layer_lookup import AmbiguousLayerNameError
 from ..agent.tools.sensitivity_tools import (
     set_layer_sensitivity as _set_layer_sensitivity,
     get_layer_sensitivity as _get_layer_sensitivity,
@@ -116,7 +117,13 @@ class LayerSensitivityDialog(QDialog):
         if not name:
             self.current_level_label.setText(QCoreApplication.translate("CartogenAI", "Current: (no layers loaded)"))
             return
-        result = _get_layer_sensitivity(name)
+        try:
+            result = _get_layer_sensitivity(name)
+        except AmbiguousLayerNameError:
+            # R10: two layers share this name. Apply refuses it below; the label says why instead of showing one layer's level.
+            self.current_level_label.setText(QCoreApplication.translate(
+                "CartogenAI", "Current: two or more layers have this name; rename them in the Layers panel first"))
+            return
         level = result.get("level")
         reason = result.get("reason")
         derived_from = None

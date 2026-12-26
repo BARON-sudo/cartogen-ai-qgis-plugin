@@ -9,6 +9,7 @@ apply_graduated_style (mean/variance/skewness computed by hand there too).
 import contextlib
 import datetime
 import os
+from ._layer_lookup import find_layer
 from ... import _chunked as _ck
 from .registry import register_tool
 from .humanitarian_style import look_hint
@@ -27,10 +28,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _unit_labels(layer, unit_name_field):

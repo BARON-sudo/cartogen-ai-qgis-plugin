@@ -157,7 +157,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="89"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="90"/>
         <source>Apply</source>
         <translation type="unfinished"></translation>
     </message>
@@ -287,7 +287,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="92"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="93"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
@@ -322,8 +322,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="73"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="74"/>
         <source>Current: (no layers loaded)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="124"/>
+        <source>Current: two or more layers have this name; rename them in the Layers panel first</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -437,12 +442,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="45"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="46"/>
         <source>Layer Data Sensitivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="68"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="69"/>
         <source>Layer:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -507,7 +512,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="77"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="78"/>
         <source>New classification:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -567,7 +572,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="84"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="85"/>
         <source>Optional reason, e.g. 'contains individual beneficiary GPS coordinates'</source>
         <translation type="unfinished"></translation>
     </message>
@@ -779,7 +784,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="54"/>
+        <location filename="../src/cartogen_ai/core/ui/layer_sensitivity_dialog.py" line="55"/>
         <source>Tag how sensitive a layer's data is. RESTRICTED/SENSITIVE layers get an export warning, and are protected from cloud AI providers whenever Settings → “Cloud data protection” is on. No automatic classification exists -- a layer is only as sensitive as what you set here.</source>
         <translation type="unfinished"></translation>
     </message>

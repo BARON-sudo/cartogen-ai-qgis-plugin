@@ -7,6 +7,7 @@ import contextlib
 import math
 import os
 from types import SimpleNamespace
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ._paths import resolve_output_path
 from ._layout_names import layout_name_for
@@ -46,10 +47,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 # Calibrated from a real live render (QGIS 4.2.2, python-qgis.bat,
@@ -483,6 +481,29 @@ def with_scale(info_text, scale):
     return replaced if count else text
 
 
+# R09 (merged register N8): an expression QGIS evaluates when the page is drawn, so an atlas page prints the scale of ITS map, not the scale the
+# layout was built at. Used only while an atlas is exported (export_layout_atlas): the rest of the time the line holds the plain number, which
+# the footer and text-fit checks measure.
+LIVE_SCALE_TEXT = "Scale 1:[% format_number(map_get(item_variables('MAP_MAIN'), 'map_scale'), 0) %]"
+
+
+def with_live_scale(info_text):
+    """`info_text` with its 'Scale 1:N' part replaced by LIVE_SCALE_TEXT; the rest is kept. Pure."""
+    import re
+    replaced, count = re.subn(r"Scale (?:1:[\d,]+|unavailable)", lambda _m: LIVE_SCALE_TEXT, str(info_text or ""), count=1)
+    return replaced if count else str(info_text or "")
+
+
+def refresh_info_scale(layout, map_item):
+    """Rewrite the 'Scale 1:N' part of MAP_INFO for the map's scale now (after a map frame is resized or re-zoomed). Never raises."""
+    if map_item is None or map_item.id() != "MAP_MAIN":
+        return
+    info = layout.itemById("MAP_INFO")
+    if info is not None:
+        with contextlib.suppress(Exception):
+            info.setText(with_scale(info.text(), map_item.scale()))
+
+
 def _add_info_label(layout, map_item, g):
     """CRS/datum + representative-fraction scale label; returns a warning string or None."""
     info_warning = None
@@ -582,7 +603,7 @@ def _add_report_fields(res_msg, style_report, warnings):
         res_msg["legend_layers"] = style_report.get("legend_layers", [])
     if style_report.get("classification"):
         res_msg["classification"] = style_report["classification"]
-    for key in ("footer_check", "legend_check"):
+    for key in ("footer_check", "legend_check", "final_page_check"):
         if style_report.get(key):
             res_msg[key] = style_report[key]
     if style_report.get("warnings"):
@@ -1287,7 +1308,13 @@ def create_print_layout(title: str, page_orientation: str | None = None, output_
         if fit_error:
             return {"error": fit_error}
         _remember_profile(layout, request["profile"], request.get("profile_name"))
-        style_report = {**style_report, "warnings": [*style_report.get("warnings", []), *page_warnings]}
+        final_checks, final_warnings = ({}, [])
+        with contextlib.suppress(Exception):
+            from .layout_style import final_page_checks
+            final_checks, final_warnings = final_page_checks(layout)    # R13: measured on the page as it prints, not the A4 draft
+        style_report = {**style_report, "warnings": [*style_report.get("warnings", []), *page_warnings, *final_warnings]}
+        if final_checks:
+            style_report["final_page_check"] = final_checks
 
         res_msg = {"success": True, "layout_name": layout_name, "orientation": page_orientation, "template": template,
                    **({"map_layers": [lyr.name() for lyr in map_layers]} if map_layers else {}),
@@ -1454,6 +1481,16 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
         if not expr_ok:
             return {"error": f"Invalid filename expression for field '{filename_field}': {expr_err}"}
         map_item.setAtlasDriven(True)
+        # R09: each atlas page is zoomed to its own feature, so its scale differs from the one written in MAP_INFO; the line reads the
+        # page's own scale while the atlas renders and gets its plain text back afterwards.
+        info_item, info_before = layout.itemById("MAP_INFO"), None
+        try:
+            info_before = info_item.text() if info_item is not None else None
+            if info_before is not None:
+                info_item.setText(with_live_scale(info_before))
+        except Exception as exc:     # a layout with no readable info line exports as before
+            log_event("swallowed_exception", tag="Tools", tool="atlas_live_scale", error_class=type(exc).__name__, error=True)
+            info_item = None
 
         if output_format == "pdf":
             settings = QgsLayoutExporter.PdfExportSettings()
@@ -1496,6 +1533,9 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
         finally:
             atlas.endRender()
             _restore_atlas(atlas, map_item, previous_atlas)
+            if info_item is not None and info_before is not None:
+                with contextlib.suppress(Exception):
+                    info_item.setText(info_before)
 
         result = {
             "success": True,

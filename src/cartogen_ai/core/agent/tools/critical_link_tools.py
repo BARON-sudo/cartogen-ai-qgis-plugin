@@ -20,6 +20,8 @@ Pure logic is unit tested offline; the layer work needs QGIS (tests/test_critica
 """
 import time
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._layer_checks import require_valid_layer
@@ -97,8 +99,7 @@ def classify_loads(values, classes=5):
 
 # ---------------------------------------------------------------- QGIS --
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _weight(feature, field):
@@ -194,7 +195,7 @@ def _sum_edge_loads(graph, usable, tied, dest_weight_at, started, time_budget_s)
 
 
 def _build_load_layer(network, output_layer_name, load_by_edge, pts):
-    layer = QgsVectorLayer(f"LineString?crs={network.crs().authid()}", output_layer_name or "critical_links", "memory")
+    layer = with_crs(QgsVectorLayer(f"LineString?crs={network.crs().authid()}", output_layer_name or "critical_links", "memory"), network.crs())
     require_valid_layer(layer)
     layer.dataProvider().addAttributes([QgsField("load", QMetaType.Type.Double), QgsField("share", QMetaType.Type.Double)])
     layer.updateFields()

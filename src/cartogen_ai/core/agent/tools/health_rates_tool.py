@@ -4,6 +4,8 @@ The arithmetic (crude rate, Byar interval, SMR from caller-supplied expected cou
 and writes a NEW layer. It never edits the input layer, never invents expected counts, and never shows a figure the small-number rule flags in `value_shown` (the field a map should use).
 
 Written without a QGIS install; tests/test_health_rates_tool_live.py is its first execution in CI."""
+from ._layer_lookup import find_layer
+from ._memory_layer import keep_crs
 from . import _health_rates as hr
 from ._layer_checks import require_valid_layer
 from .registry import register_tool
@@ -35,8 +37,7 @@ def top_areas(ids, cases, pops, areas, n=TOP_AREAS):
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _read(layer, case_field, population_field, expected_field):
@@ -149,6 +150,8 @@ def _write_layer(layer, ids, cases, pops, result, name):
     out = QgsVectorLayer(f"{head}field=src_id:integer&field=cases:integer&field=population:double&field=rate:double&field=rate_lo:double&field=rate_hi:double"
                          "&field=rel_risk:double&field=expected:double&field=smr:double&field=smr_lo:double&field=smr_hi:double&field=eb_rate:double&field=value:double&field=value_shown:double"
                          "&field=small_number:string", name, "memory")
+    if not head.startswith("None"):
+        keep_crs(out, layer.crs())        # R16: a CRS with no EPSG code has an empty authid, so the URI alone loses it
     try:
         require_valid_layer(out)
     except ValueError as e:

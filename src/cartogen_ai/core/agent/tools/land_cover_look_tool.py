@@ -6,6 +6,7 @@
 
 What it decides is in core/representation/style_looks.py (pure, tested offline); this file only applies it to QGIS objects, so the colours, the names and the hatch cannot drift from the registry. The legend always carries the class name and code, never colour alone. Values that are not a
 class of the scheme are drawn grey, labelled 'not in ...' and listed in the reply, never silently recoloured. The QGIS part is written without a local QGIS: tests/test_land_cover_look_live.py reads every setting back from the real objects in CI, so CI's first run is its first execution."""
+from ._layer_lookup import find_layer
 from ...logger import log_event
 from ...representation import style_looks
 from .registry import register_tool
@@ -28,8 +29,7 @@ _SCHEME_TEXT = {"esa_worldcover": ("ESA WorldCover", "the ESA WorldCover legend"
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _qt_brush(name):

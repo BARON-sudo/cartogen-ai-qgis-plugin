@@ -6,6 +6,8 @@ method cannot handle, and writes the circles to a NEW layer. It never edits the 
 Written without a QGIS install; tests/test_cluster_scan_tool_live.py is its first execution in CI."""
 import math
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from . import _kulldorff as kd
 from ._layer_checks import require_valid_layer
 from .registry import register_tool
@@ -22,8 +24,7 @@ LIMIT_NOTE = "Large circles are reported as found; a cluster is never allowed to
 
 
 def _find_layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _read(layer, case_field, population_field):
@@ -141,8 +142,8 @@ def _describe(cluster, ids, alpha):
 
 def _write_layer(layer, ids, points, result, name):
     """A new memory polygon layer with one circle per reported cluster. Returns the layer, or a refusal string."""
-    out = QgsVectorLayer(f"Polygon?crs={layer.crs().authid()}&field=cluster:integer&field=centre_id:integer&field=areas:integer&field=radius:double&field=cases:integer&field=expected:double"
-                         "&field=rel_risk:double&field=llr:double&field=p_value:double&field=significant:string", name, "memory")
+    out = with_crs(QgsVectorLayer(f"Polygon?crs={layer.crs().authid()}&field=cluster:integer&field=centre_id:integer&field=areas:integer&field=radius:double&field=cases:integer&field=expected:double"
+                         "&field=rel_risk:double&field=llr:double&field=p_value:double&field=significant:string", name, "memory"), layer.crs())
     try:
         require_valid_layer(out)
     except ValueError as e:

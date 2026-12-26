@@ -7,6 +7,8 @@ import math
 import os
 import re
 import tempfile
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from .registry import register_tool
 from ._paths import resolve_output_path
@@ -63,10 +65,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _norm_path(path):
@@ -750,8 +749,8 @@ def _zonal_stats_into_layer(raster, polygon_layer):
     from ... import _background_processing as _bg
     from ._edit_session import edit_command
 
-    scratch = QgsVectorLayer(f"{QgsWkbTypes.displayString(polygon_layer.wkbType()) or 'Polygon'}?crs={polygon_layer.crs().authid()}"
-                             "&field=src_fid:integer", "zonal_input", "memory")
+    scratch = with_crs(QgsVectorLayer(f"{QgsWkbTypes.displayString(polygon_layer.wkbType()) or 'Polygon'}?crs={polygon_layer.crs().authid()}"
+                             "&field=src_fid:integer", "zonal_input", "memory"), polygon_layer.crs())
     require_valid_layer(scratch)
     copies = []
     for feat in _ck.features(polygon_layer, "Raster: reading features"):
@@ -1677,7 +1676,7 @@ def _add_exposure_layer(vector, zones, keys, layer_name):
             while project.mapLayersByName(f"{name} ({n})"):
                 n += 1
             name = f"{name} ({n})"
-        layer = QgsVectorLayer(f"Polygon?crs={vector.crs().authid()}", name, "memory")
+        layer = with_crs(QgsVectorLayer(f"Polygon?crs={vector.crs().authid()}", name, "memory"), vector.crs())
         require_valid_layer(layer)
         provider = layer.dataProvider()
         provider.addAttributes([QgsField("zone", QMetaType.Type.QString), QgsField("feature_id", QMetaType.Type.LongLong),
@@ -1735,7 +1734,7 @@ def _zonal_sums_detached(raster, polygon_layer):
     sum_flag = getattr(stat_enum, "Sum", None)
     if sum_flag is None or polygon_layer is None or polygon_layer.featureCount() == 0:
         return None
-    scratch = QgsVectorLayer(f"Polygon?crs={polygon_layer.crs().authid()}", "zonal_scratch", "memory")
+    scratch = with_crs(QgsVectorLayer(f"Polygon?crs={polygon_layer.crs().authid()}", "zonal_scratch", "memory"), polygon_layer.crs())
     if not scratch.isValid():
         return None
     original_ids, copies = [], []

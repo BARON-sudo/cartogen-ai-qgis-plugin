@@ -17,6 +17,8 @@ import math
 import os
 import tempfile
 
+from ._layer_lookup import find_layer
+from ._memory_layer import with_crs
 from ... import _chunked as _ck
 from ._paths import safe_file_stem, unique_path
 from .registry import register_tool
@@ -181,8 +183,7 @@ def to_geojson(features):
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 def _transform(src, dst):
@@ -250,7 +251,7 @@ def _point_counts(cells_metric, points_layer, metric):
 def _raster_sums(cells_metric, raster_layer, metric):
     """Sum of a raster over each cell through native:zonalstatisticsfb. Returns a list, or raises."""
     import processing
-    zones = QgsVectorLayer(f"Polygon?crs={metric.authid()}&field=i:integer", "zones", "memory")
+    zones = with_crs(QgsVectorLayer(f"Polygon?crs={metric.authid()}&field=i:integer", "zones", "memory"), metric)
     require_valid_layer(zones)
     feats = []
     for i, g in enumerate(cells_metric):

@@ -17,6 +17,7 @@ areas above their ceiling. No rate, price or coefficient is ever supplied by thi
 Areas are identified by feature id, so duplicate names cannot merge two areas. Pure logic is unit tested offline; the layer work needs
 QGIS (tests/test_allocation_tools_live.py, written without a local QGIS).
 """
+from ._layer_lookup import find_layer
 from ... import _background_processing as _bg
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -160,8 +161,7 @@ def weight_for(need, population, exponent=1.0, exclude_below=None, use_populatio
 # ---------------------------------------------------------------- QGIS --
 
 def _layer(name):
-    layers = QgsProject.instance().mapLayersByName(name)
-    return layers[0] if layers else None
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(

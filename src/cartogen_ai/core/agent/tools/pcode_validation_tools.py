@@ -9,6 +9,7 @@ what's deliberately not addressed (temporal validity, retired-P-code
 reuse).
 """
 
+from ._layer_lookup import find_layer
 from .registry import register_tool
 from ...validators import pcode_validation as _pv
 
@@ -22,10 +23,7 @@ except ImportError:
 def _find_layer_by_name(name):
     if not QGIS_AVAILABLE:
         return None
-    layers = QgsProject.instance().mapLayersByName(name)
-    if not layers:
-        return None
-    return layers[0]
+    return find_layer(name, QgsProject.instance())   # R10: an ID wins; a name two layers share is refused
 
 
 @register_tool(
