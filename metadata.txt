@@ -8,7 +8,7 @@ name=Cartogen AI
 qgisMinimumVersion=4.2
 qgisMaximumVersion=4.99
 description=AI assistant for QGIS, built for humanitarian aid operations: describe a task in plain language and it plans, runs and shows every step.
-version=1.20.0
+version=1.20.1
 author=Alaa Alshoubaki
 email=cartogenai@gmail.com
 
@@ -34,7 +34,13 @@ license=GNU GPL v2
 hasProcessingProvider=yes
 # Declares Qt 6 support for QGIS 4 plugin managers that read this key; managers that do not know it ignore it (added by the rc28 self-audit; confirm against the directory page after the next upload).
 supportsQt6=True
-changelog=v1.20.0 (2026-12-24):
+changelog=v1.20.1 (prepared 2026-12-26, released after the Windows hand test):
+    Patch release for three serious bugs in 1.20.0. No breaking changes -- requires QGIS 4.2+.
+    - Downloaded layers keep their file: a GeoJSON, GeoPackage, GeoTIFF or zip loaded from a web address, and the OpenStreetMap, boundary, building-footprint and HDX downloads, now read a copy kept in the project's data/00_raw/downloads folder. In 1.20.0 the layer read a temporary file that was deleted, so it could draw nothing after a restart.
+    - The WorldPop population raster survives the lookup cache: the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
+    - Print layouts show the whole area: the main map is zoomed to its area after its frame has its final size, and checked; a map that would still leave part of the area out now fails instead of reporting success.
+    - Verification: offline tests and the QGIS 4.2.2 and 4.4.0 live tests in CI. Hand test in desktop QGIS on Windows (row C45) before release.
+    v1.20.0 (2026-12-24):
     Stable release 1.20.0. No breaking changes -- requires QGIS 4.2+. Built first for humanitarian aid operations, and the sum of the 1.20.0 release candidates 1 to 26 since 1.18.5, the last published release: flood, engineering and hydrology tools (screening models, never opened in HEC-RAS), OCHA, HDX, Copernicus emergency mapping and security data finders, reports and maps that state where their data came from, audit fixes so nothing is undone or overwritten without your confirmation, and many fixes from the smoke runs and the Windows crisis runs.
     - Built for humanitarian aid operations: Humanitarian work is what this plugin is built for: rapid crisis and base mapping (boundaries and P-codes, OpenStreetMap, building footprints, satellite scenes, damage exposure), assessments and field data (sampling frames, population exposure, survey indicators), logistics and access (service areas, hubs, routes, critical links), severity and needs mapping in the JIAF style, and situation-report layouts with legend, sources and a handling note. Every step is shown and every figure carries its source, so a result can be checked before it goes into a report or a funding decision.
     - Reports and maps say where their data came from: A source check now prints a Data source line, or says plainly that no source record is stored. Report footers hold all their lines and end on the page, a long layout title shrinks to fit its title bar, the scale bar is sized from the map scale, and layout pages render without a screen.
