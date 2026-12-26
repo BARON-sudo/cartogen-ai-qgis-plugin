@@ -27,4 +27,4 @@ graph between requests (profiling report item 3, a separate change).
 - Not checked: a real road network (the Jordan extract), Windows, the 1.20 hand-test rows.
 
 ## Status log
-- 2026-12-26: written and tested as above on the branch; not pushed by the cloud session (no push access); waiting on the owner's review.
+- 2026-12-26: written and tested as above; pushed to the branch on the owner's go-ahead. No PR. Waiting on the owner's review and a run on a real road network.
