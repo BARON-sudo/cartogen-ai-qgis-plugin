@@ -477,53 +477,6 @@ class TestDeriveBubbleColorsBrandAccent(unittest.TestCase):
         self.assertEqual(colors["user_bg"], expected_bg)
 
 
-class TestRenderSafetyGateHtml(unittest.TestCase):
-    """Broadsheet redesign Phase 2 -- the inline destructive-action confirmation card
-    (mockup state 1f) that replaces the model's own plain-text safety-gate prose as the
-    actual actionable UI element."""
-
-    def setUp(self):
-        from cartogen_ai.core.ui.chat_formatting import render_safety_gate_html
-        self.render = render_safety_gate_html
-        self.colors = derive_bubble_colors(None)
-        self.task = {
-            "id": "4",
-            "rationale": "Maps categorical alert_level to a numeric severity scale.",
-            "code_snippet": "CASE WHEN alert_level = 'Red' THEN 3 ELSE 0 END",
-            "pending_tool": "field_calculator",
-            "pending_args": {"layer_name": "GDACS Disaster Alerts - Yemen", "new_field": "severity"},
-        }
-
-    def test_confirm_and_cancel_links_carry_the_task_id(self):
-        html = self.render(self.task, self.colors)
-        self.assertIn('href="cartogen://confirm/4"', html)
-        self.assertIn('href="cartogen://cancel/4"', html)
-
-    def test_layer_and_field_summary_are_shown(self):
-        html = self.render(self.task, self.colors)
-        self.assertIn("GDACS Disaster Alerts - Yemen", html)
-        self.assertIn("severity", html)
-
-    def test_rationale_and_code_snippet_are_shown_and_escaped(self):
-        task = dict(self.task)
-        task["rationale"] = "Mutates <the> table"
-        html = self.render(task, self.colors)
-        self.assertIn("&lt;the&gt;", html)
-        self.assertNotIn("<the>", html)
-        self.assertIn("CASE WHEN", html)
-
-    def test_missing_pending_args_does_not_raise(self):
-        task = {"id": "1", "rationale": "", "code_snippet": ""}
-        html = self.render(task, self.colors)
-        self.assertIn('href="cartogen://confirm/1"', html)
-
-    def test_uses_the_danger_token_not_a_hardcoded_color(self):
-        colors = dict(self.colors)
-        colors["danger"] = "#123456"
-        html = self.render(self.task, colors)
-        self.assertIn("#123456", html)
-
-
 class TestBuildDockStylesheet(unittest.TestCase):
     def test_combo_boxes_keep_their_drop_down_arrow(self):
         """A QComboBox::drop-down rule with no ::down-arrow image makes Qt stop drawing the arrow (owner, rc3 screenshot 2026-11-24:
@@ -660,24 +613,6 @@ class TestSummarizeToolResult(unittest.TestCase):
 
     def test_non_dict_results_are_stringified(self):
         self.assertEqual(self.f("done"), "done")
-
-    def test_the_cloud_override_card_names_what_it_does(self):
-        from cartogen_ai.core.ui.chat_formatting import render_safety_gate_html
-        card = render_safety_gate_html({"id": "1", "egress_override": True, "pending_args": {}}, {})
-        self.assertIn("Send to cloud once", card)
-        self.assertNotIn("Apply edit", card)
-        self.assertIn("Apply edit", render_safety_gate_html({"id": "2", "pending_args": {}}, {}))
-
-    def test_a_step_that_changes_nothing_says_confirm_not_apply_edit_and_the_card_says_typing_works(self):
-        """LR-2 (row C17): a download card said 'Apply edit'. A non-destructive step reads 'Confirm'; the typed-confirm hint shows on every card except
-        the cloud-data override, which must be clicked (a typed 'confirm' there is refused by design)."""
-        from cartogen_ai.core.ui.chat_formatting import render_safety_gate_html
-        download = render_safety_gate_html({"id": "3", "is_destructive": False, "pending_args": {}}, {})
-        self.assertIn("&nbsp;Confirm</a>", download)
-        self.assertNotIn("Apply edit", download)
-        self.assertIn("type <b>confirm</b>", download)
-        self.assertIn("Apply edit", render_safety_gate_html({"id": "4", "is_destructive": True, "pending_args": {}}, {}))
-        self.assertNotIn("type <b>confirm</b>", render_safety_gate_html({"id": "5", "egress_override": True, "pending_args": {}}, {}))
 
 
 class TestModelTextCannotForgeInternalLinks(unittest.TestCase):

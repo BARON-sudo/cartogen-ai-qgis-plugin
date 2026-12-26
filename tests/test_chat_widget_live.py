@@ -231,7 +231,8 @@ class TestChatWidgetLive(unittest.TestCase):
         dock.header.new_chat_action.trigger()          # History > New chat (UI-04)
         self.assertNotIn("earlier question", self._chat_text(ct))
         self.assertEqual(agent.conversation_history, [])
-        self.assertIn("spatial analysis assistant", self._chat_text(ct))
+        self.assertIsNotNone(ct._welcome, "New chat shows the welcome block again (UI-09)")
+        self.assertEqual(ct._welcome.heading.text(), "What are we mapping?")
         self.assertFalse(ct._awaiting_requirement_reply)
 
     def test_new_chat_is_refused_while_a_request_is_running(self):
@@ -514,16 +515,16 @@ class TestChatWidgetLive(unittest.TestCase):
     # guard, 2026-09-12) is untouched and still runs on every real resize.
 
     def test_welcome_starter_prompt_click_fills_input_box_not_send(self):
-        """Design proposal, 2026-09-16 (Dateline Dock artifact): the welcome message's starter
-        prompts are cartogen://starter/{index} links (render_welcome_html); clicking one must
-        fill the input box for the user to review/edit, never dispatch a turn on its own."""
+        """UI-09: the welcome block's three starter rows are real buttons; pressing one fills the input box for the user to review or
+        edit and never dispatches a turn. An older saved chat's cartogen://starter/{index} link does the same."""
         agent = _FakeAgent(script=[])
         dock = self._make_dock(agent)
         ct = dock.chat_tab_widget
 
-        log = self._chat_text(ct)
-        self.assertIn("Monitor", log)
-        self.assertIn(ct._starter_prompts[0], log)
+        self.assertEqual([r.title.text() for r in ct._welcome.rows], ["Load a map layer", "Analyze an existing layer", "Create a map or report"])
+        QTest.mouseClick(ct._welcome.rows[0], Qt.MouseButton.LeftButton)
+        self.assertEqual(ct.input_edit.toPlainText(), ct._starter_prompts[0])
+        self.assertEqual(agent.client.calls, 0)
 
         ct._on_step_anchor_clicked(QUrl("cartogen://starter/1"))
         self.assertEqual(ct.input_edit.toPlainText(), ct._starter_prompts[1])
@@ -956,7 +957,7 @@ class TestChatWidgetLive(unittest.TestCase):
         self._reply(ct, "Confirm")
 
         self.assertEqual(agent.real_execute_tool_calls, [])
-        self.assertIn("Activity tab", self._chat_text(ct))
+        self.assertIn("Ask again to redo this step", self._chat_text(ct))       # the card's button is off too (UI-10: no action from a stale card)
 
     def test_an_unrelated_message_expires_the_pending_gate_and_is_not_swallowed_by_it(self):
         """Only an exact confirm/cancel-shaped reply resolves the gate. Anything else is a new request: it goes through the
@@ -1017,7 +1018,7 @@ class TestChatWidgetLive(unittest.TestCase):
 
         self.assertEqual(agent.real_execute_tool_calls, [])
         self.assertEqual(agent.task_manager.tasks[0]["status"], "PREVIEW_READY")
-        self.assertIn("Send to cloud once", self._chat_text(ct))
+        self.assertIn("Send to cloud once", self._chat_text(ct))       # the refusal names the card's button
 
     # ------------------------------------------ inline safety-gate card (Phase 2) --
 
@@ -1044,12 +1045,12 @@ class TestChatWidgetLive(unittest.TestCase):
         _pump(until=lambda agent=agent: agent.client.calls >= 1)
         _pump(500)
 
-        log = self._chat_text(ct)
-        self.assertIn("CONFIRMATION REQUIRED", log)
-        self.assertIn("GDACS Disaster Alerts - Yemen", log)
-        html = ct.chat_browser.toHtml()
-        self.assertIn(f'cartogen://confirm/{task["id"]}', html)
-        self.assertIn(f'cartogen://cancel/{task["id"]}', html)
+        # UI-10: a real card widget in the conversation, with an act-named button and Cancel.
+        card = ct.gate_cards.open_cards()[str(task["id"])]
+        self.assertEqual(card.heading.text(), "Confirmation required")
+        self.assertIn("GDACS Disaster Alerts - Yemen", [text.text() for _name, text in card.row_labels])
+        self.assertEqual(card.primary.text(), "Add field")
+        self.assertEqual(card.cancel.text(), "Cancel")
 
     def test_safety_gate_card_confirm_link_click_resolves_directly(self):
         agent = _FakeAgent(script=[])
@@ -1064,12 +1065,15 @@ class TestChatWidgetLive(unittest.TestCase):
         task["pending_args"] = {"layer_name": "X", "new_field": "severity"}
         ct._show_safety_gate_in_chat(agent)
 
-        ct._on_step_anchor_clicked(QUrl(f'cartogen://confirm/{task["id"]}'))
+        card = ct.gate_cards.open_cards()[str(task["id"])]
+        QTest.mouseClick(card.primary, Qt.MouseButton.LeftButton)
 
         self.assertEqual(agent.real_execute_tool_calls,
                           [("field_calculator", task["pending_args"], True)])
         self.assertEqual(agent.client.calls, 0,
-                          "clicking the card's link must never go through the LLM loop")
+                          "pressing the card's button must never go through the LLM loop")
+        self.assertEqual(ct.gate_cards.open_cards(), {}, "the card shrinks to one line in the transcript")
+        self.assertIn("You chose Add field at", self._chat_text(ct))
         self.assertEqual(agent.task_manager.tasks[0]["status"], "DONE")
         self.assertIn("Confirmed & executed", self._chat_text(ct))
 
@@ -1085,10 +1089,9 @@ class TestChatWidgetLive(unittest.TestCase):
         task["pending_tool"] = "load_stac_assets"
         task["pending_args"] = {"assets": ["red", "nir"], "confirmed": True}
         ct._show_safety_gate_in_chat(agent)
-        text = self._chat_text(ct)
-        self.assertIn("Confirm", text)
-        self.assertNotIn("Apply edit", text)
-        self.assertIn("type confirm", text)
+        card = ct.gate_cards.open_cards()[str(task["id"])]
+        self.assertEqual(card.primary.text(), "Download layer")
+        self.assertIn("type confirm", card.footer.text())
         self._reply(ct, "confirm")
         self.assertEqual(agent.real_execute_tool_calls, [("load_stac_assets", {"assets": ["red", "nir"], "confirmed": True}, True)])
         self.assertEqual(agent.client.calls, 0)
@@ -1106,7 +1109,7 @@ class TestChatWidgetLive(unittest.TestCase):
         task["pending_args"] = {"layer_name": "X"}
         ct._show_safety_gate_in_chat(agent)
 
-        ct._on_step_anchor_clicked(QUrl(f'cartogen://cancel/{task["id"]}'))
+        QTest.mouseClick(ct.gate_cards.open_cards()[str(task["id"])].cancel, Qt.MouseButton.LeftButton)
 
         self.assertEqual(agent.real_execute_tool_calls, [])
         self.assertEqual(agent.task_manager.tasks[0]["status"], "FAILED")
@@ -1127,9 +1130,7 @@ class TestChatWidgetLive(unittest.TestCase):
         ct._show_safety_gate_in_chat(agent)
         ct._show_safety_gate_in_chat(agent)
 
-        html = ct.chat_browser.toHtml()
-        self.assertEqual(html.count(f'cartogen://confirm/{task["id"]}'), 1,
-                          "the same still-pending task's card must only be posted once")
+        self.assertEqual(len(ct.gate_cards.open_cards()), 1, "the same still-pending task's card must only be posted once")
 
     def test_attachment_disclosure_note_is_accurate_for_local_ollama(self):
         from qgis.core import QgsSettings
@@ -1174,7 +1175,7 @@ class TestChatWidgetLive(unittest.TestCase):
         task["pending_args"] = {"layer_name": "X"}
         ct._on_live_plan_updated(agent.task_manager.get_plan())
 
-        self.assertIn("needs you", ct.chat_browser.toHtml())
+        self.assertIn("waiting for you", ct.chat_browser.toHtml())          # UI-12: the step row says the confirmation card waits
 
     def test_plan_card_absent_when_no_plan_is_active(self):
         agent = _FakeAgent(script=[])

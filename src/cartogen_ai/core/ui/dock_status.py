@@ -69,22 +69,25 @@ def provider_chip_parts(label, model):
     return provider_short_name(label), str(model or "").strip()
 
 
-def chip_tooltip(label, model, endpoint):
-    """The full 'provider · model · endpoint' line for the chip's tooltip and accessible description. Only the endpoint's scheme and host are
-    shown, never a path or query that could hold a key. Pure."""
+def endpoint_host(endpoint):
+    """'host' or 'host:port' of an endpoint URL, '' when there is none. Never a path or query, which could hold a key. Pure."""
     from urllib.parse import urlparse
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        return ""
+    try:
+        parsed = urlparse(endpoint if "://" in endpoint else "//" + endpoint)
+        host = parsed.hostname or ""
+        return f"{host}:{parsed.port}" if host and parsed.port else host
+    except ValueError:
+        return ""
+
+
+def chip_tooltip(label, model, endpoint):
+    """The full 'provider · model · endpoint' line for the chip's tooltip and accessible description. Pure."""
     parts = [provider_short_name(label)]
     if model:
         parts.append(str(model))
-    host = ""
-    if isinstance(endpoint, str) and endpoint.strip():
-        try:
-            parsed = urlparse(endpoint if "://" in endpoint else "//" + endpoint)
-            host = parsed.hostname or ""
-            if host and parsed.port:
-                host = f"{host}:{parsed.port}"
-        except ValueError:
-            host = ""
+    host = endpoint_host(endpoint)
     if host:
         parts.append(host)
     return " · ".join(parts)

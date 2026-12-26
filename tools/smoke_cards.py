@@ -35,6 +35,7 @@ HUMAN_IDS = {
     "C49-safe-defaults": "it needs QGIS's settings editor and network options, a proxy and a plugin reload, which an agent run in the chat cannot do (PLAN-121)",
     "C50-visual-findings": "it needs Windows display scaling, a QGIS theme change, Narrator and a QGIS restart, which an agent run in the chat cannot do (PLAN-122)",
     "C51-owner-choices": "it needs a confirm-card press, a new chat and the network turned off, which an agent run in the chat cannot do (PLAN-123)",
+    "C53-dock-cards-context": "it needs keyboard focus checks on a card, a Stop pressed during a step and layers set up in two groups (PLAN-125)",
     "C52-dock-header-composer": "it needs Windows display scaling, QGIS theme changes and dragging the panel's edge, which an agent run in the chat cannot do (PLAN-124)",
 }
 SLOW = re.compile(r"overpass|osm|download|geofabrik|worldpop|stac|sentinel|isochrone|service area|large|mirror", re.I)

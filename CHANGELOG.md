@@ -5,6 +5,16 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Unreleased: the rebuilt panel, part 2: the chat and its cards (2026-12-26, PLAN-125, not released)
+
+The second part of the panel rebuild (phase 7), stacked on part 1. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
+
+- **Cards with buttons named for the act:** a step that changes data, or sends protected data to the cloud, stops at a real card with rows taken from the step itself and a button such as Overwrite file, Delete 14 features, Add field or Send to cloud once. Enter never presses it, focus moves to the card so a screen reader reads it, it shows when it expires, and after a press it leaves one line saying what you chose. A newer card cancels the older one and says so.
+- **Short welcome and one-line notices:** an empty chat shows "What are we mapping?", three starters that put a prompt in the box (nothing is sent) and a note on where your data goes. Missing-package notices are one line above the chat with How to fix.
+- **Progress you can trust:** the progress card shows Step 3 of 4 and a bar of finished steps, with icons instead of a spinning character; after Stop it becomes a Stopped card listing what was done before you stopped, with Resume.
+- **Which layers the question uses:** a line under the header names the layers the next question uses, chosen by layer, so two layers with the same name are told apart by their group or file. Removing a layer updates it at once.
+- **Scrolling:** cards scroll with the chat; if you scrolled up, new messages no longer pull you down, and a New messages button takes you to the end.
+
 ## Unreleased: the rebuilt panel, part 1: header and composer (2026-12-26, PLAN-124, not released)
 
 The first part of the panel rebuild (phase 7, the dock UI spec), stacked on the owner's choices below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

@@ -164,12 +164,22 @@ class CartogenAiDockWidget(QDockWidget):
         self.header.statusPressed.connect(lambda: self.open_settings(focus="privacy"))
         main_layout.addWidget(self.header)
         main_layout.addWidget(self._divider())
+        from .context_row import ContextRow
+        self.context_row = ContextRow(self._tokens, container)              # UI-15: which layers the next question uses, by layer ID
+        main_layout.addWidget(self.context_row)
+        main_layout.addWidget(self._divider())
         self._pending_provider = None
+        self.data_status = None
+        from .welcome import NoticeBanner
+        self.notice_banner = NoticeBanner(self._tokens, container)          # UI-09: the notice slot, usually empty
+        main_layout.addWidget(self.notice_banner)
 
         self.chat_tab_widget = ChatTabWidget(dock=self)
         main_layout.addWidget(self.chat_tab_widget)
         self.chat_tab_widget.composer.run.busyChanged.connect(self._on_busy_changed)
         self.header.newChatRequested.connect(self.chat_tab_widget.start_new_chat)
+        self.context_row.changeRequested.connect(self.chat_tab_widget._open_layer_context_picker)
+        self._watch_project_layers()
 
         # Esc anywhere in the dock stops a running task (spec, "Interaction rules and keyboard"); it never takes a QGIS shortcut away.
         self._esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), container)
@@ -179,6 +189,30 @@ class CartogenAiDockWidget(QDockWidget):
         container.setStyleSheet(build_dock_stylesheet(palette))
         self._refresh_header()
         self._apply_layout_mode()
+
+    def _watch_project_layers(self):
+        """The context row follows the project: a layer added, removed or renamed updates it at once, and a removed layer leaves the
+        selection (spec, Context row)."""
+        from qgis.core import QgsProject
+        project = QgsProject.instance()
+        project.layersAdded.connect(self.refresh_context_row)
+        project.layersRemoved.connect(self._on_layers_removed)
+        root = project.layerTreeRoot()
+        if root is not None:
+            root.nameChanged.connect(self.refresh_context_row)
+        self.refresh_context_row()
+
+    def _on_layers_removed(self, layer_ids):
+        selection = self.chat_tab_widget._layer_context_selection
+        for layer_id in layer_ids:
+            selection.pop(layer_id, None)
+        self.refresh_context_row()
+
+    def refresh_context_row(self, *_args):
+        import contextlib
+        from .context_row import project_layers
+        with contextlib.suppress(RuntimeError):          # the panel was closed while QGIS still sent the project signal
+            self.context_row.show_context(project_layers(), self.chat_tab_widget._layer_context_selection)
 
     def _divider(self):
         line = QFrame(self)
@@ -209,6 +243,10 @@ class CartogenAiDockWidget(QDockWidget):
         connected = dock_status.provider_connected(provider, self._has_key(provider), agent is not None)
         status = dock_status.status_for_endpoint(endpoint, egress_gate.read_mode(), connected)
         self.header.set_provider(label, model, endpoint, status, connected)
+        self.data_status = status
+        welcome = getattr(self.chat_tab_widget, "_welcome", None)
+        if welcome is not None:
+            welcome.apply_tokens(self._tokens, status["key"])
         self.chat_tab_widget.composer.run.ready = connected
         self.chat_tab_widget.composer.run.refresh()
 
@@ -228,6 +266,8 @@ class CartogenAiDockWidget(QDockWidget):
         to match the newly-active project's saved history instead of showing
         the previous project's conversation."""
         self.chat_tab_widget.refresh_chat_for_project_change()
+        self.chat_tab_widget._layer_context_selection = {}          # layer ids belong to the project that was open
+        self.refresh_context_row()
 
     @staticmethod
     def provider_model_key(provider):

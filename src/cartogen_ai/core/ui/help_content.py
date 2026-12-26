@@ -133,7 +133,8 @@ def build_help_html(version=None, tool_count=None, task_count=None, section_coun
 
     <h4>Safety</h4>
     <p>Destructive actions (removing a layer, changing attribute values) always require an
-    explicit confirmation — click <b>Apply edit</b> (or <b>Confirm</b>, on a step that only adds files or layers) on the card that appears in the chat, click
+    explicit confirmation — press the card's button, which names the act (for example <b>Overwrite file</b>, <b>Delete 14 features</b> or
+    <b>Download layer</b>), on the card that appears in the chat, click
     <b>Confirm and Apply Edit</b> in that task's inspector (click its row in the plan strip),
     or just reply "Confirm" — the AI cannot apply them on its own.</p>
 

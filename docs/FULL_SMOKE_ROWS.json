@@ -2110,6 +2110,26 @@
    "files": [],
    "pass_if": "every Expect line holds. A cut provider name, a status that says Local for a cloud model, two Stop controls, or a chat message on switching is a Fail.",
    "cost": "one model request, 20 minutes"
+  },
+  {
+   "id": "C53-dock-cards-context",
+   "issue": "S",
+   "session": "C",
+   "title": "The rebuilt chat: cards with named buttons, welcome, context row and Stop",
+   "covers": [
+    "act-named-confirmation-cards",
+    "welcome-block-and-notice-banner",
+    "progress-card-real-steps-and-stopped",
+    "context-row-by-layer-id"
+   ],
+   "needs": "QGIS on Windows with the plugin and a model key; a project with two layers named the same in different groups (for example Jordan ADM1 in groups Boundaries and Old) and a point layer named sites",
+   "starts_from": "New chat (History > New chat). The panel about 360 px wide.",
+   "do": "(1) Look at the empty chat. (2) Press the first starter row. (3) Press Change in the context row, untick Jordan ADM1 (Old), OK. (4) Send: Add a field named score to sites and fill it with 1. (5) On the card, press Tab until the primary button has focus, then press Escape, then Cancel. (6) Send the same again and press the card's primary button. (7) Send: Buffer sites by 1 km, then style the buffer, then make a print map; press Stop while the second step runs. (8) Remove Jordan ADM1 (Boundaries) from the project.",
+   "expect": "(1) a short 'What are we mapping?' block with three rows and a privacy note fits in the upper part of the chat; no long welcome text. (2) its prompt is in the box and nothing is sent. (3) the row reads Jordan ADM1 (Boundaries) and the count. (4) a card with rows Action, Layer, Field and a button named Add field; nothing changed yet. (5) the card stays; Cancel leaves one grey line Cancelled. Nothing was changed. (6) the line You chose Add field at hh:mm and the field is added. (7) the card shows Step 2 of 3 and the Send button reads Stopping until the step ends; then the card reads Stopped with Done before you stopped and Not done. (8) the context row updates at once.",
+   "evidence": "snap('C53'). The empty chat -> results\\screens\\C53-welcome.png; the card of step 4 -> results\\screens\\C53-card.png; the Stopped card -> results\\screens\\C53-stopped.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A starter that sends, a button named Confirm or Apply edit, a card that Enter approves, a Stopped card before the step ended, or the wrong Jordan ADM1 in the row is a Fail.",
+   "cost": "three model requests, 25 minutes"
   }
  ],
  "v2_overrides": {
