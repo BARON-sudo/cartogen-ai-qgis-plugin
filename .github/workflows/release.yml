@@ -92,7 +92,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          grep -v -E "^ultralytics|^#|^$" requirements.txt | xargs -r pip install
+          grep -v -E "^ultralytics|^#|^$" requirements.txt | xargs -r pip install -c constraints.txt
           pip install markdown==3.7
       # Release gate (M0, 2026-10-14): a release is never built from a ref whose offline tests fail. The golden routing tables, the
       # tool-schema snapshot and the size pins all run here, so a regression cannot ride out in a zip.

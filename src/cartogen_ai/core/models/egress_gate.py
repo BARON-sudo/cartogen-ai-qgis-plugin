@@ -419,7 +419,8 @@ def _read_setting(key, default, type_=None, on_unreadable=None):
 
 def read_mode() -> str:
     """The configured mode: WARN if unset inside QGIS (a fresh profile; owner decision 2026-12-19 after the external audit of 1.20.0, which found
-    "Off" the default), ENFORCE if QGIS cannot read its settings (blocks rather than guesses), OFF for an unknown value or when QGIS is not there.
+    "Off" the default), ENFORCE if QGIS cannot read its settings or holds a value that is not a mode (blocks rather than guesses; R29), OFF when
+    QGIS is not there.
     Warn only speaks up when a layer tagged RESTRICTED or SENSITIVE is about to go to a cloud provider; untagged layers behave as before. A profile that
     saved "Off" in Settings keeps it. Not seen on a real QGIS failure; offline test only."""
     from ...infrastructure.settings_keys import SETTINGS_EGRESS_GATE_MODE
@@ -429,7 +430,15 @@ def read_mode() -> str:
     except ImportError:
         unset_default = MODE_OFF
     value = _read_setting(SETTINGS_EGRESS_GATE_MODE, unset_default, on_unreadable=MODE_ENFORCE)
-    return value if value in MODES else MODE_OFF
+    if value in MODES:
+        return value
+    # R29 (task list phase 5, register A08): a stored value that is not a known mode (a typo in a deployed profile, a value from a newer build)
+    # read as Off, the loosest mode. Inside QGIS it now reads as Block, like an unreadable setting; outside QGIS there is nothing to protect.
+    if unset_default == MODE_OFF:
+        return MODE_OFF
+    from ..logger import log_event
+    log_event("egress_setting_invalid", status="enforce")
+    return MODE_ENFORCE
 
 
 def read_strict() -> bool:

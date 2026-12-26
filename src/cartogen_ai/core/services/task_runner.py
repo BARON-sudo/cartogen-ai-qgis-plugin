@@ -3,6 +3,7 @@ Native QgsTask / Async Runner for Cartogen AI.
 Executes non-blocking background LLM requests while keeping the QGIS GUI fully responsive.
 """
 
+import contextlib
 import time
 from ..agent import project_session
 from ..agent.tools._qgis_enum_compat import resolve_qgis_enum
@@ -41,6 +42,7 @@ class AgentQgsTask(QgsTask):
         self.response = None
         self.error = None
         self._plugin_epoch = project_session.plugin_epoch()
+        _LIVE_TASKS.add(self)          # R34: unload can cancel and wait for it (shutdown below)
 
     def run(self):
         """Executes in background worker thread."""
@@ -95,6 +97,7 @@ class AgentQgsTask(QgsTask):
 
     def finished(self, result):
         """Executes on the main Qt GUI thread when background processing finishes."""
+        _LIVE_TASKS.discard(self)
         log_event("agent_task_finished", tag="TaskRunner", status="ok" if result else "failed")
         if project_session.plugin_retired(self._plugin_epoch):
             # The plugin was unloaded while this ran (#167): the widgets on_complete touches are already destroyed.
@@ -124,6 +127,39 @@ class AgentQgsTask(QgsTask):
 
 
 _INVOKER = {"obj": None}   # holder rather than a global (ruff PLW0603)
+# R34: agent tasks that have started and not yet finished. A plain set: finished() removes each, and shutdown() empties it on unload.
+_LIVE_TASKS: set = set()
+
+
+def _agent_task_done(task):
+    try:
+        from qgis.core import QgsTask
+        return task.status() in (QgsTask.TaskStatus.Complete, QgsTask.TaskStatus.Terminated)
+    except Exception as exc:
+        log_event("swallowed_exception", tag="TaskRunner", tool="_agent_task_done", error_class=type(exc).__name__, error=True)
+        return True                    # cannot tell: do not hold unload for it
+
+
+def shutdown(wait_s=3.0, is_done=None):
+    """R34 (task list phase 5, register N26/N27), called on unload: cancels every running agent task (its loop stops before the next model call
+    or tool step), waits up to `wait_s` for them to finish, and deletes the main-thread invoker so no Qt object of the plugin outlives it.
+    Returns how many tasks were still running after the wait."""
+    from .._background_processing import _wait_until
+    check = is_done or _agent_task_done
+    tasks = list(_LIVE_TASKS)
+    for task in tasks:
+        with contextlib.suppress(Exception):
+            task.cancel()
+    _wait_until(lambda: all(check(t) for t in tasks), wait_s)
+    left = sum(1 for t in tasks if not check(t))
+    _LIVE_TASKS.clear()
+    invoker = _INVOKER["obj"]
+    _INVOKER["obj"] = None
+    if invoker is not None:
+        with contextlib.suppress(Exception):
+            invoker.deleteLater()
+    log_event("agent_tasks_shutdown", tag="TaskRunner", status="clean" if not left else "still_running", count=left)
+    return left
 
 
 def _get_main_thread_invoker():

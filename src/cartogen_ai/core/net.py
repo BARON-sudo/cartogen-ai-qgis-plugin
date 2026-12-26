@@ -741,6 +741,29 @@ def proxy_in_use():
     return False
 
 
+class ProxyPolicyRequiredError(OSError):
+    """R30: a model-named URL while a proxy is in use and no one has confirmed the proxy's policy."""
+
+
+PROXY_POLICY_REFUSAL = ("This address was named by the assistant, and requests go through a proxy here, so Cartogen cannot check which "
+                        "machine the proxy reaches. It is refused until an administrator confirms in Settings > Privacy that the proxy "
+                        "blocks internal addresses. Download the file yourself and add it from disk, or ask for a built-in data source.")
+
+
+def proxy_policy_approved():
+    """True when the profile records that the proxy refuses internal addresses (SETTINGS_PROXY_BLOCKS_INTERNAL). Unset, unreadable or outside
+    QGIS: False (fail closed)."""
+    try:
+        from qgis.core import QgsSettings
+
+        from ..infrastructure.settings_keys import SETTINGS_PROXY_BLOCKS_INTERNAL
+        return str(QgsSettings().value(SETTINGS_PROXY_BLOCKS_INTERNAL, False)).lower() in ("true", "1")
+    except Exception as exc:  # unreadable or outside QGIS: "not approved"
+        from .logger import log_event
+        log_event("swallowed_exception", tag="Net", tool="proxy_policy_approved", error_class=type(exc).__name__, error=True)
+        return False
+
+
 def _pinned_open_once(req, timeout):
     """One streaming GET hop through the pinned transport, redirects NOT followed (same contract as _stream_open_once)."""
     opener = urllib.request.build_opener(_NoRedirect(), _PinnedHTTPHandler(), _PinnedHTTPSHandler(), urllib.request.ProxyHandler({}))
@@ -766,7 +789,13 @@ def stream_following(request, timeout=30, check_url=None, pin_addresses=False):
     (check, then the QGIS stack) is kept."""
     from urllib.parse import urljoin
     req = _as_request(request)
-    pinned = bool(pin_addresses) and not proxy_in_use()
+    behind_proxy = bool(pin_addresses) and proxy_in_use()
+    if behind_proxy and not proxy_policy_approved():
+        # R30: the pin cannot apply behind a proxy, and without a confirmed proxy policy nothing else stops a model-named internal address.
+        from .logger import log_event
+        log_event("proxy_policy_refused", tag="Net", status="refused")
+        raise ProxyPolicyRequiredError(PROXY_POLICY_REFUSAL)
+    pinned = bool(pin_addresses) and not behind_proxy
     for hop in range(_MAX_REDIRECTS + 1):
         resp = _pinned_open_once(req, timeout) if pinned else _stream_open_once(req, timeout, qgis=(hop == 0), qgis_fallback=(hop > 0))
         if resp.status not in _REDIRECT_STATUSES:

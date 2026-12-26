@@ -116,6 +116,34 @@ def release_finished_abandoned(is_done=None):
     return released
 
 
+def _wait_until(done, wait_s, poll_s=0.05):
+    """Processes Qt events until `done()` is true or `wait_s` passes; returns done(). The task manager reports a finished task through
+    queued signals, so the wait has to let events run."""
+    deadline = time.monotonic() + max(0.0, wait_s)
+    while not done() and time.monotonic() < deadline:
+        with contextlib.suppress(Exception):
+            QCoreApplication.processEvents()
+        time.sleep(poll_s)
+    return done()
+
+
+def shutdown(wait_s=3.0, is_done=None):
+    """R34 (task list phase 5, register N26/N27), called on unload: asks every abandoned analysis to stop (feedback and task), waits up to
+    `wait_s` for each to finish, then releases the finished ones. Returns how many are still running; those stay referenced, because
+    destroying their objects under a live worker thread crashes QGIS, and the count is logged so a slow algorithm is visible."""
+    check = is_done or _task_is_done
+    for entry in _ABANDONED:
+        with contextlib.suppress(Exception):
+            entry[2].cancel()          # feedback
+        with contextlib.suppress(Exception):
+            entry[0].cancel()          # task
+    _wait_until(lambda: all(check(entry[0]) for entry in _ABANDONED), wait_s)
+    release_finished_abandoned(check)
+    left = len(_ABANDONED)
+    log_event("background_shutdown", tag="Tools", status="clean" if not left else "still_running", count=left)
+    return left
+
+
 def _abandon(entry):
     """Keep `entry` alive until its task finishes, then let it go (also swept on every later run)."""
     _ABANDONED.append(entry)

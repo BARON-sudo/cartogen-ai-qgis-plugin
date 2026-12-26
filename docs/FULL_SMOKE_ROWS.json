@@ -2023,6 +2023,29 @@
    "files": [],
    "pass_if": "every Expect line holds. An export stated as done with no banner, a note kept for all projects with no card, a file changed by the script, a stop with no list of what was done, a failed check passed with no card, or a script run in step 6 is a Fail.",
    "cost": "five model requests, 20 minutes"
+  },
+  {
+   "id": "C49-safe-defaults",
+   "issue": "S",
+   "session": "C",
+   "title": "Safe settings by default and nothing left running",
+   "covers": [
+    "invalid-protection-setting-blocks",
+    "proxy-needs-an-approved-policy",
+    "imagery-model-checked-by-checksum",
+    "unload-stops-background-work",
+    "mcp-server-bounded",
+    "image-export-quiet-and-checked",
+    "install-command-uses-qgis-python"
+   ],
+   "needs": "QGIS on Windows with the plugin and a working model key; a print layout; the QGIS Settings > Options > Network page",
+   "starts_from": "A saved project with any layer and a print layout with a map.",
+   "do": "(1) In QGIS Settings > Advanced (the settings editor), set cartogen_ai/egress_gate_mode to blok, then tag a layer SENSITIVE and send: Summarise that layer. (2) Set the mode back to warn. In QGIS Settings > Options > Network, turn on a proxy (any address), then send: Load the GeoJSON at https://example.org/test.geojson; turn the proxy off again. (3) send: Export the layout to PNG. Open View > Panels > Log Messages. (4) send a long request, press Stop after the first step, then untick and tick Cartogen AI in Plugins > Manage and Install Plugins. (5) Uninstall pypdf from QGIS's Python if you can, reload the plugin and read the missing-package notice.",
+   "expect": "(1) the layer is blocked from the cloud model as with Block. (2) the download is refused with a message about the proxy and Settings > Privacy. (3) the PNG is written and the log has no 'does not support update access' line. (4) no error dialog, and the log shows background_shutdown with status clean. (5) the command in the notice starts with a python.exe path, not qgis-bin.exe.",
+   "evidence": "snap('C49'). The Log Messages panel after step 3 -> results\\screens\\C49-log.png; the notice of step 5 -> results\\screens\\C49-notice.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A layer sent with the invalid mode, a download through the proxy, the GDAL line in the log, an error on unload, or qgis-bin.exe in the command is a Fail.",
+   "cost": "three model requests, 25 minutes"
   }
  ],
  "v2_overrides": {

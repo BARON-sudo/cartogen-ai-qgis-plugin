@@ -626,7 +626,10 @@ def _export_layout(layout, output_path, dpi):
     elif ext in (".png", ".jpg", ".jpeg"):
         image_settings = QgsLayoutExporter.ImageExportSettings()
         image_settings.dpi = dpi
-        result = exporter.exportToImage(output_path, image_settings)
+        from ._image_export import export_image
+        result, problem = export_image(exporter, output_path, image_settings)        # R33
+        if result == QgsLayoutExporter.ExportResult.Success and problem:
+            return {"error": f"Export to '{output_path}' failed: {problem}."}
     else:
         return {"error": f"Unsupported output_path extension '{ext}' -- use .pdf, .png, .jpg, or .jpeg."}
     if result != QgsLayoutExporter.ExportResult.Success:
@@ -1525,7 +1528,10 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
                 if output_format == "pdf":
                     result = exporter.exportToPdf(out_path, settings)
                 else:
-                    result = exporter.exportToImage(out_path, settings)
+                    from ._image_export import export_image
+                    result, problem = export_image(exporter, out_path, settings)        # R33
+                    if result == QgsLayoutExporter.ExportResult.Success and problem:
+                        return {"error": f"Atlas export failed on feature '{raw_name}': {problem}."}
                 if result != QgsLayoutExporter.ExportResult.Success:
                     return {"error": f"Atlas export failed on feature '{raw_name}' (QgsLayoutExporter result code {result})."}
                 output_files.append(out_path)

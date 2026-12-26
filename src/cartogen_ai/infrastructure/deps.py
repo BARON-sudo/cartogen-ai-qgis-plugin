@@ -43,6 +43,31 @@ REQUIRED_PACKAGES = {
 # actually needed.
 
 
+def qgis_python(executable=None, prefix=None, exists=None):
+    """The Python interpreter of this QGIS install, for an install command a person can paste (R37, task list phase 5; register A14, B7).
+
+    Inside QGIS `sys.executable` is often QGIS itself (qgis-bin.exe on Windows, the QGIS app binary on macOS), so "qgis-bin.exe -m pip" did
+    nothing useful. The interpreter is looked for next to the running Python (sys.prefix: python.exe on Windows, bin/python3 elsewhere);
+    when none is found the command says plain "python" (Windows) or "python3". Pure apart from the file checks; arguments are for tests."""
+    import os
+    executable = executable if executable is not None else sys.executable
+    prefix = prefix if prefix is not None else sys.prefix
+    exists = exists or os.path.isfile
+    windows = "\\" in str(executable) or str(executable).lower().endswith(".exe")
+    name = os.path.basename(str(executable).replace("\\", "/")).lower()
+    if name.startswith("python"):
+        return executable
+    if windows:
+        candidates = [prefix + "\\python.exe", prefix + "\\python3.exe"]
+    else:
+        base = str(prefix).rstrip("/")
+        candidates = [base + "/bin/python3", base + "/bin/python"]     # "/" joined by hand: os.path.join would use "\\" when this runs on Windows
+    for path in candidates:
+        if exists(path):
+            return path
+    return "python" if windows else "python3"
+
+
 def verify_dependencies() -> dict:
     """Verifies presence of optional and required third-party Python packages."""
     status = {}
@@ -60,7 +85,7 @@ def verify_dependencies() -> dict:
         "all_installed": len(missing) == 0,
         "status": status,
         "missing_packages": missing,
-        "install_command": f"{sys.executable} -m pip install {' '.join(missing)}" if missing else "",
+        "install_command": f"{qgis_python()} -m pip install {' '.join(missing)}" if missing else "",
     }
 
 

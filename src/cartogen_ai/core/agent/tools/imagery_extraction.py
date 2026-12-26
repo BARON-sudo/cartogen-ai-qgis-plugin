@@ -29,6 +29,7 @@ from ._memory_layer import with_crs
 from .registry import register_tool
 from ... import net as _net
 import contextlib
+from ...logger import log_event
 from ...net import build_request as _net_build_request
 from ._layer_checks import require_valid_layer
 
@@ -70,6 +71,30 @@ def describe_model_failure(exc):
 
 _CHECKPOINT_MIN_BYTES = 5 * 1024 * 1024
 
+# R31 (task list phase 5, register A11): the checkpoint is a pickled PyTorch file, so loading a substituted one runs its code. Only a file of
+# exactly this size and SHA-256 is accepted, wherever it came from (our download, ultralytics' own downloader, or a file already in the
+# weights folder). Measured 2026-12-26 on FastSAM-s.pt from both the v8.3.0 and v8.2.0 releases of ultralytics/assets (identical files).
+_CHECKPOINTS = {"FastSAM-s.pt": (23_851_578, "c9f78716a81c7aff0d608ccc73e1b82ab3aaad86005049f6a92106a0be6d0844")}  # pragma: allowlist secret (a public file checksum)
+CHECKPOINT_MISMATCH = ("The FastSAM model file did not match the published checksum, so it was not used and was removed. Try again; if it "
+                       "keeps happening, the download is being changed on its way to you.")
+
+
+def checkpoint_matches(path, name):
+    """True when `path` has the pinned size and SHA-256 for `name`. A name with no pinned value never matches (fail closed). Pure apart from
+    reading the file."""
+    import hashlib
+    expected = _CHECKPOINTS.get(name)
+    if expected is None or not os.path.isfile(path):
+        return False
+    size, digest = expected
+    if os.path.getsize(path) != size:
+        return False
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest() == digest
+
 
 _CHECKPOINT_URLS = ("https://github.com/ultralytics/assets/releases/download/v8.3.0/{name}",
                     "https://github.com/ultralytics/assets/releases/download/v8.2.0/{name}")
@@ -97,6 +122,8 @@ def download_checkpoint(name, dest_dir, opener=None, urls=_CHECKPOINT_URLS, min_
                     fh.write(chunk)
             if os.path.getsize(tmp) < min_bytes:
                 raise RuntimeError(f"download incomplete ({os.path.getsize(tmp)} bytes)")
+            if name in _CHECKPOINTS and not checkpoint_matches(tmp, name):
+                raise RuntimeError(CHECKPOINT_MISMATCH)        # R31: never renamed into the cache
             os.replace(tmp, final)
             return final
         except Exception as e:
@@ -122,8 +149,12 @@ def ensure_checkpoint(name="FastSAM-s.pt"):
     last_error = None
     weights_dir = str(SETTINGS.get("weights_dir") or "")
     target = os.path.join(weights_dir, name) if weights_dir else None
-    if target and os.path.isfile(target) and os.path.getsize(target) >= _CHECKPOINT_MIN_BYTES:
-        return {"success": True, "path": target}
+    if target and os.path.isfile(target):
+        if checkpoint_matches(target, name):
+            return {"success": True, "path": target}
+        with contextlib.suppress(OSError):
+            os.remove(target)                    # R31: a cached file that is not the published one is never loaded
+        log_event("checkpoint_rejected", tag="Tools", status="cached_mismatch")
     if weights_dir:
         try:
             return {"success": True, "path": download_checkpoint(name, weights_dir)}
@@ -133,7 +164,11 @@ def ensure_checkpoint(name="FastSAM-s.pt"):
         try:
             path = attempt_download_asset(name)
             if path and os.path.exists(str(path)):
-                return {"success": True, "path": str(path)}
+                if checkpoint_matches(str(path), name):
+                    return {"success": True, "path": str(path)}
+                with contextlib.suppress(OSError):
+                    os.remove(str(path))         # R31: ultralytics' own download is held to the same checksum
+                return {"error": CHECKPOINT_MISMATCH}
             last_error = RuntimeError("download finished but the file is missing")
         except Exception as e:
             last_error = e
@@ -358,6 +393,9 @@ def extract_features_from_imagery(raster_layer, output_layer_name=None, min_area
     # imagery is often >8-bit or has more than 3 bands) -- gdal.Translate
     # handles the type/band-count conversion in one step, reusing GDAL's
     # own conversion rather than hand-rolling one.
+    if not (model_path and checkpoint_matches(model_path, "FastSAM-s.pt")):
+        # R31: never let ultralytics fetch or load a checkpoint that was not checked (the network phase hands over a checked path).
+        return {"error": CHECKPOINT_MISMATCH if model_path else "The FastSAM model file is not ready; run the extraction again to download it."}
     png_path = _temp_path(".png")
     export_error = _export_png(ds, png_path)
     if export_error:

@@ -923,8 +923,10 @@ class TestNewTools(unittest.TestCase):
             return None
 
         vt._is_safe_url = fake_is_safe_url
+        import cartogen_ai.core.net as _net_mod
         try:
-            with self.assertRaises(urllib.error.URLError):
+            # PLAN-121 (R30): a machine with a proxy refuses model-named URLs unless the proxy policy is approved; this test is about the redirect.
+            with patch.object(_net_mod, "proxy_policy_approved", return_value=True), self.assertRaises(urllib.error.URLError):
                 vt._prefetch_url_to_temp(f"http://127.0.0.1:{srv.server_address[1]}/start")
         finally:
             vt._is_safe_url = original_is_safe_url
