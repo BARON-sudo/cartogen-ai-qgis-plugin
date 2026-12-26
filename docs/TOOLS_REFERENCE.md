@@ -1191,7 +1191,7 @@ Set a task to PREVIEW_READY state before applying destructive spatial edits.
 
 ### `store_global_memory` _(task-management)_
 
-Store persistent global preference/note across sessions.
+Store a note for ALL projects on this computer. Only when the person asked you to remember something for every project. The app shows them the note and stores it only after they press Confirm.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

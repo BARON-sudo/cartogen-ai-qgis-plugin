@@ -112,6 +112,8 @@ TWO_PHASE_TOOLS = frozenset({
     "fetch_usgs_earthquakes", "fetch_ucdp_conflict_events", "find_incident_reports", "generate_situation_dashboard",
     "ingest_osm_features", "extract_features_from_imagery", "load_stac_assets",
 })
+# R28: every tool that brings data in from the network; their results are marked as third-party text (response_guard.mark_external_text).
+DOWNLOAD_TOOLS = NETWORK_ONLY_TOOLS | TWO_PHASE_TOOLS
 
 
 MAX_HISTORY_MESSAGES = 10
@@ -137,12 +139,49 @@ EMPTY_ANSWER_NUDGE = ("You have not written an answer yet. Using the tool result
 # leave its text alone -- this is a deliberately loose check (a false negative
 # here just means no correction gets appended, not a wrong one).
 FAILURE_ACK_KEYWORDS = (
-    "error", "fail", "unable", "couldn't", "could not", "issue", "problem",
+    "error", "fail", "unable", "couldn't", "could not",
     "wasn't able", "was not able", "did not", "didn't",
-    # a reply that says a request was refused, blocked or is waiting on a confirmation HAS acknowledged it; without these the backstop appended "an error that isn't reflected above"
+    # a reply that says a request was refused or blocked HAS acknowledged it; without these the backstop appended "an error that isn't reflected above"
     # to correct refusals (2026-11-20 live run, rows C25, C26, E1, E5)
-    "refus", "cannot", "can't", "blocked", "not ready", "declin", "rejected", "pending",
+    "refus", "cannot", "can't", "blocked", "not ready", "declin", "rejected",
 )
+# R23 (merged register N16): "issue", "problem" and "pending" were acknowledgement words too, so any reply that said "no issues" or "one step
+# is pending" hid every failed call of the turn. They are no longer enough on their own.
+
+
+def with_done_so_far(text, guard):
+    """R25 (task list phase 4): `text` plus the "Done so far" and "Failed" lines of this turn, when any tool ran. Before, only the loop guard's
+    own stops and the round cap said what was done; Stop and an API error after five tools ran said only "[API error] ...". Pure."""
+    if guard is None:
+        return text
+    done = list(dict.fromkeys(getattr(guard, "done", []) or []))
+    failed = list(getattr(guard, "failed", []) or [])
+    if not done and not failed:
+        return text
+    lines = [text, "Done so far: " + (", ".join(f"`{n}`" for n in done[:12]) + (" ..." if len(done) > 12 else "") if done else "nothing completed.")]
+    if failed:
+        lines.append("Failed: " + "; ".join(f"`{n}`" + (f" ({e})" if e else "") for n, e in failed[-3:]))
+    lines.append("The request is NOT complete.")
+    return "\n".join(lines)
+
+
+# R26: what the person reads when the model's answer itself was cut off at the provider's length limit.
+CUT_OFF_ANSWER_NOTE = "[Reply cut off] The model's answer reached its length limit and ends mid-way; ask for a shorter answer or the rest."
+CUT_OFF_CALL_NUDGE = ("Your last reply was cut off at the length limit before it finished, so its tool call was NOT run. Send it again in a "
+                      "shorter form (fewer items in one call, or split the work into several calls).")
+
+
+class ToolLogEntry(tuple):
+    """(name, failed, problem) as every reader unpacks it, plus `args_key`: the call's arguments, so a later success of the SAME call (not just the
+    same tool on other arguments) is what resolves a failure (R23)."""
+
+    def __new__(cls, name, failed, problem, args=None):
+        entry = super().__new__(cls, (name, failed, problem))
+        try:
+            entry.args_key = json.dumps(json.loads(args) if isinstance(args, str) else args, sort_keys=True, default=str)
+        except (TypeError, ValueError):
+            entry.args_key = str(args)
+        return entry
 # A plan+search+geocode+create_plan/update_task bookkeeping sequence for a
 # realistic multi-step request can plausibly run 12-15 tool calls even with
 # add_point_layer batching multi-location adds into one call (e.g. plan, search,
@@ -228,9 +267,11 @@ MAX_FULL_TOOL_RESULTS_PER_TURN = 8
 # it in full for every subsequent iteration of the same turn is pure waste. See
 # _compact_old_tool_results's own updated comment for the size-based rule this adds.
 _LARGE_TOOL_RESULT_CHAR_THRESHOLD = 20000
+# R18: only a result that succeeded and that the model already read is ever replaced by this (history_manager.compact_old_tool_results),
+# so the sentence is true of every result it stands for.
 _COMPACTED_TOOL_RESULT_PLACEHOLDER = json.dumps({
-    "note": "Result omitted from this request to keep it within size/rate limits -- "
-            "this action already completed successfully earlier in this turn.",
+    "note": "Result omitted from this request to keep it within size/rate limits. This call succeeded and you read its full result "
+            "earlier in this turn; do not repeat figures from it that you did not already state.",
 })
 
 
@@ -403,6 +444,7 @@ class CartogenAi:
         # UNCOMPACTED because mid-turn compaction shrinks old tool results in `messages`. response_guard checks the final
         # answer's numbers, place names and terrain claims against it (GitHub #75). Bounded; cleared with the history.
         self._grounding_texts = []
+        self._succeeded_tools = set()      # R17: tools that succeeded in this conversation
         self.dispatcher = ToolDispatcher(self)
 
         # Session-scoped token usage totals -- see usage_tracker.py's own docstring for
@@ -509,6 +551,7 @@ class CartogenAi:
         with self._get_history_lock():
             self.conversation_history = []
         self._grounding_texts = []
+        self._succeeded_tools = set()      # R17: tools that succeeded in this conversation
         self._recent_tools = ((), 0)       # a new conversation does not inherit the last one's tools
         self.task_manager.clear_plan()
 
@@ -581,6 +624,7 @@ class CartogenAi:
             self.memory_manager.switch_project()
         self._recent_tools = ((), 0)
         self._grounding_texts = []
+        self._succeeded_tools = set()      # R17: tools that succeeded in this conversation
         self._last_tool_call = None
         self._stray_fragment_turn = False
 
@@ -876,7 +920,7 @@ class CartogenAi:
                         self.task_manager.auto_advance_if_unambiguous(f"{name} succeeded", tool_name=name)
             # One exit for every dispatch path: a tool that returns nothing is reported as a failure here, so the inline and the
             # dispatcher-thread paths no longer disagree (the model used to see a bare null on one of them).
-            return tool_results.ensure_result(res)
+            return self._with_ignored_arguments(tool_results.ensure_result(res), args, schema_props, func)
         except TypeError as e:
             message = f"Invalid arguments for {name}: {e}"
             if "required positional argument" in str(e):
@@ -1054,12 +1098,16 @@ class CartogenAi:
                 with contextlib.suppress(Exception):
                     tool_step_callback(tool, "running", None)
             started = time.monotonic()
-            result = response_guard.annotate_not_run(self._exec_recorded(tool, json.dumps(resolved, default=str)))
+            result = response_guard.mark_external_text(       # R28: a step's download is third-party text as much as a lone call's
+                tool, response_guard.annotate_not_run(self._exec_recorded(tool, json.dumps(resolved, default=str))), DOWNLOAD_TOOLS)
             if image_messages is not None:
                 result = self._detach_canvas_image(result, image_messages)       # PLAN-032: a map picture inside a chain reaches the model as a picture too
-            failed = tool_results.is_error(result)
-            turn_tool_log.append((tool, failed, tool_results.error_of(result)))
-            guard.record_call(tool, resolved, failed, tool_results.error_of(result) or "", tool_operations.get_tool_operation_type(tool))
+            failed = tool_results.outcome_of(result) in (tool_results.FAILED, tool_results.PARTIAL)     # R19
+            problem = tool_results.problem_of(result) if failed else None
+            turn_tool_log.append(ToolLogEntry(tool, failed, problem, resolved))
+            if tool_results.succeeded(result):
+                self.__dict__.setdefault("_succeeded_tools", set()).add(tool)
+            guard.record_call(tool, resolved, failed, problem or "", tool_operations.get_tool_operation_type(tool))
             status = tool_results.status_of(result)
             if status in response_guard.NOT_RUN_STATUSES:
                 turn_pending.append(tool)
@@ -1070,7 +1118,7 @@ class CartogenAi:
                       **({"error_class": tool_results.error_class_of(result), "error": True} if failed else {}))
             if tool_step_callback is not None:
                 with contextlib.suppress(Exception):
-                    tool_step_callback(tool, "failed" if failed else "done", tool_results.error_of(result))
+                    tool_step_callback(tool, "failed" if failed else "done", problem)
             self._remember_grounding(json.dumps(result, default=str))
             results.append(result)
             not_run = status in response_guard.NOT_RUN_STATUSES
@@ -1102,7 +1150,7 @@ class CartogenAi:
         # Metadata only, like the loop's own tool_call line. Before 2026-11-26 an Apply left NO line in the log, so the owner's C28 row (Apply on a 5 MB boundary download, 'completed' and
         # no layer) could not be told apart from "never ran": the only trace was the chat message, which is not saved with the project.
         with contextlib.suppress(Exception):
-            failed = tool_results.is_error(result)
+            failed = not tool_results.succeeded(result)      # R19
             log_event("tool_call", tag="Agent", tool=name, status="failed" if failed else "done", via="apply",
                       duration_ms=int((time.monotonic() - started) * 1000),
                       **({"error_class": tool_results.error_class_of(result), "error": True} if failed else {}))
@@ -1391,7 +1439,15 @@ class CartogenAi:
         schema_props = self._get_schema_props(name)
         filtered_args = arg_repair.repair_path_arguments({k: v for k, v in args.items() if k in schema_props})
 
-        return two_phase_tools.run(self, name, filtered_args)
+        return self._with_ignored_arguments(two_phase_tools.run(self, name, filtered_args), args, schema_props, TOOL_REGISTRY.get(name))
+
+    @staticmethod
+    def _with_ignored_arguments(result, args, schema_props, func):
+        """R27: `result` with the note on arguments the schema does not declare (arg_repair.ignored_arguments_note), when it is a dict."""
+        note = arg_repair.ignored_arguments_note(args, schema_props, func) if isinstance(result, dict) else None
+        if note:
+            result = {**result, **note}
+        return result
 
     @staticmethod
     def _is_digest_message(msg):
@@ -1524,22 +1580,34 @@ class CartogenAi:
         if not turn_tool_log:
             return final_text
         lower_text = (final_text or "").lower()
-        if any(kw in lower_text for kw in FAILURE_ACK_KEYWORDS):
-            return final_text
 
         unresolved = []
-        for i, (name, is_error, error_msg) in enumerate(turn_tool_log):
+        for i, entry in enumerate(turn_tool_log):
+            name, is_error, error_msg = entry
             if not is_error:
                 continue
+            # R23: resolved only by a later success of the same CALL. A plain (name, failed, problem) entry has no arguments; then the tool
+            # name alone decides, as before.
+            key = getattr(entry, "args_key", None)
             resolved_later = any(
-                later_name == name and not later_is_error
-                for later_name, later_is_error, _ in turn_tool_log[i + 1:]
+                later[0] == name and not later[1] and (key is None or getattr(later, "args_key", None) in (None, key))
+                for later in turn_tool_log[i + 1:]
             )
             if not resolved_later:
                 unresolved.append((name, error_msg))
 
         if not unresolved:
             return final_text
+        acknowledged_any = any(kw in lower_text for kw in FAILURE_ACK_KEYWORDS)
+        if len(unresolved) == 1 and acknowledged_any:
+            return final_text
+        if acknowledged_any:
+            # Several failures: each one the reply names (by its tool, or by the start of its error) counts as acknowledged; the rest keep a note.
+            unresolved = [(n, m) for n, m in unresolved
+                          if n.lower() not in lower_text and n.replace("_", " ").lower() not in lower_text
+                          and not (m and str(m)[:40].lower() in lower_text)]
+            if not unresolved:
+                return final_text
         if len(unresolved) == 1:
             name, error_msg = unresolved[0]
             note = (
@@ -1668,6 +1736,9 @@ class CartogenAi:
         final_text = response_guard.apply_unconfirmed_style_note(
             final_text, turn_tool_log, "\n".join(getattr(self, "_grounding_texts", [])))
         final_text = coordinate_provenance.apply_final_note(final_text, getattr(self, "_turn_unverified_points", 0))
+        # R17: "exported", "added", "saved", a file path, a count or an area with no successful tool behind it, in zero-tool turns too.
+        succeeded = {n for n, e, _m in turn_tool_log if not e} | set(getattr(self, "_succeeded_tools", set()))
+        final_text = response_guard.apply_unbacked_action_banner(final_text, succeeded, "\n".join(getattr(self, "_grounding_texts", [])))
         final_text = response_guard.apply_failed_checks_note(final_text, response_guard.failed_checks(getattr(self, "_turn_calls", None)))
         final_text = response_guard.apply_osm_credit_note(final_text, response_guard.osm_credits(getattr(self, "_turn_calls", None)))
         if pending:
@@ -1895,12 +1966,34 @@ class CartogenAi:
             log_event("swallowed_exception", tag="Agent", tool="chain_context", error_class=type(e).__name__, error=True)
         return active_tools, active_tool_names, system_prompt_content
 
-    def _stopped_reply(self, user_message, should_stop):
+    def _stopped_reply(self, user_message, should_stop, guard=None):
         """The stop reply (recorded in the history) when the user has pressed Stop, else None."""
         if should_stop is None or not should_stop():
             return None
-        final_text = "[Agent stopped] Stopped by user."
+        final_text = with_done_so_far("[Agent stopped] Stopped by user.", guard)
         self._append_history(user_message, {"role": "assistant", "content": final_text})
+        return final_text
+
+    @staticmethod
+    def _without_cut_off_call(message, cut_off, nudged, messages, correlation_id):
+        """R26: a tool call cut off at the length limit has incomplete arguments, so it is never run (nor repaired into another call). The
+        first time, the model is asked to send it again shorter (None: go round again); after that its words alone are kept."""
+        if not (cut_off and message.get("tool_calls")):
+            return message
+        log_event("reply_cut_off", tag="Agent", status="tool_call_not_run", count=len(message.get("tool_calls") or []),
+                  correlation_id=correlation_id)
+        if "cut_off" not in nudged:
+            nudged.add("cut_off")
+            messages.append({"role": "user", "content": CUT_OFF_CALL_NUDGE})
+            return None
+        return {"role": "assistant", "content": message.get("content")}
+
+    def _early_stop(self, user_message, text, guard):
+        """R25: the reply for a turn that ends before the model answered (Stop, an API error, a bad reply): the reason plus what this turn did
+        and what failed, recorded in the history so a retry starts from it."""
+        final_text = with_done_so_far(text, guard)
+        if final_text != text:
+            self._append_history(user_message, {"role": "assistant", "content": final_text})
         return final_text
 
     def run_workflow_steps(self, steps, workflow=None, should_stop=None, tool_step_callback=None):
@@ -2014,10 +2107,15 @@ class CartogenAi:
         _duration_ms = int((time.monotonic() - _tool_start) * 1000)
         # Put "this call did not run" into the data the model reasons over, not only
         # in a rule it may not weigh (rc7 smoke test F03: it invented the missing rows).
-        tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result))
-        is_error = tool_results.is_error(tool_result)
-        ctx.turn_tool_log.append((name, is_error, tool_results.error_of(tool_result)))
-        ctx.guard.record_call(name, arguments, is_error, tool_results.error_of(tool_result) or "",
+        tool_result = response_guard.mark_external_text(name, response_guard.annotate_not_run(tool_result), DOWNLOAD_TOOLS)
+        # R19: one outcome rule. success False and a partial script count as not done; a pending call is neither done nor a failure.
+        outcome = tool_results.outcome_of(tool_result)
+        is_error = outcome in (tool_results.FAILED, tool_results.PARTIAL)
+        problem = tool_results.problem_of(tool_result) if is_error else None
+        ctx.turn_tool_log.append(ToolLogEntry(name, is_error, problem, arguments))
+        if outcome == tool_results.SUCCEEDED:
+            self.__dict__.setdefault("_succeeded_tools", set()).add(name)
+        ctx.guard.record_call(name, arguments, is_error, problem or "",
                           tool_operations.get_tool_operation_type(name))
         data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
         if name == "find_tools" and not is_error and isinstance(tool_result, dict):
@@ -2031,7 +2129,7 @@ class CartogenAi:
         self._log_tool_outcome(name, tool_result, is_error, _duration_ms, ctx.correlation_id, ctx.provider_name)
         if ctx.tool_step_callback is not None:
             with contextlib.suppress(Exception):
-                ctx.tool_step_callback(name, "failed" if is_error else "done", tool_results.error_of(tool_result))
+                ctx.tool_step_callback(name, "failed" if is_error else "done", problem)
         tool_result = self._detach_canvas_image(tool_result, ctx.image_messages)
         serialized = self._serialize_tool_result(tool_result)
         self._remember_grounding(serialized)
@@ -2132,7 +2230,7 @@ class CartogenAi:
                 token_budget_hit = True
                 break
             if should_stop is not None and should_stop():
-                final_text = "[Agent stopped] Stopped by user."
+                final_text = with_done_so_far("[Agent stopped] Stopped by user.", guard)      # R25
                 self._append_history(user_message, {"role": "assistant", "content": final_text})
                 return final_text
             # Pacing (2026-09-12, see PACING_THRESHOLD_ITERATIONS's own comment): a normal,
@@ -2156,21 +2254,21 @@ class CartogenAi:
                 # A request dropped because the user pressed Stop (net.py polls it) is a stop, not an API failure. DEF-32 follow-up: the
                 # 2026-11-09 fix covered only the {"error": ...} reply below; a client that RAISES when Stop or an unload cuts its request
                 # still wrote outcome "exception" at error level, the same CRITICAL model_call line row V1 reported. Ask first, then record.
-                stopped = self._stopped_reply(user_message, should_stop)
+                stopped = self._stopped_reply(user_message, should_stop, guard)
                 self._record_model_call(turn_id, iteration_index, active_tools, messages, call_started, None,
                                         "cancelled" if stopped else "exception", error=str(e))
-                return stopped or f"[API error] {e}"
+                return stopped or self._early_stop(user_message, f"[API error] {e}", guard)
 
             if not isinstance(result, dict):
                 self._record_model_call(turn_id, iteration_index, active_tools, messages, call_started, None, "bad_response")
-                return "[API error] Unexpected response from model client."
+                return self._early_stop(user_message, "[API error] Unexpected response from model client.", guard)
             if "error" in result:
                 # DEF-32 (round-3 smoke row V1): a request that ended because Stop was pressed or the plugin was unticked is a stop, not a provider
                 # failure: it was logged as CRITICAL provider_error and shown as "[API error] The CLI request was cancelled."
-                stopped = self._stopped_reply(user_message, should_stop)
+                stopped = self._stopped_reply(user_message, should_stop, guard)
                 self._record_model_call(turn_id, iteration_index, active_tools, messages, call_started, None,
                                         "cancelled" if stopped else "provider_error", error=result.get("error"))
-                return stopped or f"[API error] {result['error']}"
+                return stopped or self._early_stop(user_message, f"[API error] {result['error']}", guard)
             self._accumulate_usage(result.get("usage"))
             _reply = result.get("message") if isinstance(result.get("message"), dict) else {}
             self._record_model_call(turn_id, iteration_index, active_tools, messages, call_started, result.get("usage"), "ok",
@@ -2178,7 +2276,11 @@ class CartogenAi:
 
             message = result.get("message")
             if not isinstance(message, dict):
-                return "[API error] Missing message in model response."
+                return self._early_stop(user_message, "[API error] Missing message in model response.", guard)
+            cut_off = bool(result.get("truncated"))
+            message = self._without_cut_off_call(message, cut_off, nudged, messages, correlation_id)
+            if message is None:
+                continue
             messages.append(message)
 
             tool_calls = message.get("tool_calls")
@@ -2201,6 +2303,9 @@ class CartogenAi:
                 continue
             if not tool_calls:
                 final_text = self._reply_text(message)
+                if cut_off:
+                    log_event("reply_cut_off", tag="Agent", status="answer", correlation_id=correlation_id)
+                    final_text = f"{final_text}\n\n{CUT_OFF_ANSWER_NOTE}"
                 final_text = self._reconcile_final_text_with_tool_log(final_text, turn_tool_log)
                 final_text = self._guard_unbacked_data(final_text, turn_tool_log, turn_pending)
                 self._append_history(user_message, {"role": "assistant", "content": final_text})
@@ -2216,7 +2321,7 @@ class CartogenAi:
                 # what actually happened. Checked here too, so a stop request takes effect
                 # before the NEXT tool call in the same batch, not just the next LLM call.
                 if should_stop is not None and should_stop():
-                    final_text = "[Agent stopped] Stopped by user."
+                    final_text = with_done_so_far("[Agent stopped] Stopped by user.", guard)      # R25
                     self._append_history(user_message, {"role": "assistant", "content": final_text})
                     return final_text
                 active_tools, turn_pending, data_source_is_down = self._run_tool_call(

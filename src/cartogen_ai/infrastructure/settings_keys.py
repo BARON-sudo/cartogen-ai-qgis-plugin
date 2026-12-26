@@ -83,6 +83,9 @@ SETTINGS_EGRESS_GATE_STRICT = "cartogen_ai/egress_gate_strict"
 # Model-written PyQGIS scripts (execute_pyqgis_script). True (default) keeps today's behaviour; False refuses the tool, for sensitive deployments
 # (external audit of 1.20.0, owner decision 2026-12-19). Process separation is not an OS sandbox: see SECURITY.md section 1b.
 SETTINGS_MODEL_SCRIPTS_ENABLED = "cartogen_ai/model_scripts_enabled"
+# R20 (task list phase 4, owner decision 2026-12-26: "A project with a protected layer"): in a project where any layer is RESTRICTED or SENSITIVE
+# (its own tag or through lineage), model scripts are off unless this is ticked. False (default) = off in such projects.
+SETTINGS_MODEL_SCRIPTS_IN_PROTECTED = "cartogen_ai/model_scripts_in_protected_projects"
 
 # Prompt Refiner Settings
 SETTINGS_PROMPT_REFINEMENT_ENABLED = "cartogen_ai/prompt_refinement_enabled"

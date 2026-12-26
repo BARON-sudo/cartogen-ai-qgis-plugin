@@ -384,8 +384,8 @@ def advance_dataset_status(layer, target_status, note=None, override=False, cont
                     "error": f"Automated check '{check_name}' did not pass for "
                              f"'{current}' -> '{target_status}'.",
                     "check_result": check_detail,
-                    "hint": "Fix the underlying issue, or call again with override=True "
-                            "and a note explaining why the advance is justified anyway.",
+                    "hint": "Fix the underlying issue, or, if the person wants to pass it anyway, call again with override=True and "
+                            "their reason as the note; the app then asks them to Confirm.",
                 }
             if override and not note:
                 return {"error": "override=True requires a note explaining the bypass."}

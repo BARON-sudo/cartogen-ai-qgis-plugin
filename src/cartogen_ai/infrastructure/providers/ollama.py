@@ -1,6 +1,7 @@
 import contextlib
 import json
 from .base import (
+    mark_cut_off, openai_stop_reason,
     BaseAiProvider, DEFAULT_MAX_TOKENS, post_with_retry, get_with_retry,
     format_http_error, format_request_exception,
     HTTPError, RequestException,
@@ -99,6 +100,7 @@ class OllamaClient(BaseAiProvider):
 
         try:
             out = {"message": data["choices"][0]["message"], "model": self.model}
+            mark_cut_off(out, openai_stop_reason(data))     # R26
             # Ollama's OpenAI-compatible endpoint reports token counts under its own
             # native field names (eval_count/prompt_eval_count), not the OpenAI-shaped
             # 'usage' object extract_openai_style_usage expects -- confirmed against

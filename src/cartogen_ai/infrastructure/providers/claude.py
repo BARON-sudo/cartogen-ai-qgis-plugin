@@ -1,6 +1,7 @@
 import contextlib
 import json
 from .base import (
+    mark_cut_off,
     BaseAiProvider, post_with_retry, get_with_retry, format_http_error, key_in_use_note, format_request_exception,
     HTTPError,
 )
@@ -162,7 +163,7 @@ def from_anthropic_response(data, fallback_model):
     if tool_calls:
         message["tool_calls"] = tool_calls
 
-    out = {"message": message, "model": data.get("model", fallback_model)}
+    out = mark_cut_off({"message": message, "model": data.get("model", fallback_model)}, data.get("stop_reason"))     # R26
     # Anthropic's native field names (input_tokens/output_tokens) already match this
     # plugin's common usage shape (see base.extract_openai_style_usage's docstring for
     # why that shape was picked) -- but Anthropic's own "input_tokens" is deliberately

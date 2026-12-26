@@ -119,12 +119,13 @@ class TestCompaction(unittest.TestCase):
     PH = "[old tool result removed]"
 
     def _tools(self, *contents):
-        return [_msg("user", "go")] + [_msg("tool", c) for c in contents]
+        # R18 (PLAN-120): only results the model has already read can be shortened, so the model's next message follows them here.
+        return [_msg("user", "go")] + [_msg("tool", c) for c in contents] + [_msg("assistant", "read them")]
 
     def test_only_the_newest_results_stay_full(self):
         msgs = self._tools("r1", "r2", "r3", "r4")
         HistoryManager.compact_old_tool_results(msgs, 2, 10_000, self.PH)
-        self.assertEqual([m["content"] for m in msgs[1:]], [self.PH, self.PH, "r3", "r4"])
+        self.assertEqual([m["content"] for m in msgs[1:-1]], [self.PH, self.PH, "r3", "r4"])
 
     def test_an_error_result_is_never_compacted(self):
         msgs = self._tools('{"error": "boom"}', "r2", "r3", "r4")

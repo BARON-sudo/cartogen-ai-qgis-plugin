@@ -77,6 +77,26 @@ def _quota_will_not_clear(response):
     return bool(delay and float(delay.group(1)) > 120)
 
 
+# R26 (merged register, task list phase 4): a reply the provider stopped at its length limit. Before, no client read the stop reason, so a
+# tool call cut off mid-arguments was run (or repaired into something else) and a cut-off answer was shown as the whole answer.
+LENGTH_STOP_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
+
+
+def mark_cut_off(out, stop_reason):
+    """Adds `truncated: True` to a client's reply dict when `stop_reason` says the reply hit its length limit. Returns `out`. Pure."""
+    if stop_reason in LENGTH_STOP_REASONS:
+        out["truncated"] = True
+    return out
+
+
+def openai_stop_reason(data):
+    """finish_reason of the first choice of an OpenAI-shaped reply, or None. Pure."""
+    try:
+        return data["choices"][0].get("finish_reason")
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return None
+
+
 def wait_unless_stopped(seconds, step=0.25):
     """Sleeps up to `seconds` but wakes as soon as the user presses Stop. Returns True when the wait was cut short by Stop.
     Why: a rate-limit backoff is 10-60 s of time.sleep, and the Stop button did nothing until it ended -- the turn looked frozen."""
