@@ -103,6 +103,10 @@ extend-ignore-names = [
     "loadAlgorithms", "fatalError",
     "sendRequested", "receiveMessageSignal", "statusSignal", "usageSignal", "planUpdatedSignal", "toolStepSignal",
     "refinementFetchedSignal", "modelsFetchedSignal",
+    # dock UI rebuild (phase 7): the header, composer and card widgets' Qt signals
+    "placeholderChanged", "busyChanged", "attachFileRequested", "layersRequested", "replyCancelled", "newChatRequested",
+    "clearSavedChatRequested", "memoryRequested", "privacyRequested", "connectionsRequested", "settingsRequested", "helpRequested",
+    "providerChosen", "statusPressed",
     "RequestException", "ConnectionError_", "Timeout_",
 ]
 

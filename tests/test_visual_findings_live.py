@@ -34,18 +34,25 @@ class TestVisualFindingsLive(unittest.TestCase):
         unnamed = [type(w).__name__ + ":" + w.objectName() for w in dock.findChildren((QAbstractButton, QComboBox, QLineEdit, QTextEdit))
                    if w.isVisible() and not w.accessibleName()]
         self.assertEqual(unnamed, [])
-        self.assertTrue(dock.settings_btn.accessibleName())
+        self.assertTrue(dock.header.settings_btn.accessibleName())
 
     def test_provider_tooltip_names_the_model(self):
         dock = self._dock()
-        key = dock.provider_model_key(dock.provider_combo.currentData())
         settings = QgsSettings()
+        saved_provider = settings.value("cartogen_ai/provider")
+        self.addCleanup(lambda: settings.setValue("cartogen_ai/provider", saved_provider) if saved_provider is not None
+                        else settings.remove("cartogen_ai/provider"))
+        settings.setValue("cartogen_ai/provider", "ollama")          # needs no key, so the chip shows the provider and model
+        key = dock.provider_model_key("ollama")
         saved = settings.value(key)
         self.addCleanup(lambda: settings.setValue(key, saved) if saved is not None else settings.remove(key))
         settings.setValue(key, "test-model-7b")
-        dock._refresh_provider_tooltip()
-        self.assertIn("test-model-7b", dock.provider_combo.toolTip())
-        self.assertIn(dock.provider_combo.currentText(), dock.provider_combo.accessibleDescription())
+        from tests.test_chat_widget_live import _FakeAgent
+        agent = _FakeAgent(script=[])
+        agent.client.model = None                     # no model on the client: the chip falls back to the saved setting
+        dock._refresh_header(agent)
+        self.assertIn("test-model-7b", dock.header.provider_chip.toolTip())
+        self.assertIn("test-model-7b", dock.header.provider_chip.accessibleDescription())
 
     def test_input_grows_with_text_and_the_hint_shortens_when_narrow(self):
         dock = self._dock()
@@ -54,12 +61,9 @@ class TestVisualFindingsLive(unittest.TestCase):
         box.setPlainText("\n".join(f"line {i}" for i in range(12)))
         self.assertGreater(box.height(), start)
         self.assertLessEqual(box.height(), box.MAX_HEIGHT)
-        box.resize(300, box.height())
-        box.setPlaceholderText(box.long_hint())
-        self.assertEqual(box.placeholderText(), box.short_hint())
-        box.resize(600, box.height())
-        box.setPlaceholderText(box.long_hint())
+        # UI-06: the placeholder is short enough at every width ("Ask about your map…"), so there is no separate narrow form any more.
         self.assertEqual(box.placeholderText(), box.long_hint())
+        self.assertLessEqual(len(box.long_hint()), 24)
 
     def test_an_arabic_reply_is_laid_out_right_to_left(self):
         dock = self._dock()

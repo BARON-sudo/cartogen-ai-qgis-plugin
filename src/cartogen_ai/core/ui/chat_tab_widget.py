@@ -29,11 +29,10 @@ import contextlib
 import os
 import threading
 
-from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize, QTimer, QCoreApplication
+from qgis.PyQt.QtCore import QTimer, QCoreApplication
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextBrowser,
-    QPushButton, QTextEdit,
+    QWidget, QVBoxLayout, QLabel, QTextBrowser,
 )
 from ..logger import log_event, log_warning
 
@@ -44,7 +43,6 @@ from .chat_formatting import (
     format_send_error, text_direction,
 )
 from .theme import theme_colors, extract_theme_palette
-from .icons import themed_icon
 from .chat_view_presenter import ChatViewPresenter
 from .chat_input_controller import ChatInputController
 
@@ -57,76 +55,6 @@ from .chat_input_controller import ChatInputController
 # reply_vocab.gate_reply -- see reply_vocab.py and rc7 smoke test finding F16.
 _PREVIEW_CONFIRM_REPLIES = reply_vocab.ROUTER_CONFIRM
 _PREVIEW_CANCEL_REPLIES = reply_vocab.CANCEL
-
-
-class ChatInputEdit(QTextEdit):
-    """Multi-line input that sends on Enter and inserts a newline on Shift+Enter."""
-    sendRequested = pyqtSignal()
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Part B §9 UX verification, 2026-09-20: live-tested (QTest.keyClick against a
-        # real widget, not just read) that Tab pressed while focus was in this box did
-        # nothing but insert a literal tab character -- QTextEdit's own default, since
-        # multi-line editors generally want Tab available for indentation. This input
-        # has no such use for it (Shift+Enter already covers "insert a newline"; there
-        # is no code/indentation content a user would ever type here), and the effect
-        # was a real keyboard-navigation dead end: nothing after this widget (send_btn,
-        # stop_btn) was reachable by Tab at all. setTabChangesFocus is Qt's own built-in
-        # switch for exactly this case -- no custom key handling needed.
-        self.setTabChangesFocus(True)
-        # V2 (task list phase 6, register A18): the box was a fixed 55 px, and its hint was cut at narrow widths. It now grows with its text up
-        # to MAX_HEIGHT, and the default hint has a short form for a narrow panel.
-        self._requested_placeholder = ""
-        self.setMinimumHeight(self.MIN_HEIGHT)
-        self.setFixedHeight(self.MIN_HEIGHT)
-        self.textChanged.connect(self._fit_height)
-
-    MIN_HEIGHT = 55
-    MAX_HEIGHT = 160
-    NARROW_WIDTH = 420
-
-    @staticmethod
-    def long_hint():
-        return QCoreApplication.translate("CartogenAI", "Ask me anything about your layers... (Enter to send, Shift+Enter for new line)")
-
-    @staticmethod
-    def short_hint():
-        return QCoreApplication.translate("CartogenAI", "Ask about your layers (Enter sends)")
-
-    def setPlaceholderText(self, text):  # noqa: N802 (Qt override)
-        """The long default hint becomes the short one while the box is narrower than NARROW_WIDTH; any other hint is shown as given."""
-        self._requested_placeholder = text
-        shown = self.short_hint() if text == self.long_hint() and 0 < self.width() < self.NARROW_WIDTH else text
-        super().setPlaceholderText(shown)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if self._requested_placeholder:
-            self.setPlaceholderText(self._requested_placeholder)
-        self._fit_height()
-
-    def _fit_height(self):
-        doc_height = int(self.document().size().height()) + 2 * self.frameWidth() + 6
-        self.setFixedHeight(max(self.MIN_HEIGHT, min(self.MAX_HEIGHT, doc_height)))
-
-    def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
-            self.sendRequested.emit()
-            return
-        # Same verification pass: Escape did nothing at all (confirmed live -- typed
-        # text survived an Escape press unchanged). Clearing the box on Escape is the
-        # ordinary convention for a single-purpose text input (most chat/search boxes),
-        # and deliberately narrow -- it only clears whatever's currently typed, it does
-        # NOT cancel an in-flight request (that's the Stop button's own, separate job,
-        # already reachable via Tab once this fix is in) and does NOT touch any pending
-        # requirement/preview-reply state (chat_tab_widget.py's own _awaiting_* flags),
-        # since guessing at "cancel the whole pending flow" from one ambiguous key is a
-        # bigger, real product decision this fix isn't making unilaterally.
-        if event.key() == Qt.Key.Key_Escape and self.toPlainText():
-            self.clear()
-            return
-        super().keyPressEvent(event)
 
 
 class ChatTabWidget(QWidget):
@@ -471,91 +399,22 @@ class ChatTabWidget(QWidget):
         # chat message; the user answers by typing a reply -- see send_message()'s
         # _awaiting_preview_reply branch and _PREVIEW_CONFIRM_REPLIES/_PREVIEW_CANCEL_REPLIES.
 
-        # Input Area
-        # Icon color for the 3 buttons below: they're all styled #iconButton, which falls back
-        # to the generic QPushButton rule's accent-filled background (build_dock_stylesheet),
-        # so the icon itself needs to contrast against THAT fill -- highlighted_text (the
-        # palette's own "text that sits on the accent color" role), not the page's normal text
-        # color. UI/chat redesign workstream, 2026-09-12: these were plain Unicode emoji before
-        # (📎 ➤ ⏹), replaced with theme-reactive SVGs (ui/icons.py) per the observed QGIS
-        # plugin-ecosystem convention (custom SVG icons tinted from the live palette at render
-        # time, not an icon font or fixed-color assets).
-        _palette = extract_theme_palette()
-        _icon_fg = (_palette or {}).get("highlighted_text", "#ffffff")
-
-        input_layout = QHBoxLayout()
-        # Broadsheet redesign Phase 3 (mockup 1l): explicit, per-question control over
-        # which loaded layers' schema reaches the model -- opt-out, not opt-in (see
-        # map_context.py's filter_layers_by_selection), so this button is silently a
-        # no-op on every send until the user actually opens it once.
-        self.layer_context_btn = QPushButton()
-        self.layer_context_btn.setIcon(themed_icon("layers", _icon_fg))
-        self.layer_context_btn.setIconSize(QSize(16, 16))
-        self.layer_context_btn.setObjectName("iconButton")
-        self.layer_context_btn.setFixedSize(30, 30)
-        self.layer_context_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Choose which layers' schema Cartogen can see for this question"))
-        self.layer_context_btn.clicked.connect(self._open_layer_context_picker)
-
-        # 2026-11-20 live run: four rows (B4, B5, C13, F2) needed a NEW PROJECT just to get an empty chat, because the chat follows the project and had no reset of its own.
-        self.new_chat_btn = QPushButton()
-        self.new_chat_btn.setIcon(themed_icon("newchat", _icon_fg))
-        self.new_chat_btn.setIconSize(QSize(16, 16))
-        self.new_chat_btn.setObjectName("iconButton")
-        self.new_chat_btn.setFixedSize(30, 30)
-        self.new_chat_btn.setToolTip(QCoreApplication.translate("CartogenAI", "New chat: start an empty conversation. The saved conversation of this project is replaced when you send your next message."))
-        self.new_chat_btn.clicked.connect(self.start_new_chat)
-
-        self.attach_btn = QPushButton()
-        self.attach_btn.setIcon(themed_icon("attach", _icon_fg))
-        self.attach_btn.setIconSize(QSize(16, 16))
-        self.attach_btn.setObjectName("iconButton")
-        self.attach_btn.setFixedSize(30, 30)
-        self.attach_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Attach a file (PDF, Word, image, CSV, or Excel)"))
-        self.attach_btn.clicked.connect(self.attach_file)
-
-        # RM-B / PLAN-032: a one-shot switch. Pressed, the next message also asks the model to look at the current map (see _with_map_request).
-        self.map_btn = QPushButton()
-        self.map_btn.setIcon(themed_icon("map", _icon_fg))
-        self.map_btn.setIconSize(QSize(16, 16))
-        self.map_btn.setObjectName("iconButton")
-        self.map_btn.setFixedSize(30, 30)
-        self.map_btn.setCheckable(True)
-        self.map_btn.setToolTip(
-            QCoreApplication.translate("CartogenAI", "Show the model the map: your next message also asks it to look at the current map. "
-            "Protected layers that are visible are checked first, as for any picture of the map. Press again to cancel."))
-
-        self.input_edit = ChatInputEdit()
-        # Saved so _ask_requirement_in_chat can swap in a reply-specific hint
-        # and restore this exact wording afterward. V2: translatable, with a short form on a narrow panel (ChatInputEdit).
-        self._default_input_placeholder = ChatInputEdit.long_hint()
-        self.input_edit.setPlaceholderText(self._default_input_placeholder)
+        # Input Area (UI-06, UI-07): the composer owns the text box, Attach (a file or the map view), Layers and the ONE Send/Stop button.
+        # send_btn and stop_btn are the two flags the code below has always set; composer.RunControl shows them as one button.
+        from .composer import Composer
+        from .design_tokens import tokens as design_tokens_for
+        self.composer = Composer(design_tokens_for(extract_theme_palette()), parent=self)
+        self.input_edit = self.composer.input_edit
+        self._default_input_placeholder = self.input_edit.long_hint()
         self.input_edit.sendRequested.connect(self.send_message)
-
-        self.send_btn = QPushButton()
-        self.send_btn.setIcon(themed_icon("send", _icon_fg))
-        self.send_btn.setIconSize(QSize(16, 16))
-        self.send_btn.setObjectName("iconButton")
-        self.send_btn.setFixedSize(30, 30)
-        self.send_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Send (Enter)"))
+        self.send_btn, self.stop_btn, self.map_btn = self.composer.send_btn, self.composer.stop_btn, self.composer.map_btn
+        self.attach_btn, self.layer_context_btn = self.composer.attach_btn, self.composer.layer_context_btn
         self.send_btn.clicked.connect(self.send_message)
-
-        self.stop_btn = QPushButton()
-        self.stop_btn.setIcon(themed_icon("stop", _icon_fg))
-        self.stop_btn.setIconSize(QSize(16, 16))
-        self.stop_btn.setObjectName("iconButton")
-        self.stop_btn.setFixedSize(30, 30)
-        self.stop_btn.setToolTip(QCoreApplication.translate("CartogenAI", "Stop the current request"))
-        self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_current_task)
-
-        input_layout.addWidget(self.new_chat_btn)
-        input_layout.addWidget(self.layer_context_btn)
-        input_layout.addWidget(self.attach_btn)
-        input_layout.addWidget(self.map_btn)
-        input_layout.addWidget(self.input_edit)
-        input_layout.addWidget(self.send_btn)
-        input_layout.addWidget(self.stop_btn)
-        chat_layout.addLayout(input_layout)
+        self.composer.attachFileRequested.connect(self.attach_file)
+        self.composer.layersRequested.connect(self._open_layer_context_picker)
+        self.composer.replyCancelled.connect(self._cancel_reply_mode)
+        chat_layout.addWidget(self.composer)
 
         # NOT called here anymore -- see CartogenAiDockWidget.__init__ (dock_widget.py) for why:
         # this method emits receiveMessageSignal before the dock has connected it to
@@ -664,6 +523,16 @@ class ChatTabWidget(QWidget):
         self._local_data_pending = None
         # #147: tool steps collected for a turn of the previous project must not be summarised into the next turn's reply.
         self._current_turn_steps = []
+
+    def _cancel_reply_mode(self):
+        """The reply banner's Cancel (UI-06): drops the question Cartogen was waiting on. Changes nothing and says so."""
+        self._awaiting_requirement_reply = self._awaiting_preview_reply = self._awaiting_local_data_reply = False
+        self._awaiting_job_queue_reply = False
+        self._local_data_pending = None
+        if not self.stop_btn.isEnabled():
+            self._job_queue = None
+        self.input_edit.setPlaceholderText(self._default_input_placeholder)
+        self._dock.statusSignal.emit("Cancelled. Nothing was changed.")
 
     def start_new_chat(self):
         """New chat: an empty conversation in the same project. The model's history and the visible log are cleared and the welcome message is shown, without restoring the saved

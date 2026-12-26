@@ -2091,6 +2091,25 @@
    "files": [],
    "pass_if": "every Expect line holds. A field list before the card is pressed, a second card in step 3, no Note in step 4, or a blank dashboard offline is a Fail.",
    "cost": "five model requests, 20 minutes"
+  },
+  {
+   "id": "C52-dock-header-composer",
+   "issue": "S",
+   "session": "C",
+   "title": "The rebuilt header and composer: provider, data location and one Send or Stop",
+   "covers": [
+    "dock-design-tokens-and-icons",
+    "dock-header-provider-and-data-location",
+    "composer-one-send-stop"
+   ],
+   "needs": "QGIS on Windows with the plugin; Ollama running locally and a cloud model key; Windows display scaling you can change",
+   "starts_from": "Any project with two layers. Settings > Privacy set to Warn. The Cartogen panel docked on the right.",
+   "do": "(1) Pick Ollama from the provider chip. (2) Pick the cloud provider from the chip. (3) In Settings > Privacy set Block, then Off, and look at the header after each. (4) Drag the panel to its narrowest. (5) Type a long question and keep typing past six lines. (6) Send: Buffer the first layer by 500 m, and while it runs press Esc. (7) Attach > Include current map view, then remove the Map view chip. (8) Set Windows scaling to 150% and look at the panel in the light and dark QGIS theme.",
+   "expect": "(1) the chip reads Ollama and the model, the status reads Local only, and no chat message says the provider changed. (2) the status reads Cloud · asks before protected layers. (3) Cloud · protected layers blocked, then Cloud · no layer protection in red. (4) at the narrowest width the name hides, the provider name is still whole and nothing sticks out of the panel. (5) the box grows to about six lines and then scrolls. (6) the one round-cornered button turns to Stop while it runs; Esc makes it read Stopping until the task ends; there is never a second Stop button. (7) the chip appears and goes. (8) no blurry icons, no text under 8 pt, no hard-to-read grey.",
+   "evidence": "snap('C52'). The header with Ollama -> results\\screens\\C52-local.png; the narrowest panel -> results\\screens\\C52-narrow.png; the Stopping button -> results\\screens\\C52-stopping.png.",
+   "files": [],
+   "pass_if": "every Expect line holds. A cut provider name, a status that says Local for a cloud model, two Stop controls, or a chat message on switching is a Fail.",
+   "cost": "one model request, 20 minutes"
   }
  ],
  "v2_overrides": {

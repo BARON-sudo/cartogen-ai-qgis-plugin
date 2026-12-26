@@ -483,6 +483,7 @@ class CartogenAi:
             # visibility change addDockWidget itself triggers, not just later
             # user-driven show()/hide() calls.
             self.dock_widget.visibilityChanged.connect(self._on_dock_visibility)
+            self.dock_widget.helpRequested.connect(self.show_help)          # the header's Settings menu > Help (UI-04)
             self.iface.addDockWidget(_dock_area_right(), self.dock_widget)
             log_info("dock widget added to right area", tag="CartogenAi")
             return True, True
