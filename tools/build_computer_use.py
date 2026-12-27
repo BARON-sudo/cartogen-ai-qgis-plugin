@@ -7,6 +7,7 @@ numbers of the machine-checkable rows with no agent at all, the test inputs of t
 prompt for the agent, and the analysis script that refuses to trust a PASS without program-made evidence. Rows that need a second program or a fluent reader are on their cards as 'human row'."""
 import argparse
 import json
+import re
 import sys
 import tempfile
 import zipfile
@@ -366,7 +367,10 @@ def build(plugin_zip, out_dir, scenarios_only=False, only_rows=(), plugin_label=
             for name in base.namelist():
                 parts = name.split("/", 1)
                 if len(parts) == 2 and parts[1].startswith(("3_test_files/", "1_plugin/")):
-                    z.writestr(f"{top}/{parts[1]}", base.read(name))
+                    data = base.read(name)
+                    if plugin_label and parts[1] == "1_plugin/BUILD.txt":                  # the zip is a build of another commit than this kit: say which
+                        data = re.sub(rb"(?m)^commit: .*$", f"commit: plugin {plugin_label}; test kit of this package: see BUILD.txt at the top".encode(), data)
+                    z.writestr(f"{top}/{parts[1]}", data)
             readme = SCENARIO_README.format(v=v) if scenarios_only else README.format(v=v, n=len(cards), m=len(machine_rows), k=len(runnable), h=len(cards) - len(runnable))
             z.writestr(f"{top}/README.txt", readme.replace("\n", "\r\n"))
             z.writestr(f"{top}/HAIKU_PROMPT.md", prompt + "\n")
