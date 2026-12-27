@@ -21,7 +21,7 @@ import row_driver  # noqa: E402
 import row_setup as rs  # noqa: E402
 import smoke_cards as sc  # noqa: E402
 
-CARDS = sc.make_cards(full.all_rows(full.load()), bcu.machine_map()[0])
+CARDS = sc.make_cards(bcu.agent_part_rows() + full.all_rows(full.load()), bcu.machine_map()[0])          # PLAN-130: the agent parts of C45 to C56 run first
 RUNNABLE = [c for c in CARDS if c["can_run"]]
 BY_ID = {c["id"]: c for c in CARDS}
 INPUTS = ROOT / "docs" / "release_smoke_assets" / "inputs"
@@ -69,6 +69,39 @@ class TestTheTable(unittest.TestCase):
         self.assertEqual(rs.spec_for("B1-routing-plain")["project"], "start")
         self.assertEqual(rs.spec_for("B6-mesh-to-raster")["crs"], {"smoke_mesh": "EPSG:32636"})
         self.assertEqual(rs.spec_for("R1-H1-persona-panel")["reset"], ["persona"])
+
+
+class TestTheAgentParts(unittest.TestCase):
+    """PLAN-130: the agent parts of the 1.20.1 hand rows run first, each points back at its hand row, and the hand row's card says only what is left for a person."""
+
+    def test_the_parts_run_first_and_each_names_a_hand_row(self):
+        parts = bcu.agent_part_rows()
+        self.assertEqual([c["id"] for c in CARDS[:len(parts)]], [r["id"] for r in parts])
+        for row in parts:
+            self.assertIn(row["part_of"], BY_ID, row["id"])
+            self.assertTrue(BY_ID[row["id"]]["can_run"], row["id"])
+            self.assertFalse(BY_ID[row["part_of"]]["can_run"], row["part_of"])
+            self.assertIn(rs.code(row["id"]), sc.HUMAN_IDS[row["part_of"]], row["part_of"])
+
+    def test_every_copy_reads_a_shipped_file_and_every_setting_group_is_known(self):
+        known = {"persona", "ask_above_1mb", "ask_above_default", "save_connection", "restore_connection", "save_test_settings", "restore_test_settings", *rs.TEST_SETTING_VALUES}
+        for row_id, spec in rs.SETUP.items():
+            for copy in spec.get("copies", []):
+                self.assertIn(copy["from"]["file"], UNIVERSE, row_id)
+                self.assertIn(copy["from"]["layer"], gpkg_layers(copy["from"]["file"]), row_id)
+            for group in [*spec.get("reset", []), *spec.get("after", [])]:
+                self.assertIn(group, known, f"{row_id}: {group}")
+            if "save_test_settings" in spec.get("reset", []):
+                self.assertIn("restore_test_settings", spec.get("after", []), row_id)
+            for key in [k for g in spec.get("reset", []) for k in rs.TEST_SETTING_VALUES.get(g, {})]:
+                self.assertIn(key, rs.TEST_SETTING_KEYS, f"{row_id}: {key} is changed but never put back")
+
+    def test_the_test_settings_snapshot_puts_back_a_value_and_removes_a_key_that_was_not_set(self):
+        store = {"cartogen_ai/egress_gate_mode": "enforce"}
+        saved = rs.snapshot_connection(lambda k, d=None: store.get(k, d), rs.TEST_SETTING_KEYS)
+        store.update({"cartogen_ai/egress_gate_mode": "blok", "UI/UITheme": "Night Mapping"})
+        rs.restore_connection(saved, store.__setitem__, lambda k: store.pop(k, None), rs.TEST_SETTING_KEYS)
+        self.assertEqual(store, {"cartogen_ai/egress_gate_mode": "enforce"})
 
 
 class TestTheCards(unittest.TestCase):

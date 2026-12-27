@@ -113,5 +113,60 @@ class TestRowSetupInRealQgis(unittest.TestCase):
         self.assertTrue((Path(self.results) / "evidence" / "R1-H1-persona-panel" / "files_made.txt").is_file())
 
 
+    # ---- PLAN-130: the agent parts of the 1.20.1 rows C45 to C56 ----
+    def test_every_agent_part_row_sets_up_with_no_problem(self):
+        import build_computer_use as bcu
+        for row in bcu.agent_part_rows():
+            with self.subTest(row=row["id"]):
+                out = self.setup_row(row["id"])
+                self.only_the_chat_problem(out)
+                self.assertTrue(Path(out["project"]).is_file())
+                self.rs.finish({"id": row["id"]}, self.pkg, self.root, self.results, 0)
+
+    def test_the_two_layers_with_one_name_sit_in_their_two_groups(self):
+        self.only_the_chat_problem(self.setup_row("C53A-dock-cards-context-agent"))
+        root = QgsProject.instance().layerTreeRoot()
+        self.assertEqual([lyr.name() for lyr in root.findGroup("Boundaries").findLayers()], ["Jordan ADM1"])
+        self.assertEqual([lyr.name() for lyr in root.findGroup("Old").findLayers()], ["Jordan ADM1"])
+        self.assertEqual(len(QgsProject.instance().mapLayersByName("Jordan ADM1")), 2)
+
+    def test_the_copies_are_in_4326_and_two_layers_share_the_name_facilities(self):
+        self.only_the_chat_problem(self.setup_row("C47A-output-accuracy-agent"))
+        districts = QgsProject.instance().mapLayersByName("districts")[0]
+        facilities = QgsProject.instance().mapLayersByName("facilities")
+        self.assertEqual(districts.crs().authid(), "EPSG:4326")
+        self.assertEqual(districts.featureCount(), 3)
+        self.assertEqual(len(facilities), 2)
+        self.assertEqual({f.crs().authid() for f in facilities}, {"EPSG:4326"})
+        self.assertNotEqual(facilities[0].source(), facilities[1].source())
+
+    def test_a_tag_is_set_and_the_settings_come_back_after_the_row_and_after_a_crash(self):
+        import json
+        from qgis.core import QgsApplication, QgsSettings
+        s = QgsSettings()
+        s.setValue("cartogen_ai/egress_gate_mode", "enforce")
+        s.remove("UI/UITheme")
+        self.addCleanup(s.remove, "cartogen_ai/egress_gate_mode")
+        out = self.setup_row("C51A-owner-choices-agent")
+        self.only_the_chat_problem(out)
+        camps = QgsProject.instance().mapLayersByName("camps")[0]
+        self.assertEqual(json.loads(camps.customProperty("cartogen_ai/sensitivity"))["level"], "SENSITIVE")
+        self.assertEqual(s.value("cartogen_ai/egress_gate_mode"), "warn")
+        self.rs.finish({"id": "C51A-owner-choices-agent"}, self.pkg, self.root, self.results, 0)
+        self.assertEqual(s.value("cartogen_ai/egress_gate_mode"), "enforce")
+        # a crash in C49A: its 'after' never runs; the next row puts the setting back before it starts
+        self.only_the_chat_problem(self.setup_row("C49A-safe-defaults-agent"))
+        self.assertEqual(s.value("cartogen_ai/egress_gate_mode"), "blok")
+        self.only_the_chat_problem(self.setup_row("C50A-visual-findings-agent"))
+        self.assertEqual(s.value("cartogen_ai/egress_gate_mode"), "enforce")
+        self.assertFalse(s.contains(self.rs.SAVED_TEST_SETTINGS_KEY))
+        # the theme row switches QGIS to Night Mapping and back
+        if "Night Mapping" in QgsApplication.uiThemes():
+            self.only_the_chat_problem(self.setup_row("C56B-windows-night-mapping-agent"))
+            self.assertEqual(s.value("UI/UITheme"), "Night Mapping")
+            self.rs.finish({"id": "C56B-windows-night-mapping-agent"}, self.pkg, self.root, self.results, 0)
+            self.assertFalse(s.contains("UI/UITheme"))
+
+
 if __name__ == "__main__":
     unittest.main()
