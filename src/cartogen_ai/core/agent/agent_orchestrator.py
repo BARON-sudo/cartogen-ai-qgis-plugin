@@ -835,8 +835,6 @@ class CartogenAi:
             return egress["result"], egress, False
         if egress_override_applied:
             log_event("egress_override_confirmed", tag="Agent", tool=name, layer_count=len(egress["layers"]))
-        if egress is not None and egress.get("action") == "warn" and egress.get("warning"):
-            self.__dict__.setdefault("_turn_cloud_warnings", []).append(egress["warning"])
         if egress_override_applied and egress.get("untagged"):
             self.__dict__.setdefault("_untagged_approved", set()).update(egress["layers"])     # not asked again in this conversation
         return None, egress, bool(egress_override_applied)
@@ -934,8 +932,7 @@ class CartogenAi:
         try:
             layers_before = self._loaded_layer_ids()
             res = func(**filtered_args)
-            if egress_gate.result_warning(egress, res):
-                res["egress_warning"] = egress["warning"]
+            egress_gate.note_warning(egress, res, self.__dict__.setdefault("_turn_cloud_warnings", []))
             if egress_override_applied and isinstance(res, dict):
                 res["egress_override_note"] = (
                     "User confirmed sending {} ({}) to a cloud provider for this call.".format(
@@ -1455,8 +1452,7 @@ class CartogenAi:
             # RM-C: a card a two-phase tool returns (large download, Sentinel scenes) was handed to the model but never registered as a pending
             # confirmation, and the Apply button is built only from registered tasks, so it had no button. Register it the way _real_execute_tool does.
             self._run_on_main_thread(lambda _a: self._register_preview_task(name, args, result), None)
-        if egress_gate.result_warning(egress, result):
-            result["egress_warning"] = egress["warning"]
+        egress_gate.note_warning(egress, result, self.__dict__.setdefault("_turn_cloud_warnings", []))
         return result
 
     def _run_two_phase_tool(self, name, arguments):
