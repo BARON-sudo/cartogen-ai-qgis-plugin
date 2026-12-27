@@ -16,17 +16,32 @@ separate tabs: the plan of any multi-step task appears inside the chat thread
 itself, so you never have to switch views mid-conversation to see what the agent
 is doing.
 
-The header has two buttons alongside the provider dropdown:
-- **🗂 Memory** — opens the stored-memory dialog (project notes, learned
-  preferences, export/clear controls — see "Project memory" below).
-- **⚙ Settings** — provider, API keys, and safety toggles.
+From top to bottom (1.20.1):
+- **The header** names the provider and model on a chip (press it to switch provider) and,
+  beside it, where your data goes: **Local only**, or **Cloud** with what the data protection
+  setting does (press it to open that setting). Two icon buttons sit on the right:
+  **Conversation history** (New chat, or clear the saved chat for this project) and
+  **Cartogen settings**, a menu with Memory, Privacy (layer sensitivity), Connections,
+  Settings and Help.
+- **The context row** names the layers the next question uses. **Change** opens the layer
+  list (see "Layer context" below).
+- **The conversation**: your messages, the replies, and the cards (see below). An empty chat
+  shows "What are we mapping?", three starters that put a prompt in the box (nothing is sent)
+  and a note on where your data goes.
+- **The composer**: the text box, **Attach** (a file, or the current map view), **Layers**
+  (the context layers) and one **Send** button that turns into **Stop** while a task runs.
 
-Help lives in `Plugins → Cartogen AI → Help` on the QGIS menu bar rather than in the dock
-itself — it opens a standalone window with the provider list, quick tips, and example
-prompts (built from the same data as this guide so it can't drift out of sync), and shows
-the installed version number at the top of its own content.
+The panel works from 320 px wide up to a wide window, follows QGIS's light and dark themes
+(Night Mapping included) and your QGIS font size, and mirrors for right-to-left languages.
+Every control has a name for screen readers, and Tab moves through the header, the context
+row, the cards and the composer in order.
 
-<p align="center"><img src="images/dock-panel.png" alt="The Cartogen AI dock panel" width="420"></p>
+Help also lives in `Plugins → Cartogen AI → Help` on the QGIS menu bar — it opens a standalone
+window with the provider list, quick tips, and example prompts (built from the same data as
+this guide so it can't drift out of sync), and shows the installed version number at the top
+of its own content.
+
+<p align="center"><img src="images/dock-panel.png" alt="The Cartogen AI panel with no chat yet: the header with the provider chip and Local only, the context row, What are we mapping? with three starters and the data note, and the composer with Attach, Layers and Send" width="380"><br><sub>The panel in the 1.20.1 test build, in QGIS 4.2.</sub></p>
 
 ### First launch
 
@@ -195,8 +210,8 @@ description of a file that was never written.
 
 ## Chatting
 
-Type a request and press **Enter** (Shift+Enter for a new line) or click the **send
-button** (the arrow, right of the input box). For example prompts, see
+Type a request and press **Enter** (Shift+Enter for a new line) or click **Send**.
+The box grows from two to six lines as you type. For example prompts, see
 `Plugins → Cartogen AI → Help`.
 
 <p align="center"><img src="images/example-jordan-admin1-chat.png" alt="A real request and reply: one tool call line with Details, then the reply naming the layer, its source and licence" width="440"><br><sub>A real run (QGIS 4.2.2, local Qwen 2.5 7B on Ollama); more in <a href="EXAMPLES.md">EXAMPLES.md</a>.</sub></p>
@@ -208,22 +223,35 @@ While a request is running:
 - The status line shows what the agent is doing right now (e.g. "Thinking...", a specific
   tool name) — this updates in place rather than adding a new line each time, so a
   multi-step request doesn't fill the chat log with live progress chatter.
-- Click the **stop button** (next to Send) to cancel it. This is cooperative, not instant — it stops the
-  agent before its *next* step (another model call or tool call), not mid-flight, so
-  there can be a short delay after clicking before it actually stops.
+- The progress card shows "Step 3 of 4" and a bar of finished steps.
+- Press **Stop** (the Send button while a task runs) or **Esc** to cancel it. The button reads
+  **Stopping** until the task has really ended; a model call in flight is cut off. The
+  progress card then becomes a Stopped card listing what was done before you stopped, and a
+  confirmation card from the stopped request closes.
 
-Once a turn that called any tools finishes, one compact line summarizes what ran (e.g. "🔧
-3 tool calls · Calculate severity index, Apply graduated style, Export dashboard") —
+After a request that added a layer, wrote a file or edited a layer, a **result card** under
+the reply says what happened. Its count is read back from the layer itself, not taken from
+the model's words, and its buttons act on that layer or file: **Zoom to layer**, **Print
+map**, **Open file**, **Show in folder**. A load that failed, or a layer with 0 readable
+features, shows a red card that says why, with **Retry** (it puts the request back in the box;
+nothing is sent). When you send the next message, earlier cards stay in the chat without
+buttons.
+
+<p align="center"><img src="images/result-card.png" alt="A result card under the reply: Jordan ADM1, Added to map, 12 features, project source verified and saved, with Zoom to layer, Details and Print map" width="380"></p>
+
+Once a turn that called any tools finishes, one compact line summarizes what ran (e.g. "3
+tool calls · Calculate severity index, Apply graduated style, Export dashboard") —
 click **Details ▾** to expand it into a per-step list, or leave it collapsed. If any step
 failed, its full error text always shows directly underneath regardless of whether the
 summary is expanded or collapsed — failures are never hidden behind a click.
 
 ### Attaching files
 
-Click the **attach button** (paperclip, left of the input box) to attach a PDF, Word
-document, image, CSV, or Excel file.
+Click **Attach** (under the input box) and choose **Attach file…** to attach a PDF, Word
+document, image, CSV, or Excel file. **Include current map view** in the same menu asks the
+model to look at the map as it is now; protected layers that are visible are left out.
 
-<p align="center"><img src="images/input-row.png" alt="The input row: attach, send, and stop buttons" width="360"></p>
+<p align="center"><img src="images/input-row.png" alt="The composer: the text box, Attach, Layers and the Send button" width="360"></p>
 
 - PDF/Word: full text is extracted and given to the agent. If the data you actually
   need is in a table (a sitrep's "IDPs by district" table, a needs-assessment
@@ -247,18 +275,17 @@ install rather than failing silently.
 ## Multi-step requests and the plan
 
 For anything involving several distinct steps, the agent creates a visible **plan** in
-the chat thread: a progress line (e.g. *"3/4 steps complete"*, or
-*"3/4 steps complete — 1 needs you"* when a step is waiting on your decision) and a list
-of tasks, each showing TODO → IN PROGRESS → DONE (or FAILED). Click a task row to open
+the chat thread: a progress card (e.g. *"Step 3 of 4"* with a bar of finished steps) and a
+list of tasks, each showing TODO → IN PROGRESS → DONE (or FAILED). Click a task row to open
 its inspector — result, rationale, any code it ran, and action buttons for that task's
 current state:
-- **✔ Confirm and Apply Edit** — appears for a task in `PREVIEW_READY` state (see
+- **Confirm and Apply Edit** — appears for a task in `PREVIEW_READY` state (see
   "Destructive actions" below); approves and executes it.
-- **✕ Cancel** — cancels a `PREVIEW_READY` task instead of confirming it.
-- **🔁 Retry** — re-runs a `FAILED` task.
-- **✏️ Edit and Resend** — pre-fills the input box with an editable prompt for that
+- **Cancel** — cancels a `PREVIEW_READY` task instead of confirming it.
+- **Retry** — re-runs a `FAILED` task.
+- **Edit and Resend** — pre-fills the input box with an editable prompt for that
   task's description so you can adjust it before resending (doesn't auto-send).
-- **📋 Copy Snippet** — copies the task's PyQGIS code (if any) to the clipboard.
+- **Copy Snippet** — copies the task's PyQGIS code (if any) to the clipboard.
 
 A new plan is added to the thread as a fresh block rather than replacing the old one, so
 plan history is just scrolling back up the conversation.
@@ -266,16 +293,21 @@ plan history is just scrolling back up the conversation.
 ## Project memory
 
 The agent can remember facts across the conversation (and across QGIS sessions, tied
-to the current project file) via `store_project_memory`/`store_global_memory`. Click
-**🗂 Memory** in the dock header to see what's stored, with a search box to filter it,
-an **Export My Data** button, and **🗑 Clear Project Memory**/**🗑 Clear Global Memory**
-buttons.
+to the current project file) via `store_project_memory`/`store_global_memory`. A note for
+every project waits for your Confirm. Open **Cartogen settings → Memory** in the dock header
+to see what's stored, with a search box to filter it, **Export** and the **Clear** buttons.
+
+Notes belong to one project. Another project's notes are never shown. A new project that has
+never been saved starts with no notes, and its first **Save As** takes the notes made so far
+into the project's own file.
 
 ## Layer context
 
 By default, every loaded layer's schema (field names, geometry type, feature count) is
 visible to the model so it can answer questions about your project without you having
-to spell out every layer by name. Click the **layers icon** next to the input box to
+to spell out every layer by name. The **context row** under the header names the layers
+the next question uses; two layers with the same name are told apart by their group or file.
+Press **Change** there, or **Layers** under the input box, to
 choose which layers' schema Cartogen can actually see for a given question — each layer
 defaults checked, except one you've already tagged `RESTRICTED`/`SENSITIVE` via
 `set_layer_sensitivity`, which defaults unchecked. Cartogen sends only a schema and a
@@ -294,11 +326,15 @@ network fetch tools are not covered yet.
 
 ## Destructive actions
 
-Removing a layer or running a field calculator mutation always goes through a
-preview-then-confirm gate: the agent shows what it's about to do as a card right in the
-chat (layer, field, the code that will run) with **Apply edit**/**Cancel** links, and
-also waits for an explicit confirmation — clicking those links, replying "Confirm"/
-"cancel" in chat, or using the task inspector's buttons all resolve the exact same way.
+Removing a layer, overwriting a file, deleting features or running a field calculator
+mutation always goes through a preview-then-confirm gate: the agent stops at a card right in
+the chat, with rows taken from the step itself (layer, field, file, how many features) and a
+button named for the act, such as **Overwrite file** or **Delete 14 features**, beside
+**Cancel**, which changes nothing. A step that would send protected data to a cloud provider
+stops at the same kind of card. Pressing the card's button, replying "Confirm"/"cancel" in
+chat, or using the task inspector's buttons all resolve the exact same way.
+
+<p align="center"><img src="images/confirm-card.png" alt="A confirmation card for a field calculator step on the layer sites: rows for action, layer, field and scope, an Add field button and Cancel; no changes have been made yet" width="380"></p>
 It cannot skip this by itself, even if prompted to (the confirmation flag isn't
 something a tool call can set; only you approving it can).
 

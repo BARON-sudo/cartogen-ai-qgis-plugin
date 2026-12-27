@@ -13,10 +13,13 @@ NEW_MARK_VERSIONS = ("1.20.0-rc11", "1.20.0", "1.20.1")
 
 # Headline items of the current version (the full list is the metadata.txt changelog block and CHANGELOG.md).
 WHATS_NEW_ITEMS = [
-    ('Downloaded layers keep their file', "A GeoJSON, GeoPackage, GeoTIFF or zip loaded from a web address, and the OpenStreetMap, boundary, building-footprint and HDX downloads, now read a copy kept in the project's data/00_raw/downloads folder. In 1.20.0 the layer read a temporary file that was deleted, so it could draw nothing after a restart."),
-    ('The WorldPop raster survives the lookup cache', 'The 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.'),
-    ('Print layouts show the whole area', 'The main map is zoomed to its area after its frame has its final size, and checked; a map that would still leave part of the area out now fails instead of reporting success.'),
-    ('Verification', 'Checked by the offline suite and by CI on QGIS 4.2.2 and 4.4.0. Hand-tested in desktop QGIS on Windows (row C45) before release.'),
+    ('Serious 1.20.0 bugs fixed', "Downloaded layers keep their file (a copy in the project's data folder), the WorldPop raster survives the 30-minute lookup cache, and print layouts show the whole area or fail instead of reporting success."),
+    ('Your work stays with your project', 'Results come back after Save and Reopen, downloads and outputs live in the project folder, notes stay with their project, and saving over another file asks first.'),
+    ('Results match the data', 'Real counts per district, joins that say when only the first row was copied, no buffer of more than 2 degrees on a lat/lon layer, filters and selections named, the printed scale matches the scale bar, and plain layer names.'),
+    ('The assistant only claims what it did', 'A failed or partial step is never shown as done, a claim no tool produced gets a warning, and Stop lists what was done.'),
+    ('Safer defaults', 'A layer with no sensitivity tag asks before it first goes to a cloud provider, a broken protection setting blocks, a proxy needs a confirmed policy, and dashboards open with no internet.'),
+    ('A rebuilt panel and windows', 'A header that says where your data goes, one Send and Stop button, cards whose buttons name the act, result cards checked against the layer, a context row, layouts from 320 px up, names for screen readers, right-to-left layout, and Settings, Connections, Memory and Layer sensitivity in the same style.'),
+    ('Verification', 'Checked by the offline suite, by CI on QGIS 4.2.2 and 4.4.0, and by a headless end-to-end run of the test build. Hand-tested in desktop QGIS on Windows (rows C45 to C56) before release.'),
 ]
 
 HUMANITARIAN_WORKFLOWS = [('1. Rapid crisis and base mapping',
