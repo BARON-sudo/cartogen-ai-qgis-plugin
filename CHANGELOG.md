@@ -5,7 +5,7 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
-## Unreleased: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129, not released)
+## Folded into 1.20.1: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129)
 
 Problems found by running the full test checklist on the 1.20.1 test build, stacked on the window redesign. Built on a branch and a draft pull request; no version bump, tag, build for release or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -17,7 +17,7 @@ Problems found by running the full test checklist on the 1.20.1 test build, stac
 - **No false "may have been sent":** in Warn mode, a call that was refused or failed (such as a model-written script in a project with a protected layer) is no longer named as having sent the protected layer to the cloud; it returned only its error.
 - **Night Mapping:** the privacy note under the panel's welcome is readable in QGIS's dark Night Mapping theme (its text was 3.3:1 on its background, now 4.5:1).
 
-## Unreleased: the windows match the panel (2026-12-26, PLAN-128, not released)
+## Folded into 1.20.1: the windows match the panel (2026-12-26, PLAN-128)
 
 The Settings, Connections, Memory and Layer sensitivity windows rebuilt to match the panel, stacked on part 4. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -27,7 +27,7 @@ The Settings, Connections, Memory and Layer sensitivity windows rebuilt to match
 - **Memory is easier to read:** no stray box character before the notes, and Export and the three Clear buttons sit in two columns under the notes.
 - **Layer sensitivity shows the whole project:** a list of every layer with its protection comes first; click a row to change that layer.
 
-## Unreleased: the rebuilt panel, part 4: narrow, wide, keyboard and right to left (2026-12-26, PLAN-127, not released)
+## Folded into 1.20.1: the rebuilt panel, part 4: narrow, wide, keyboard and right to left (2026-12-26, PLAN-127)
 
 The last part of the panel rebuild (phase 7), stacked on part 3. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows. Arabic translation is not part of it.
 
@@ -36,7 +36,7 @@ The last part of the panel rebuild (phase 7), stacked on part 3. Built on a bran
 - **Right to left:** in QGIS set to Arabic or another right-to-left language the panel mirrors and card edges sit on the right. File names, CRS codes and numbers with units keep their order inside Arabic text.
 - **Fixed on the way:** at the narrowest width a card under the welcome block could make the panel flicker and crash QGIS.
 
-## Unreleased: the rebuilt panel, part 3: result cards (2026-12-26, PLAN-126, not released)
+## Folded into 1.20.1: the rebuilt panel, part 3: result cards (2026-12-26, PLAN-126)
 
 The third part of the panel rebuild (phase 7), stacked on part 2. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -45,7 +45,7 @@ The third part of the panel rebuild (phase 7), stacked on part 2. Built on a bra
 - **Buttons that act on the real layer:** Zoom to layer, Print map, Open file and Show in folder use the layer or file the card is about. When you send the next message the card stays in the chat without buttons.
 - **A confirmed step reports the same way:** after you press a card's button, the outcome is a result card instead of a "Confirmed & executed" line.
 
-## Unreleased: the rebuilt panel, part 2: the chat and its cards (2026-12-26, PLAN-125, not released)
+## Folded into 1.20.1: the rebuilt panel, part 2: the chat and its cards (2026-12-26, PLAN-125)
 
 The second part of the panel rebuild (phase 7), stacked on part 1. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -55,7 +55,7 @@ The second part of the panel rebuild (phase 7), stacked on part 1. Built on a br
 - **Which layers the question uses:** a line under the header names the layers the next question uses, chosen by layer, so two layers with the same name are told apart by their group or file. Removing a layer updates it at once.
 - **Scrolling:** cards scroll with the chat; if you scrolled up, new messages no longer pull you down, and a New messages button takes you to the end.
 
-## Unreleased: the rebuilt panel, part 1: header and composer (2026-12-26, PLAN-124, not released)
+## Folded into 1.20.1: the rebuilt panel, part 1: header and composer (2026-12-26, PLAN-124)
 
 The first part of the panel rebuild (phase 7, the dock UI spec), stacked on the owner's choices below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -63,7 +63,7 @@ The first part of the panel rebuild (phase 7, the dock UI spec), stacked on the 
 - **One Send or Stop button:** the composer has one button that turns into Stop while a task runs and reads Stopping until the task has really ended. Esc stops a running task. The box grows from two to six lines and stays editable while a task runs; Attach holds a file or the current map view.
 - **Colours, sizes and icons from one set:** text and edges meet their contrast targets in light and dark QGIS themes, text sizes follow your QGIS font and never go under 8 pt, and icons are redrawn and stay sharp at 125 to 200 % display scaling.
 
-## Unreleased: your choices on cloud data and offline dashboards for 1.20.1 (2026-12-26, PLAN-123, not released)
+## Folded into 1.20.1: your choices on cloud data and offline dashboards (2026-12-26, PLAN-123)
 
 The owner's answers to the open questions of phases 5 and 6, stacked on the readable panel changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -72,7 +72,7 @@ The owner's answers to the open questions of phases 5 and 6, stacked on the read
 - **Dashboards work offline (R36):** HTML dashboards carry their own copies of Leaflet, jQuery, Bootstrap, Font Awesome, the marker plugins, d3 and Chart.js (licences in core/web_libraries/LICENSES), so they open with no internet apart from the map tiles. Each dashboard is about 2.4 MB larger.
 - **Code quality guard (R38, R39):** tests stop large modules from growing and broad error handlers from increasing. No plugin behaviour changes.
 
-## Unreleased: readable panel and setup steps for 1.20.1 (2026-12-26, PLAN-122, not released)
+## Folded into 1.20.1: readable panel and setup steps (2026-12-26, PLAN-122)
 
 Phase 6 of the 1.20.0 task list, stacked on the safe defaults changes below. The panel rebuild (phase 7) is separate. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -85,7 +85,7 @@ Phase 6 of the 1.20.0 task list, stacked on the safe defaults changes below. The
 - **Setup steps for your platform (V3, V7):** the missing-package notice is three lines, names the OSGeo4W Shell on Windows and a terminal elsewhere, says to restart QGIS, and is shown once until the missing set changes.
 - **Defaults table (R41):** SECURITY.md lists the security-relevant defaults, read from the code and checked by a test.
 
-## Unreleased: safe defaults and background work for 1.20.1 (2026-12-26, PLAN-121, not released)
+## Folded into 1.20.1: safe defaults and background work (2026-12-26, PLAN-121)
 
 Phase 5 of the 1.20.0 task list, stacked on the AI execution integrity changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -98,7 +98,7 @@ Phase 5 of the 1.20.0 task list, stacked on the AI execution integrity changes b
 - **Install command (R37):** the missing-package notice names QGIS's own Python instead of qgis-bin.exe; constraints.txt caps each optional package.
 - **Release checklist (R40):** docs/RELEASE_QA_MATRIX.md lists the twelve runs one release ZIP must pass.
 
-## Unreleased: AI execution integrity for 1.20.1 (2026-12-26, PLAN-120, not released)
+## Folded into 1.20.1: AI execution integrity (2026-12-26, PLAN-120)
 
 Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -111,7 +111,7 @@ Phase 4 of the 1.20.0 task list, stacked on the output accuracy changes below. B
 - **Downloaded text (R28):** results of every download tool are marked as third-party text, and layer names reach the model quoted.
 - **Scripts cannot reach your files (R20):** a model-written script can no longer open, write or replace your files by path, or write through a database or web provider; it is reported as blocked. In a project with a RESTRICTED or SENSITIVE layer, scripts are off unless you tick "Also in projects with protected layers" in Settings > Privacy.
 
-## Unreleased: output accuracy and print layout for 1.20.1 (2026-12-26, PLAN-119, not released)
+## Folded into 1.20.1: output accuracy and print layout (2026-12-26, PLAN-119)
 
 Phase 3 of the 1.20.0 task list, stacked on the data persistence changes above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -123,7 +123,7 @@ Phase 3 of the 1.20.0 task list, stacked on the data persistence changes above. 
 - **Two layers with one name (R10):** a tool now asks which one is meant, and accepts the layer's ID.
 - **Printed scale (R09), checks on the final page and the legend panel (R13), full credits (V8):** atlas pages print their own scale; the footer and legend are checked on the page as it prints; a short legend no longer sits in a mostly empty panel; every source is named in full.
 
-## Unreleased: data persistence for 1.20.1 (2026-12-26, PLAN-118, not released)
+## Folded into 1.20.1: data persistence (2026-12-26, PLAN-118)
 
 Phase 2 of the 1.20.0 task list, stacked on the release blockers above. Built on a branch and a draft pull request; no version bump, tag, build or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.
 
@@ -158,7 +158,7 @@ Not verified: no full hand test has been run on these candidates. Remaining befo
 
 | Version | Date | Summary |
 |---|---|---|
-| [1.20.1](#v1-20-1) | 2026-12-26 | **Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0: downloaded layers keep their file, the WorldPop raster survives the lookup cache, and print layouts show the whole area.** |
+| [1.20.1](#v1-20-1) | 2026-12-26 | **Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0 (downloaded layers keep their file, the WorldPop raster survives the lookup cache, print layouts show the whole area), works through the 1.20.0 review findings and rebuilds the chat panel and windows.** |
 | [1.20.0](#v1-20-0) | 2026-12-24 | **Stable release 1.20.0. No breaking changes -- requires QGIS 4.2+. Built first for humanitarian aid operations, and the sum of the 1.20.0 release candidates 1 to 26 since 1.18.5, the last published release: flood, engineering and hydrology tools (screening models, never opened in HEC-RAS), OCHA, HDX, Copernicus emergency mapping and security data finders, reports and maps that state where their data came from, audit fixes so nothing is undone or overwritten without your confirmation, and many fixes from the smoke runs and the Windows crisis runs.** |
 | [1.20.0-rc11](#v1-20-0-rc11) | 2026-12-04 | **Pre-release 1.20.0-rc11.** No breaking changes -- requires QGIS 4.2+. Built on 1.20.0-rc10: engineering and flood tools with a HEC-RAS exchange (screening models, never opened in HEC-RAS), a faster switch to backup OpenStreetMap servers, a population-raster unit check that reads values, fixes from the test runs, and a way to measure which tool a model picks first. A pre-release for hand testing; it is promoted to stable only after named hand rows pass.
 | [1.20.0-rc10](#v1-20-0-rc10) | 2026-11-30 | **Pre-release 1.20.0-rc10.** No breaking changes -- requires QGIS 4.2+. Built on 1.20.0-rc9: the text on the situation, field, change and epidemic-bulletin layout pages is now measured with the real font and shortened until it fits its box and clears the footer, 'what is at this point' accepts a distance in metres (converted correctly on a lat/lon layer), and a spatial report lists the data sources of fetched layers even when the layers were not named. A pre-release for hand testing; it is promoted to stable only after named hand rows pass. |
@@ -267,9 +267,9 @@ The detailed narrative entries below are unchanged -- this table is purely an ad
 top of them.
 
 <a id="v1-20-1"></a>
-## [1.20.1] — 2026-12-26 — Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0: downloaded layers keep their file, the WorldPop raster survives the lookup cache, and print layouts show the whole area.
+## [1.20.1] — 2026-12-26 — Patch release 1.20.1. No breaking changes -- requires QGIS 4.2+. Fixes the three serious bugs of 1.20.0 (downloaded layers keep their file, the WorldPop raster survives the lookup cache, print layouts show the whole area), works through the 1.20.0 review findings and rebuilds the chat panel and windows.
 
-Patch release for the three P0 items of the 1.20.0 merged findings register (PLAN-117). No breaking changes; QGIS 4.2+. Live-tested in CI on QGIS 4.2.2 and 4.4.0; released only after the hand test in desktop QGIS on Windows (row C45). Prepared 2026-12-26; the date below is the day it was prepared, not the release day.
+Patch release for the 1.20.0 merged findings register: the three P0 items (PLAN-117, below), then phases 2 to 7 and the fixes from the full test of the test build (PLAN-118 to PLAN-129, listed in the "Folded into 1.20.1" sections above). No breaking changes; QGIS 4.2+. Live-tested in CI on QGIS 4.2.2 and 4.4.0; released only after the hand test in desktop QGIS on Windows (row C45). Prepared 2026-12-26; the date below is the day it was prepared, not the release day.
 
 - **Downloaded layers keep their file (R01):** a web-address GeoJSON, GeoPackage, GeoTIFF or zip, and the OSM, boundary, footprint and HDX fetches, now read a copy kept in the project's data/00_raw/downloads folder (the QGIS profile for an unsaved project), made before the layer. On 1.20.0 the layer read the temporary download that was deleted next, and in QGIS 4.2.2 on Linux it then read 0 of 3 features. A copy that cannot be made is now an error, not a success.
 - **WorldPop raster survives the lookup cache (R03):** the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
