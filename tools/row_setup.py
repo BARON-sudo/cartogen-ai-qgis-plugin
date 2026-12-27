@@ -216,8 +216,10 @@ def describe(row_id, files):
         lines.append(f"The empty scratch layer {spec['scratch']['name']} was made and loaded.")
     if spec["profiles"]:
         lines.append("cartogen_profiles\\smoke_cod.json was copied next to the saved project.")
+    plain = [g for g in spec["reset"] if g not in TEST_SETTING_VALUES and g != "save_test_settings"]      # PLAN-130: those get a sentence of their own below
+    if plain:
+        lines.append("Settings put back before the row: " + ", ".join(plain) + ".")
     if spec["reset"]:
-        lines.append("Settings put back before the row: " + ", ".join(spec["reset"]) + ".")
         if "ask_above_1mb" in spec["reset"]:
             lines.append("The setting 'Ask before downloads larger than' was set to 1 MB for you (the default is 50 MB); it is put back after the row. Do not change it.")
         if "save_connection" in spec["reset"]:
