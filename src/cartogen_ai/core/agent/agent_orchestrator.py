@@ -934,7 +934,7 @@ class CartogenAi:
         try:
             layers_before = self._loaded_layer_ids()
             res = func(**filtered_args)
-            if egress is not None and egress["action"] == "warn" and isinstance(res, dict):
+            if egress_gate.result_warning(egress, res):
                 res["egress_warning"] = egress["warning"]
             if egress_override_applied and isinstance(res, dict):
                 res["egress_override_note"] = (
@@ -1455,7 +1455,7 @@ class CartogenAi:
             # RM-C: a card a two-phase tool returns (large download, Sentinel scenes) was handed to the model but never registered as a pending
             # confirmation, and the Apply button is built only from registered tasks, so it had no button. Register it the way _real_execute_tool does.
             self._run_on_main_thread(lambda _a: self._register_preview_task(name, args, result), None)
-        if egress is not None and egress["action"] == "warn" and isinstance(result, dict):
+        if egress_gate.result_warning(egress, result):
             result["egress_warning"] = egress["warning"]
         return result
 

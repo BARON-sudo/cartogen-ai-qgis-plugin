@@ -331,6 +331,15 @@ def attachment_decision(client, file_name):
         return None
 
 
+def result_warning(egress, result):
+    """True when a Warn-mode decision should be attached to a tool's result. A call that failed or was refused (success False, or an error)
+    returned only its error to the model, so nothing of the layer went out: the reply must not say that its data "may have been sent"
+    (1.20.1 test run, row C48 step 6: a refused script was named as having sent a SENSITIVE layer). Pure."""
+    if not (isinstance(egress, dict) and egress.get("action") == "warn" and isinstance(result, dict)):
+        return False
+    return not (result.get("success") is False or result.get("error"))
+
+
 def _layer_list(protected):
     return "; ".join(f"'{n}' ({r})" for n, r in protected.items())
 
