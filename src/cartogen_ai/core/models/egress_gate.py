@@ -331,6 +331,27 @@ def attachment_decision(client, file_name):
         return None
 
 
+def result_warning(egress, result):
+    """True when a Warn-mode decision should be attached to a tool's result. A call that failed or was refused (success False, or an error)
+    returned only its error to the model, so nothing of the layer went out: the reply must not say that its data "may have been sent"
+    (1.20.1 test run, row C48 step 6: a refused script was named as having sent a SENSITIVE layer). Pure."""
+    if not (isinstance(egress, dict) and egress.get("action") == "warn" and egress.get("warning")):
+        return False
+    if not isinstance(result, dict):
+        return True                     # a plain-text result went to the model as it is
+    return not (result.get("success") is False or result.get("error"))
+
+
+def note_warning(egress, result, turn_warnings):
+    """After a tool call in Warn mode: the model's note on the result (egress_warning) and the person's note for the reply (appended to
+    `turn_warnings`), only when result_warning says the call's data went out. Before the 1.20.1 test run the person's note was added before
+    the call ran, so a refused call was named too."""
+    if result_warning(egress, result):
+        turn_warnings.append(egress["warning"])
+        if isinstance(result, dict):
+            result["egress_warning"] = egress["warning"]
+
+
 def _layer_list(protected):
     return "; ".join(f"'{n}' ({r})" for n, r in protected.items())
 

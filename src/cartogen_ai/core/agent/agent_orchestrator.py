@@ -835,8 +835,6 @@ class CartogenAi:
             return egress["result"], egress, False
         if egress_override_applied:
             log_event("egress_override_confirmed", tag="Agent", tool=name, layer_count=len(egress["layers"]))
-        if egress is not None and egress.get("action") == "warn" and egress.get("warning"):
-            self.__dict__.setdefault("_turn_cloud_warnings", []).append(egress["warning"])
         if egress_override_applied and egress.get("untagged"):
             self.__dict__.setdefault("_untagged_approved", set()).update(egress["layers"])     # not asked again in this conversation
         return None, egress, bool(egress_override_applied)
@@ -934,8 +932,7 @@ class CartogenAi:
         try:
             layers_before = self._loaded_layer_ids()
             res = func(**filtered_args)
-            if egress is not None and egress["action"] == "warn" and isinstance(res, dict):
-                res["egress_warning"] = egress["warning"]
+            egress_gate.note_warning(egress, res, self.__dict__.setdefault("_turn_cloud_warnings", []))
             if egress_override_applied and isinstance(res, dict):
                 res["egress_override_note"] = (
                     "User confirmed sending {} ({}) to a cloud provider for this call.".format(
@@ -1145,7 +1142,7 @@ class CartogenAi:
             turn_tool_log.append(ToolLogEntry(tool, failed, problem, resolved))
             if tool_results.succeeded(result):
                 self.__dict__.setdefault("_succeeded_tools", set()).add(tool)
-            guard.record_call(tool, resolved, failed, problem or "", tool_operations.get_tool_operation_type(tool))
+            guard.record_call(tool, resolved, failed, problem or "", tool_operations.get_tool_operation_type(tool), tool_results.outcome_of(result) == tool_results.PENDING)
             status = tool_results.status_of(result)
             if status in response_guard.NOT_RUN_STATUSES:
                 turn_pending.append(tool)
@@ -1455,8 +1452,7 @@ class CartogenAi:
             # RM-C: a card a two-phase tool returns (large download, Sentinel scenes) was handed to the model but never registered as a pending
             # confirmation, and the Apply button is built only from registered tasks, so it had no button. Register it the way _real_execute_tool does.
             self._run_on_main_thread(lambda _a: self._register_preview_task(name, args, result), None)
-        if egress is not None and egress["action"] == "warn" and isinstance(result, dict):
-            result["egress_warning"] = egress["warning"]
+        egress_gate.note_warning(egress, result, self.__dict__.setdefault("_turn_cloud_warnings", []))
         return result
 
     def _run_two_phase_tool(self, name, arguments):
@@ -2156,7 +2152,7 @@ class CartogenAi:
         if outcome == tool_results.SUCCEEDED:
             self.__dict__.setdefault("_succeeded_tools", set()).add(name)
         ctx.guard.record_call(name, arguments, is_error, problem or "",
-                          tool_operations.get_tool_operation_type(name))
+                          tool_operations.get_tool_operation_type(name), outcome == tool_results.PENDING)
         data_source_is_down = data_source_is_down or loop_guard.data_source_down(tool_result)
         if name == "find_tools" and not is_error and isinstance(tool_result, dict):
             active_tools = self._offer_found_tools(active_tools, tool_result, ctx.base_tool_names)

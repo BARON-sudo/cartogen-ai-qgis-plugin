@@ -231,6 +231,7 @@ class CartogenAi:
         project = QgsProject.instance()
         project.readProject.connect(self._on_project_changed)
         project.cleared.connect(self._on_project_changed)
+        project.fileNameChanged.connect(self._on_project_file_named)     # 1.20.1 test run: notes follow a new project's first Save As
 
         # Deferred rather than called directly here: initGui() runs during QGIS's own plugin
         # load sequence, and popping a modal dialog synchronously inside it risks competing
@@ -306,6 +307,14 @@ class CartogenAi:
         except Exception as e:
             log_event("auto_open_of_the_panel_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
 
+    def _on_project_file_named(self, *_args):
+        """The open project got a (new) file name: its notes move with it (memory.SpatialMemoryManager.adopt_file_name)."""
+        if self._agent is not None:
+            try:
+                self._agent.memory_manager.adopt_file_name()
+            except (AttributeError, RuntimeError, OSError) as e:
+                log_event("memory_adopt_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
+
     def _on_project_changed(self, *_args):
         # #147 (audit F11): first thing, before any reload -- a turn still running for the previous project must stop and must
         # not write into this one (core/agent/project_session.py).
@@ -367,6 +376,7 @@ class CartogenAi:
             project = QgsProject.instance()
             project.readProject.disconnect(self._on_project_changed)
             project.cleared.disconnect(self._on_project_changed)
+            project.fileNameChanged.disconnect(self._on_project_file_named)
 
         try:
             from cartogen_ai.core.agent.scheduler import get_scheduler

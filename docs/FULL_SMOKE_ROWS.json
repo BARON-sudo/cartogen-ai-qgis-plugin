@@ -1939,6 +1939,7 @@
    "session": "C",
    "title": "A downloaded layer keeps its data, and a print layout shows the whole area",
    "covers": [
+    "test-run-fixes-1-20-1",
     "downloaded-layer-keeps-its-file-every-format",
     "worldpop-raster-survives-cache-expiry",
     "print-layout-map-shows-the-whole-extent"
@@ -1958,6 +1959,7 @@
    "session": "C",
    "title": "Results, notes and downloads stay with their project",
    "covers": [
+    "test-run-fixes-1-20-1",
     "two-phase-success-log-on-main-thread",
     "project-notes-stay-with-their-project",
     "save-project-asks-before-replacing",
@@ -2137,6 +2139,7 @@
    "session": "C",
    "title": "Result cards: what was really added, saved or written",
    "covers": [
+    "test-run-fixes-1-20-1",
     "receipt-contract",
     "result-card"
    ],

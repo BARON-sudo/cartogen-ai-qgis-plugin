@@ -7,6 +7,7 @@ import contextlib
 import math
 import os
 from types import SimpleNamespace
+from .printed_scale import live_scale_factor, printed_scale
 from ._layer_lookup import find_layer
 from .registry import register_tool
 from ._paths import resolve_output_path
@@ -162,7 +163,7 @@ def _fit_scalebar_labels(scalebar, map_item, bar_width_mm):
     """Apply scalebar_plan to a layout scale bar; leaves the QGIS default when the map's scale cannot be read. Never raises (a layout must still be made).
     Not run in a real QGIS session from the sandbox: CI's live job is its first execution."""
     with contextlib.suppress(Exception):
-        plan = scalebar_plan(map_item.scale(), bar_width_mm)
+        plan = scalebar_plan(printed_scale(map_item), bar_width_mm)
         if plan is None:
             return
         unit, per_segment, segments = plan
@@ -403,7 +404,7 @@ def _info_label_text(map_item):
     """'EPSG:4326 (WGS 84)   |   Scale 1:N' from the map item as it is now. Re-run by _fit_main_map once the map has its final size (R02)."""
     map_crs = map_item.crs()
     crs_text = f"{map_crs.authid()} ({map_crs.description()})" if map_crs and map_crs.isValid() else "CRS unknown"
-    return f"{crs_text}   |   Scale {_format_scale_denominator(map_item.scale())}"
+    return f"{crs_text}   |   Scale {_format_scale_denominator(printed_scale(map_item))}"
 
 
 def extent_fully_shown(shown, target, tolerance=1e-6):
@@ -464,7 +465,7 @@ def _fit_main_map(layout, map_item, target, bar_width_mm):
     info = layout.itemById("MAP_INFO")
     if info is not None:
         with contextlib.suppress(Exception):
-            info.setText(with_scale(info.text(), map_item.scale()))
+            info.setText(with_scale(info.text(), printed_scale(map_item)))
     map_item.refresh()
     return None
 
@@ -487,10 +488,11 @@ def with_scale(info_text, scale):
 LIVE_SCALE_TEXT = "Scale 1:[% format_number(map_get(item_variables('MAP_MAIN'), 'map_scale'), 0) %]"
 
 
-def with_live_scale(info_text):
-    """`info_text` with its 'Scale 1:N' part replaced by LIVE_SCALE_TEXT; the rest is kept. Pure."""
+def with_live_scale(info_text, factor=1.0):
+    """`info_text` with 'Scale 1:N' replaced by LIVE_SCALE_TEXT (times `factor`, printed_scale.live_scale_factor); the rest is kept. Pure."""
     import re
-    replaced, count = re.subn(r"Scale (?:1:[\d,]+|unavailable)", lambda _m: LIVE_SCALE_TEXT, str(info_text or ""), count=1)
+    live = LIVE_SCALE_TEXT if abs(factor - 1.0) < 1e-9 else LIVE_SCALE_TEXT.replace("'map_scale')", f"'map_scale') * {factor:.6f}")
+    replaced, count = re.subn(r"Scale (?:1:[\d,]+|unavailable)", lambda _m: live, str(info_text or ""), count=1)
     return replaced if count else str(info_text or "")
 
 
@@ -501,7 +503,7 @@ def refresh_info_scale(layout, map_item):
     info = layout.itemById("MAP_INFO")
     if info is not None:
         with contextlib.suppress(Exception):
-            info.setText(with_scale(info.text(), map_item.scale()))
+            info.setText(with_scale(info.text(), printed_scale(map_item)))
 
 
 def _add_info_label(layout, map_item, g):
@@ -1047,13 +1049,8 @@ def _add_title_legend_and_scalebar(layout, map_item, title, g):
     legend.attemptMove(QgsLayoutPoint(col_x, legend_y, LAYOUT_MM))
     legend.attemptResize(QgsLayoutSize(col_w, legend_h, LAYOUT_MM))
 
-    # Scalebar Item -- a fixed 1000m/segment setting only makes sense at
-    # whatever single zoom level it was tuned for; at a full-country
-    # extent (e.g. after zoom_to_layer above) that produces a segment
-    # count/label so far off the map's actual scale that the numbers and
-    # bar visibly overlap in the export (seen live). applyDefaultSize()
-    # picks a sensible segment count/size FOR THE MAP'S CURRENT SCALE
-    # instead of a value hand-tuned for one specific zoom level.
+    # Scalebar Item -- a fixed 1000m/segment setting only fits the zoom it was tuned for; at a full-country extent (after zoom_to_layer
+    # above) the numbers and bar overlapped in the export (seen live). applyDefaultSize() picks a segment count/size FOR THE MAP'S SCALE.
     scalebar = QgsLayoutItemScaleBar(layout)
     scalebar.setLinkedMap(map_item)
     scalebar.setUnits(DISTANCE_KM)
@@ -1490,7 +1487,7 @@ def export_layout_atlas(layout_name: str, coverage_layer_name: str, output_direc
         try:
             info_before = info_item.text() if info_item is not None else None
             if info_before is not None:
-                info_item.setText(with_live_scale(info_before))
+                info_item.setText(with_live_scale(info_before, live_scale_factor(map_item)))
         except Exception as exc:     # a layout with no readable info line exports as before
             log_event("swallowed_exception", tag="Tools", tool="atlas_live_scale", error_class=type(exc).__name__, error=True)
             info_item = None

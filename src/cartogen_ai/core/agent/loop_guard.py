@@ -65,8 +65,9 @@ class LoopGuard:
         self._wrapped_up = False
         self.stop = None        # {"reason", "detail"} once triggered
 
-    def record_call(self, name, arguments, is_error, error_text="", operation_type=None):
-        """Record one finished tool call. Returns the stop dict if this call tripped a rule, else None."""
+    def record_call(self, name, arguments, is_error, error_text="", operation_type=None, pending=False):
+        """Record one finished tool call. Returns the stop dict if this call tripped a rule, else None. `pending`: the call only reached its
+        confirmation card, so it is not "done" (1.20.1 test run: a stopped request listed such a step under "Done so far")."""
         key = call_key(name, arguments)
         if name not in EXEMPT_FROM_DUPLICATES:
             self._seen[key] = self._seen.get(key, 0) + 1
@@ -84,7 +85,8 @@ class LoopGuard:
                 self.stop = {"reason": "repeated_failure", "detail": f"{self._failures} tool calls failed in this request"}
         else:
             self._consecutive[name] = 0
-            self.done.append(name)
+            if not pending:
+                self.done.append(name)
             if operation_type in STATE_CHANGING:
                 self._round_progress = True
                 # A read-only call (get_provenance_record, get_layer_sensitivity...) answers differently after a layer was changed, so

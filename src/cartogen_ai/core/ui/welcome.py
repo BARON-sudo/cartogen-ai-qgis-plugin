@@ -177,7 +177,9 @@ class WelcomeBlock(QFrame):
             f"QPushButton#starterRow:hover {{ background: {tokens['teal_tint']}; }}"
             f"QPushButton#starterRow:focus {{ border: 2px solid {tokens['focus']}; }}"
             f"QFrame#privacyNote {{ background: {tokens['panel']}; border: 1px solid {tokens['line']}; border-radius: 4px; }}"
-            f"QFrame#welcomeBlock QLabel {{ background: transparent; border: none; }}")
+            f"QFrame#welcomeBlock QLabel {{ background: transparent; border: none; }}"
+            # 1.20.1 test run, QGIS's Night Mapping theme: the theme's own label colour (#aaa) on the note's panel was 3.2:1; the muted token is 4.5:1
+            f"QFrame#privacyNote QLabel {{ color: {tokens['muted']}; }}")
 
 
 class NoticeBanner(QFrame):

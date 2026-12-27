@@ -2156,7 +2156,7 @@ def spatial_join(target_layer, join_layer, mode="attributes"):
             "PREFIX": "",
             "OUTPUT": "memory:",
         },
-        f"{target_layer}_joined",
+        f"{a.name()}_joined",
     )
     if isinstance(res, dict) and crs_info.get("warning"):
         res["crs_warning"] = crs_info["warning"]
@@ -2184,7 +2184,7 @@ def _count_join_features(polygons, points, target_layer, join_layer):
     field = count_field_name(polygons)
     res = _run_and_add("native:countpointsinpolygon",
                        {"POLYGONS": polygons, "POINTS": points, "WEIGHT": "", "CLASSFIELD": "", "FIELD": field, "OUTPUT": "memory:"},
-                       f"{target_layer}_{join_layer}_count")
+                       f"{polygons.name()}_{points.name()}_count")      # the layers' names, never an ID the person gave to tell two apart
     if isinstance(res, dict) and res.get("success"):
         res["count_field"] = field
         new = QgsProject.instance().mapLayersByName(res["layer_name"])

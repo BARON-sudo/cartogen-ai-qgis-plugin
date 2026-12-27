@@ -53,10 +53,24 @@ def action_of(tool_name, arguments, result):
     return None
 
 
-def build_receipt(tool_name, arguments, result):
-    """The receipt of one tool call, from the tool's own result. None for a read-only call. Pure."""
+def names_a_new_layer(tool_name, result):
+    """True for a successful call that reports a layer by name and nothing else a card could show, such as add_layer_from_path and
+    buffer_analysis ({"success": True, "layer_name": ...}). 1.20.1 test run (2026-12-26, row C54 steps 1 and 5): those calls got no result card,
+    because action_of needs a feature count or a layer ID. Whether the layer is new is left to verify_receipt, which drops a layer that was in
+    the project before the turn, so this is only used where that snapshot exists (turn_receipts with existing_ids). Pure."""
+    name = str(tool_name or "").lower()
+    if not isinstance(result, dict) or name.startswith(_READ_PREFIXES) or any(name.startswith(t) or name == t for t in _EDIT_TOOLS):
+        return False
+    return tool_result.outcome_of(result) == tool_result.SUCCEEDED and isinstance(result.get("layer_name"), str) and bool(result["layer_name"].strip())
+
+
+def build_receipt(tool_name, arguments, result, new_layer_ok=False):
+    """The receipt of one tool call, from the tool's own result. None for a read-only call. `new_layer_ok`: a call that only names a layer
+    counts as adding it (names_a_new_layer); the caller then checks it against the layers there before the turn. Pure."""
     arguments = arguments if isinstance(arguments, dict) else {}
     action = action_of(tool_name, arguments, result)
+    if action is None and new_layer_ok and names_a_new_layer(tool_name, result):
+        action = ADDED_LAYER
     if action is None:
         return None
     outcome = tool_result.outcome_of(result)
@@ -190,7 +204,7 @@ def turn_receipts(turn_calls, lookup, limit=3, existing_ids=None):
     result card. Pure apart from the lookup."""
     by_key = {}
     for name, arguments, result in turn_calls or []:
-        receipt = build_receipt(name, arguments, result)
+        receipt = build_receipt(name, arguments, result, new_layer_ok=existing_ids is not None)
         if receipt is None or receipt["outcome"] == tool_result.PENDING:
             continue
         key = receipt["layer_name"] or receipt["output_path"] or receipt["layer_id"] or name
