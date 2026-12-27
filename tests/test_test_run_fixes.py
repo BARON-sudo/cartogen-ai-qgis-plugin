@@ -112,10 +112,18 @@ class TestRefusedCallSendsNothing(unittest.TestCase):
         self.assertFalse(self.gate.result_warning(self.warn, {"error": "Model-written scripts are off in this project"}))
         self.assertFalse(self.gate.result_warning(self.warn, {"success": False, "message": "nothing done"}))
 
+    def test_the_reply_note_is_added_only_for_a_call_that_ran(self):
+        notes, ran, refused = [], {"count": 8}, {"error": "refused"}
+        self.gate.note_warning(self.warn, ran, notes)
+        self.gate.note_warning(self.warn, refused, notes)
+        self.assertEqual(notes, ["careful"])
+        self.assertEqual(ran["egress_warning"], "careful")
+        self.assertNotIn("egress_warning", refused)
+
     def test_no_warn_decision_no_warning(self):
         self.assertFalse(self.gate.result_warning(None, {"success": True}))
         self.assertFalse(self.gate.result_warning({"action": "block"}, {"success": True}))
-        self.assertFalse(self.gate.result_warning(self.warn, "plain text"))
+        self.assertTrue(self.gate.result_warning(self.warn, "plain text that went to the model"))
 
 
 if __name__ == "__main__":
