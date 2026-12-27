@@ -34,6 +34,12 @@ ACTIVE_ROW = "ACTIVE_ROW.json"            # the row the watcher has set up and t
 HARNESS_MODE = "AUTOPILOT_MODE"           # exists while the autopilot drives the rows: the watcher then sets up only on request
 SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for results\\RESULTS_GUI.csv writes one line here: [ROW |] STATUS | note | observations
 SHORT_CARD = "CARD.md"                    # the card of the row that is open now, always at this one short path
+# PLAN-130 (1.20.1 agent parts of rows C45 to C56): settings those rows change for the tester. They are saved before the row and written back after it, and also at the start of the NEXT
+# row, so a row that ended in a QGIS crash (its 'after' never ran) cannot leave the next rows with a misspelt protection mode, a proxy or the dark theme. Plain settings only, never a key.
+TEST_SETTING_KEYS = ("cartogen_ai/egress_gate_mode", "cartogen_ai/persist_project_memory", "cartogen_ai/persist_chat_history", "UI/UITheme",
+                     "proxy/proxyEnabled", "proxy/proxyHost", "proxy/proxyPort", "proxy/proxyType")
+SAVED_TEST_SETTINGS_KEY = "cartogen_smoke/saved_test_settings"
+SENSITIVITY_PROPERTY = "cartogen_ai/sensitivity"      # settings_keys.PROJECT_PROPERTY_SENSITIVITY; a literal so this file imports without the plugin
 
 
 def vec(file, layer=None, name=None):
@@ -55,6 +61,11 @@ def data(name):
 
 def net(name):
     return gpkg(NET, name)
+
+
+def grouped(item, group):
+    """The same layer item, put into a layer-tree group of that name. Pure."""
+    return {**item, "group": group}
 
 
 DEM = ras("smoke_dem.tif")
@@ -106,10 +117,31 @@ SETUP = {
     "D5-task-grid": {"layers": [vec("smoke_big_area.geojson"), data("smoke_admin")]},
     "E2-obfuscate": {"layers": [vec("smoke_multipoint.geojson"), data("smoke_admin"), net("smoke_points_4326")]},
     "E3-layout-model": {"layers": [data("smoke_admin"), data("smoke_zones"), ras("smoke_dem.tif", "smoke_dem"), net("smoke_roads")], "profiles": True},
+    "C48-ai-integrity": {"layers": [data("smoke_points")]},                   # its card starts from a saved project with one point layer; nothing loaded one before PLAN-130
+    # PLAN-130: the agent parts of the 1.20.1 hand rows (docs/COMPUTER_USE_AGENT_PARTS.json). 'copies' writes a reprojected copy into the row's folder and loads it; 'tags' sets a layer's
+    # sensitivity tag; the setting groups are saved before the row and written back after it.
+    "C46A-data-persistence-agent": {"layers": [data("smoke_admin")], "reset": ["save_test_settings", "notes_and_chat_on"], "after": ["restore_test_settings"]},
+    "C47A-output-accuracy-agent": {"copies": [{"from": data("smoke_admin"), "name": "districts", "crs": "EPSG:4326"},
+                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326"},
+                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326", "file": "facilities_copy"}]},
+    "C49A-safe-defaults-agent": {"layers": [data("smoke_points")], "reset": ["save_test_settings", "egress_blok"], "after": ["restore_test_settings"]},
+    "C50A-visual-findings-agent": {"layers": [data("smoke_admin")]},
+    "C51A-owner-choices-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps")], "tags": {"camps": "SENSITIVE"},
+                                 "reset": ["save_test_settings", "egress_warn"], "after": ["restore_test_settings"]},
+    "C52A-dock-header-composer-agent": {"layers": [data("smoke_admin"), data("smoke_points")], "reset": ["save_connection", "save_test_settings", "egress_warn"],
+                                        "after": ["restore_connection", "restore_test_settings"]},
+    "C53A-dock-cards-context-agent": {"layers": [grouped(gpkg(DATA, "smoke_admin", "Jordan ADM1"), "Boundaries"), grouped(gpkg(DATA, "smoke_admin", "Jordan ADM1"), "Old"),
+                                                 gpkg(DATA, "smoke_points", "sites")]},
+    "C55A-dock-layout-a11y-rtl-agent": {"layers": [gpkg(DATA, "smoke_points", "sites")]},
+    "C56A-windows-restyle-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps"), data("smoke_admin")], "tags": {"camps": "RESTRICTED"}},
+    "C56B-windows-night-mapping-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps"), data("smoke_admin")], "tags": {"camps": "RESTRICTED"},
+                                         "reset": ["save_test_settings", "theme_night"], "after": ["restore_test_settings"]},
 }
 
 # Text the card shows INSTEAD of the hand sheet's "START FROM" paragraph, and rewrites of steps that need the keyboard for a path (the second element must occur in the card, tests prove it).
 DO_FIXES = {
+    "C48-ai-integrity": [(r"Run a script that opens the file Documents\\notes\.gpkg and deletes its features \(use any real path to a GeoPackage or Shapefile you do not need\)\.",
+                          "Run a script that opens the file {files}\\smoke_data.gpkg and deletes the features of its layer smoke_zones. (That file is this row's private copy.)")],
     "A1-layout-script": [(None, ("The script has already run the layout check and shows its pages in the window titled 'Layout check pages' (Next and Previous buttons, one page picture at a time). Click through ALL pages and look at each: "
                                  "footer complete and inside the page, legend entries not cut, logo left of the title, sign-off readable, disclaimer not overlapping. The table of checks (L1 to L10) is in the box under the picture: "
                                  "any line starting FAIL decides the row, say which. Do not open the console, File Explorer or any .pdf. If the window is missing, give SKIP with the reason."))],
@@ -162,7 +194,7 @@ def project_path(package, row_id):
 
 def spec_for(row_id):
     """The setup of a row: its table entry on top of the default (a new empty project, saved, fresh chat). Pure."""
-    return {"project": "empty", "layers": [], "crs": {}, "profiles": False, "reset": [], "after": [], "render": "", **SETUP.get(row_id, {})}
+    return {"project": "empty", "layers": [], "crs": {}, "profiles": False, "reset": [], "after": [], "render": "", "copies": [], "tags": {}, **SETUP.get(row_id, {})}
 
 
 def describe(row_id, files):
@@ -173,16 +205,32 @@ def describe(row_id, files):
              "A new chat was started and evidence saving is on."]
     if spec["layers"]:
         lines.append("Already loaded: " + ", ".join(item["name"] for item in spec["layers"]) + (" (smoke_mesh was given CRS " + spec["crs"]["smoke_mesh"] + ")" if "smoke_mesh" in spec["crs"] else "") + ".")
+    groups = [f"{item['name']} in the group {item['group']}" for item in spec["layers"] if item.get("group")]
+    if groups:
+        lines.append("Put into layer groups: " + "; ".join(groups) + ".")
+    if spec["copies"]:
+        lines.append("Already loaded, as copies in " + spec["copies"][0]["crs"] + ": " + ", ".join(c["name"] for c in spec["copies"]) + ".")
+    if spec["tags"]:
+        lines.append("Sensitivity tags set: " + ", ".join(f"{name} {level}" for name, level in spec["tags"].items()) + ". Other layers have no tag.")
     if spec.get("scratch"):
         lines.append(f"The empty scratch layer {spec['scratch']['name']} was made and loaded.")
     if spec["profiles"]:
         lines.append("cartogen_profiles\\smoke_cod.json was copied next to the saved project.")
+    plain = [g for g in spec["reset"] if g not in TEST_SETTING_VALUES and g != "save_test_settings"]      # PLAN-130: those get a sentence of their own below
+    if plain:
+        lines.append("Settings put back before the row: " + ", ".join(plain) + ".")
     if spec["reset"]:
-        lines.append("Settings put back before the row: " + ", ".join(spec["reset"]) + ".")
         if "ask_above_1mb" in spec["reset"]:
             lines.append("The setting 'Ask before downloads larger than' was set to 1 MB for you (the default is 50 MB); it is put back after the row. Do not change it.")
         if "save_connection" in spec["reset"]:
             lines.append("The connection in use (and the CLI tick and models) was saved; the script puts it back after this row, so change connections freely here.")
+        if "save_test_settings" in spec["reset"]:
+            lines.append("The protection mode, note and chat saving, the proxy and the QGIS theme were saved; the script puts them back after this row, so change them freely when the card says.")
+        for group, words in (("egress_blok", "The cloud protection mode was set to the misspelt value blok on purpose."), ("egress_warn", "The cloud protection mode was set to Warn."),
+                             ("notes_and_chat_on", "Note saving and Save the conversation in the project file were switched on."),
+                             ("theme_night", "QGIS was switched to its dark Night Mapping theme.")):
+            if group in spec["reset"]:
+                lines.append(words)
     if spec["render"]:
         lines.append("The layout check was run for you and its pages are shown in a window.")
     return lines
@@ -332,6 +380,29 @@ def _scratch(spec, folder, project):
     return ""
 
 
+def _copy_layer(spec, folder, project):
+    """PLAN-130: a copy of a vector item reprojected to spec['crs'], written as <name>.gpkg (or <file>.gpkg) into the row's folder and loaded under spec['name']. Returns a problem text or ''."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsVectorFileWriter, QgsVectorLayer
+    source, problem = _layer(spec["from"], folder)
+    if source is None:
+        return problem
+    stem = spec.get("file") or spec["name"]
+    path = os.path.join(folder, stem + ".gpkg")
+    options = QgsVectorFileWriter.SaveVectorOptions()
+    options.driverName = "GPKG"
+    options.layerName = spec["name"]
+    target = QgsCoordinateReferenceSystem(spec["crs"])
+    options.ct = QgsCoordinateTransform(source.crs(), target, project)
+    result = QgsVectorFileWriter.writeAsVectorFormatV3(source, path, project.transformContext(), options)
+    if result[0] != QgsVectorFileWriter.WriterError.NoError:
+        return f"{spec['name']} could not be written: {result[1]}"
+    layer = QgsVectorLayer(f"{path}|layername={spec['name']}", spec["name"], "ogr")
+    if not layer.isValid():
+        return f"{spec['name']} did not load"
+    project.addMapLayer(layer)
+    return ""
+
+
 def reset_settings(groups):
     from qgis.core import QgsSettings
     settings = QgsSettings()
@@ -350,16 +421,50 @@ def reset_settings(groups):
             if saved:
                 restore_connection(json.loads(saved), settings.setValue, settings.remove)
                 settings.remove(SAVED_CONNECTION_KEY)
+        elif group == "save_test_settings":
+            if not settings.value(SAVED_TEST_SETTINGS_KEY, ""):           # a snapshot left by a crashed attempt of this row is the one to keep: it holds the person's own values
+                settings.setValue(SAVED_TEST_SETTINGS_KEY, json.dumps(snapshot_connection(settings.value, TEST_SETTING_KEYS)))
+        elif group == "restore_test_settings":
+            saved = settings.value(SAVED_TEST_SETTINGS_KEY, "")
+            if saved:
+                restore_connection(json.loads(saved), settings.setValue, settings.remove, TEST_SETTING_KEYS)
+                settings.remove(SAVED_TEST_SETTINGS_KEY)
+                _apply_live_settings(settings)
+        elif group in TEST_SETTING_VALUES:
+            for key, value in TEST_SETTING_VALUES[group].items():
+                settings.setValue(key, value)
+            _apply_live_settings(settings)
 
 
-def snapshot_connection(value):
-    """{key: value or None} for the connection keys; `value(key, default)` reads a setting. Pure given `value`."""
-    return {key: (None if value(key, None) is None else str(value(key, None))) for key in CONNECTION_KEYS}
+# PLAN-130: the values a setting group writes (the snapshot of save_test_settings is taken first, in the same 'reset' list).
+TEST_SETTING_VALUES = {
+    "egress_blok": {"cartogen_ai/egress_gate_mode": "blok"},
+    "egress_warn": {"cartogen_ai/egress_gate_mode": "warn"},
+    "notes_and_chat_on": {"cartogen_ai/persist_project_memory": True, "cartogen_ai/persist_chat_history": True},
+    "theme_night": {"UI/UITheme": "Night Mapping"},
+}
 
 
-def restore_connection(saved, set_value, remove):
-    """Writes the saved connection back; a key that was not set before is removed again. Pure given the two callables."""
-    for key in CONNECTION_KEYS:
+def _apply_live_settings(settings):
+    """The theme and the proxy take effect in the running QGIS only when applied; everything else is read when it is used. Never raises."""
+    with contextlib.suppress(Exception):
+        from qgis.core import QgsApplication
+        theme = str(settings.value("UI/UITheme", "default") or "default")
+        if theme in QgsApplication.uiThemes():
+            QgsApplication.setUITheme(theme)
+    with contextlib.suppress(Exception):
+        from qgis.core import QgsNetworkAccessManager
+        QgsNetworkAccessManager.instance().setupDefaultProxyAndCache()
+
+
+def snapshot_connection(value, keys=CONNECTION_KEYS):
+    """{key: value or None} for the connection keys (or `keys`); `value(key, default)` reads a setting. Pure given `value`."""
+    return {key: (None if value(key, None) is None else str(value(key, None))) for key in keys}
+
+
+def restore_connection(saved, set_value, remove, keys=CONNECTION_KEYS):
+    """Writes the saved values back; a key that was not set before is removed again. Pure given the two callables."""
+    for key in keys:
         if key not in saved:
             continue
         if saved[key] is None:
@@ -410,6 +515,8 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     os.makedirs(folder, exist_ok=True)
     target = project_path(package, row_id)
     try:
+        if "save_test_settings" not in spec["reset"]:
+            reset_settings(["restore_test_settings"])      # PLAN-130: a row that ended in a crash never ran its 'after'
         reset_settings(spec["reset"])
         project.clear()
         if spec["project"] == "start":
@@ -433,7 +540,23 @@ def apply(card, package, root, results, skip_render=False, iface=None):
                 continue
             if item["name"] in spec["crs"]:
                 layer.setCrs(QgsCoordinateReferenceSystem(spec["crs"][item["name"]]))
-            project.addMapLayer(layer)
+            if item.get("group"):
+                tree = project.layerTreeRoot()
+                group = tree.findGroup(item["group"]) or tree.addGroup(item["group"])
+                project.addMapLayer(layer, False)
+                group.addLayer(layer)
+            else:
+                project.addMapLayer(layer)
+        for copy in spec["copies"]:
+            problem = _copy_layer(copy, files, project)
+            if problem:
+                problems.append(problem)
+        for name, level in spec["tags"].items():
+            found = project.mapLayersByName(name)
+            if not found:
+                problems.append(f"{name} is not loaded, so it could not be tagged {level}")
+            for layer in found:
+                layer.setCustomProperty(SENSITIVITY_PROPERTY, json.dumps({"level": level, "reason": "set by the test script"}))
         if spec.get("scratch"):
             problem = _scratch(spec["scratch"], files, project)
             if problem:

@@ -7,6 +7,7 @@ numbers of the machine-checkable rows with no agent at all, the test inputs of t
 prompt for the agent, and the analysis script that refuses to trust a PASS without program-made evidence. Rows that need a second program or a fluent reader are on their cards as 'human row'."""
 import argparse
 import json
+import re
 import sys
 import tempfile
 import zipfile
@@ -59,7 +60,7 @@ PAUSE INSTEAD OF SKIP (a pause keeps the row open; nothing is lost)
 - If CARD.md starts with PAUSED when you open it (for example in a new session), the run is waiting: read why, and write RESUME only when the cause is gone.
 - If CARD.md starts with MODEL CHECK FAILED, the run never started: tell the owner those words and stop. Write nothing into RESULT.txt.
 
-SETTINGS: you MAY change Cartogen AI's settings (Settings window, Connections window) and QGIS project settings whenever a card tells you to; that is part of the test. Write each change into the last part of your line. The script puts the settings it resets back by itself. You never change Windows settings and never touch an API key.
+SETTINGS: you MAY change Cartogen AI's settings (Settings window, Connections window, Privacy window), QGIS project settings, QGIS's own Settings > Options pages and the Plugins > Manage and Install Plugins list whenever a card tells you to, exactly as it says; that is part of the test. The first rows (C45A to C56B) test the build itself and ask for these. Write each change into the last part of your line. The script puts the settings it resets back by itself. You never change Windows settings and never touch an API key.
 
 WHEN SOMETHING GOES WRONG (fix it yourself)
 - QGIS looks frozen ("Not Responding"): tools can block it for up to 6 minutes. Wait, look at the screen every minute, click nothing. After 8 minutes with no change: write FAIL with the note "no reply"; if QGIS still does not answer after 3 more minutes, open Task Manager (Ctrl+Shift+Esc), select QGIS, End task. RUN_EVERYTHING reopens it and the script sets the same row up again from the start.
@@ -304,15 +305,23 @@ echo Done. Open results\\REPORT.md.
 """
 
 
-def build_stamp():
-    """Which commit the package was built from, so the watcher (and the owner) can tell a new package from an old one unzipped over the same folder name. Pure apart from a git call."""
+def build_stamp(plugin_label=""):
+    """Which commit the package was built from, so the watcher (and the owner) can tell a new package from an old one unzipped over the same folder name. With `plugin_label` (the plugin
+    zip is a build of another commit) it reads like the rc25 package: 'kit <commit> + plugin <label> built <time>'. Pure apart from a git call."""
     import datetime
     import subprocess
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True, timeout=20, check=False).stdout.strip() or "unknown"  # noqa: S607
     except (OSError, subprocess.SubprocessError):
         sha = "unknown"
-    return f"{sha} built {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}"
+    when = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+    return f"kit {sha} + plugin {plugin_label} built {when}" if plugin_label else f"{sha} built {when}"
+
+
+def agent_part_rows():
+    """PLAN-130: the parts of the 1.20.1 hand rows C45 to C56 that the agent can do inside QGIS. They run first, before sessions A to F, because they test the build under test. Pure."""
+    doc = json.loads((REPO / "docs" / "COMPUTER_USE_AGENT_PARTS.json").read_text(encoding="utf-8"))
+    return [dict(row) for row in doc["rows"]]
 
 
 def machine_map():
@@ -323,16 +332,23 @@ def machine_map():
     return out, doc["rows"]
 
 
-def build(plugin_zip, out_dir, scenarios_only=False):
+def build(plugin_zip, out_dir, scenarios_only=False, only_rows=(), plugin_label=""):
     plugin_zip = Path(plugin_zip).resolve()
     v = full.v2.version()
     if f"_v{v}.zip" not in plugin_zip.name:
         raise SystemExit(f"{plugin_zip.name} is not the {v} build")
     crisis_spec = json.loads((REPO / "docs" / "CRISIS_SCENARIOS.json").read_text(encoding="utf-8"))
-    rows = full.all_rows(full.load()) + crisis_data.card_rows(crisis_spec)           # PLAN-092: the live-data rows (session G) follow the rows of sessions A to F
+    rows = agent_part_rows() + full.all_rows(full.load()) + crisis_data.card_rows(crisis_spec)           # PLAN-092: the live-data rows (session G) follow the rows of sessions A to F
     mm, machine_rows = machine_map()
     if scenarios_only:                                         # L1 to L6 only: no program-checked rows, so nothing of docs/AGENT_RUN_ROWS.json is shipped or run
         rows = [r for r in rows if r["id"][:1] == "L" and r["id"][1:2].isdigit()]
+        mm, machine_rows = {}, []
+    if only_rows:                                              # a short package of named rows, like the rc25 four-row package (2026-12-22): no program-checked rows, no human rows
+        wanted = [r.strip() for r in only_rows if r.strip()]
+        missing = [w for w in wanted if not any(r["id"] == w or r["id"].split("-")[0] == w for r in rows)]
+        if missing:
+            raise SystemExit(f"--rows names rows that do not exist: {missing}")
+        rows = [r for w in wanted for r in rows if r["id"] == w or r["id"].split("-")[0] == w]
         mm, machine_rows = {}, []
     cards = smoke_cards.make_cards(rows, mm)
     unknown = sorted(set(mm) - {r["id"] for r in rows})
@@ -341,6 +357,8 @@ def build(plugin_zip, out_dir, scenarios_only=False):
     top = f"cartogen_ai_scenarios_haiku_{v}" if scenarios_only else f"cartogen_ai_computer_use_{v}"
     prompt = SCENARIO_PROMPT if scenarios_only else PROMPT
     out = Path(out_dir) / f"{top}.zip"
+    if only_rows and any(not c["can_run"] for c in smoke_cards.make_cards(rows, mm)):
+        raise SystemExit("--rows named a human row; a short package holds only rows the agent can run")
     with tempfile.TemporaryDirectory() as tmp:
         full.main(["x", "--plugin-zip", str(plugin_zip), "--out-dir", tmp])             # the same inputs, plugin zip and SHA-256 list as the full smoke package
         base = zipfile.ZipFile(next(Path(tmp).glob("cartogen_ai_full_smoke_*.zip")))
@@ -349,11 +367,14 @@ def build(plugin_zip, out_dir, scenarios_only=False):
             for name in base.namelist():
                 parts = name.split("/", 1)
                 if len(parts) == 2 and parts[1].startswith(("3_test_files/", "1_plugin/")):
-                    z.writestr(f"{top}/{parts[1]}", base.read(name))
+                    data = base.read(name)
+                    if plugin_label and parts[1] == "1_plugin/BUILD.txt":                  # the zip is a build of another commit than this kit: say which
+                        data = re.sub(rb"(?m)^commit: .*$", f"commit: plugin {plugin_label}; test kit of this package: see BUILD.txt at the top".encode(), data)
+                    z.writestr(f"{top}/{parts[1]}", data)
             readme = SCENARIO_README.format(v=v) if scenarios_only else README.format(v=v, n=len(cards), m=len(machine_rows), k=len(runnable), h=len(cards) - len(runnable))
             z.writestr(f"{top}/README.txt", readme.replace("\n", "\r\n"))
             z.writestr(f"{top}/HAIKU_PROMPT.md", prompt + "\n")
-            stamp = build_stamp()
+            stamp = build_stamp(plugin_label)
             z.writestr(f"{top}/BUILD.txt", stamp + "\n")
             z.writestr(f"{top}/FIRST_MESSAGE.txt", FIRST_MESSAGE.format(stamp=stamp, prompt=prompt))
             z.writestr(f"{top}/cards.json", json.dumps(cards, indent=1, ensure_ascii=False))
@@ -394,6 +415,8 @@ if __name__ == "__main__":
     ap.add_argument("--plugin-zip", required=True)
     ap.add_argument("--out-dir", default=str(REPO / "dist"))
     ap.add_argument("--scenarios-only", action="store_true", help="build the lean L1-L6 package for Haiku (cartogen_ai_scenarios_haiku_<v>.zip)")
+    ap.add_argument("--rows", default="", help="comma-separated row ids or codes (C45A,C48): a short package of only those rows, in that order")
+    ap.add_argument("--plugin-label", default="", help="what the plugin zip is, for BUILD.txt, e.g. '1.20.1 test build 759ed151'")
     a = ap.parse_args()
-    path, n, k = build(a.plugin_zip, a.out_dir, a.scenarios_only)
+    path, n, k = build(a.plugin_zip, a.out_dir, a.scenarios_only, a.rows.split(",") if a.rows else (), a.plugin_label)
     print(f"wrote {path}: {n} cards, {k} for the agent")
