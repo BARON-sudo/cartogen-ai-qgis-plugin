@@ -96,5 +96,27 @@ class TestUnsavedProjectNotes(unittest.TestCase):
         self.assertEqual(self._keys(self.unsaved), ["team_base"])
 
 
+class TestRefusedCallSendsNothing(unittest.TestCase):
+    """Row C48 step 6: a refused or failed call returned only its error, so the reply must not say its layer may have been sent."""
+
+    def setUp(self):
+        from cartogen_ai.core.models import egress_gate
+        self.gate = egress_gate
+        self.warn = {"action": "warn", "warning": "careful"}
+
+    def test_a_successful_call_keeps_the_warning(self):
+        self.assertTrue(self.gate.result_warning(self.warn, {"success": True, "count": 8}))
+        self.assertTrue(self.gate.result_warning(self.warn, {"count": 8}))
+
+    def test_a_refused_or_failed_call_gets_no_warning(self):
+        self.assertFalse(self.gate.result_warning(self.warn, {"error": "Model-written scripts are off in this project"}))
+        self.assertFalse(self.gate.result_warning(self.warn, {"success": False, "message": "nothing done"}))
+
+    def test_no_warn_decision_no_warning(self):
+        self.assertFalse(self.gate.result_warning(None, {"success": True}))
+        self.assertFalse(self.gate.result_warning({"action": "block"}, {"success": True}))
+        self.assertFalse(self.gate.result_warning(self.warn, "plain text"))
+
+
 if __name__ == "__main__":
     unittest.main()

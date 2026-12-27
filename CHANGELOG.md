@@ -14,6 +14,7 @@ Problems found by running the full test checklist on the 1.20.1 test build, stac
 - **Result cards after a load and a buffer:** loading a GeoPackage and buffering a layer now show the layer's result card.
 - **Stop closes the request's cards:** a confirmation card from a stopped request closes, and "Done so far" no longer lists a step that only waited for its card.
 - **Plain layer names:** counting points in polygons names the new layer after the two layers, never after an internal layer ID.
+- **No false "may have been sent":** in Warn mode, a call that was refused or failed (such as a model-written script in a project with a protected layer) is no longer named as having sent the protected layer to the cloud; it returned only its error.
 - **Night Mapping:** the privacy note under the panel's welcome is readable in QGIS's dark Night Mapping theme (its text was 3.3:1 on its background, now 4.5:1).
 
 ## Folded into 1.20.1: the windows match the panel (2026-12-26, PLAN-128)
