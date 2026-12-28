@@ -604,7 +604,17 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     out["notes"] = describe(row_id, files)
     out["ok"] = not problems
     out["card"] = card_with_setup(card, package, problems, root)
+    mark_plugin_log(row_id)
     return out
+
+
+def mark_plugin_log(row_id):
+    """Writes one line into the plugin's own log when a row is set up. Kit dry run, 2026-12-28: a row with no chat request (C52A, C56A, C56B) left
+    log_cartogenai.txt with only "no log line was captured", which reads like a broken capture; the line shows the capture works for every row.
+    Never raises."""
+    with contextlib.suppress(Exception):
+        from cartogen_ai.core.logger import log_info
+        log_info(f"test kit: row {row_id} set up", tag="TestKit")
 
 
 def card_with_setup(card, package, problems, root=None):

@@ -441,7 +441,7 @@ def preview_required(tool_name, arguments, decision, downloads=False):
             "(the user) have decided this specific data may leave this machine. Switching to a "
             "local provider (e.g. Ollama) in Settings avoids needing to override anything. "
             "Separately from this call: the names, field names, field types, CRS and feature counts of every layer in the project "
-            "are always visible to the cloud model, whatever you decide here (rc40 hand test, #93)." + download_note
+            "are always visible to the cloud model, whatever you decide here (rc40 hand test, #93)." + _invalid_setting_note() + download_note
         ),
         "code_snippet": "",
         "is_destructive": True,

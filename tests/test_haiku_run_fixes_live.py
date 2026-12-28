@@ -129,6 +129,8 @@ class TestMisspeltProtectionValue(unittest.TestCase):
         settings.setValue(SETTINGS_EGRESS_GATE_MODE, "blok")
         self.assertEqual(egress_gate.read_mode(), egress_gate.MODE_ENFORCE)
         self.assertIn("does not recognise", egress_gate._block_result("summarise_layer", {"smoke_points": "SENSITIVE"})["message"])
+        card = egress_gate.preview_required("summarise_layer", {}, {"action": "block", "layers": {"smoke_points": "SENSITIVE"}})
+        self.assertIn("does not recognise", card["rationale"])          # the card the person sees (Haiku kit dry run, 2026-12-28)
         settings.setValue(SETTINGS_EGRESS_GATE_MODE, "enforce")
         self.assertNotIn("does not recognise", egress_gate._block_result("summarise_layer", {"smoke_points": "SENSITIVE"})["message"])
 
