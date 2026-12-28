@@ -361,4 +361,6 @@ class TestPanelWidthByFile(unittest.TestCase):
         self.assertIn("panel_request(self.root)", (ROOT / "tools" / "row_driver.py").read_text(encoding="utf-8"))
         text = Path(row_setup.__file__).read_text(encoding="utf-8")
         self.assertIn('set_panel("normal")', text)
+        import build_computer_use
+        self.assertIn("PANEL.txt (narrow, normal or wide)", build_computer_use.PROMPT)       # the first message says it is a file the tester may write
         self.assertNotIn('plugins.get("cartogen_ai")', text)          # the plugin's key in qgis.utils.plugins is its folder name, cartogen_ai_plugin
