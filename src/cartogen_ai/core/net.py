@@ -369,9 +369,11 @@ def _qgis_send_following(method, url, header_items, data, timeout):
     return Reply(ok=False, status=0, headers=[], body=b"", error=f"too many redirects (more than {_MAX_REDIRECTS})", timed_out=False)
 
 
-def _qgis_send(method, url, header_items, data, timeout):
+def _qgis_send(method, url, header_items, data, timeout, follow_redirects=True):
     """One request through QGIS's network stack. Never raises for an HTTP error status: the caller decides."""
     header_items = list(header_items)
+    if not follow_redirects:
+        return _qgis_hop(method, url, header_items, data, timeout)
     if _needs_own_redirects(method, header_items):
         return _qgis_send_following(method, url, header_items, data, timeout)
     return _qgis_send_blocking(method, url, header_items, data, timeout)
@@ -558,13 +560,14 @@ class NetworkError(Exception):
         self.timed_out = timed_out
 
 
-def request(method, url, headers=None, data=None, timeout=30):
+def request(method, url, headers=None, data=None, timeout=30, follow_redirects=True):
     """requests-style call for the AI provider clients: returns (status, headers, body) for ANY HTTP status, including 4xx and
-    5xx, and raises NetworkError when there was no answer. Only valid when QGIS_NETWORK_AVAILABLE."""
+    5xx, and raises NetworkError when there was no answer. `follow_redirects=False` returns a 3xx response untouched for
+    credential exchanges that must never forward a code or verifier. Only valid when QGIS_NETWORK_AVAILABLE."""
     _check_scheme(url)
     if isinstance(data, str):
         data = data.encode("utf-8")
-    r = _qgis_send(method.upper(), url, list((headers or {}).items()), data, timeout)
+    r = _qgis_send(method.upper(), url, list((headers or {}).items()), data, timeout, follow_redirects=follow_redirects)
     if r.ok or r.status:
         return r.status or 200, r.headers, r.body
     raise NetworkError(r.error, timed_out=r.timed_out)

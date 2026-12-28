@@ -5,6 +5,7 @@
 # practice because QGIS's own bundled Python environment typically ships it already, but that's an
 # unstated assumption about the host environment, not a declared dependency of this package.
 requests
+cryptography>=41
 
 # Optional dependencies for Cartogen AI.
 # Enables document parsing (PDF/Word/Excel attachments), web search, PDF table
