@@ -33,6 +33,7 @@ class RowDriver:
         self.restarted = False           # the open row was set up while a pause on it was already standing: QGIS was started again, so it starts from step 1
 
     def tick(self, watcher):
+        row_setup.panel_request(self.root)          # a card step that needs the panel narrow, normal or wide writes one word into PANEL.txt
         self._ingest_short_result()
         self._show_pause()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))

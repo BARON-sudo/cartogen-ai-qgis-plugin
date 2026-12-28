@@ -1042,7 +1042,7 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="600"/>
+        <location filename="../plugin_main.py" line="587"/>
         <source>Address: %s
 
 The token below works only until you stop the server or close QGIS. Do not share it.</source>
@@ -1059,12 +1059,12 @@ The token below works only until you stop the server or close QGIS. Do not share
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="655"/>
+        <location filename="../plugin_main.py" line="642"/>
         <source>Cartogen AI Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="613"/>
+        <location filename="../plugin_main.py" line="600"/>
         <source>Cartogen workflow (*.cgworkflow.json);;JSON (*.json)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1074,22 +1074,22 @@ The token below works only until you stop the server or close QGIS. Do not share
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="602"/>
+        <location filename="../plugin_main.py" line="589"/>
         <source>Copy command</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="628"/>
+        <location filename="../plugin_main.py" line="615"/>
         <source>Could not read the file: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="594"/>
+        <location filename="../plugin_main.py" line="581"/>
         <source>Could not start the server: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="601"/>
+        <location filename="../plugin_main.py" line="588"/>
         <source>For Claude Code, run:
 
 %s</source>
@@ -1101,7 +1101,7 @@ The token below works only until you stop the server or close QGIS. Do not share
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="594"/>
+        <location filename="../plugin_main.py" line="581"/>
         <source>MCP server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1111,17 +1111,17 @@ The token below works only until you stop the server or close QGIS. Do not share
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="599"/>
+        <location filename="../plugin_main.py" line="586"/>
         <source>MCP server running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="568"/>
+        <location filename="../plugin_main.py" line="555"/>
         <source>MCP server stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="612"/>
+        <location filename="../plugin_main.py" line="599"/>
         <source>Open a workflow file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1136,12 +1136,12 @@ The token below works only until you stop the server or close QGIS. Do not share
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="571"/>
+        <location filename="../plugin_main.py" line="558"/>
         <source>Start the MCP server?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="572"/>
+        <location filename="../plugin_main.py" line="559"/>
         <source>This lets another AI program on THIS computer (for example Claude Code or Claude Desktop) work with your open QGIS project.
 
 It can look at layer names, field names, feature counts, numeric statistics, extents, metadata and QA status; layers marked RESTRICTED or SENSITIVE are never returned. Whatever it reads is sent to that program's own AI service.
@@ -1152,7 +1152,7 @@ It stops when you choose this menu item again or close QGIS. Start it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../plugin_main.py" line="628"/>
+        <location filename="../plugin_main.py" line="615"/>
         <source>Workflow file</source>
         <translation type="unfinished"></translation>
     </message>

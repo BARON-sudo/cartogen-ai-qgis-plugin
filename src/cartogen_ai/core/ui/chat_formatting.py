@@ -11,6 +11,7 @@ directly, instead of being unreachable inside dock_widget.py.
 
 import re
 import datetime
+from .value_lines import features_line
 
 
 def _is_table_row(line):
@@ -687,8 +688,7 @@ def summarize_tool_result(result, limit=400):
     """One readable line for the result of a tool run confirmed from a card. Pure.
 
     rc11 smoke test (#124): after "Apply edit" the chat showed the raw Python dict, e.g.
-    "{'success': True, 'layer_name': ..., 'fields': {...}}". An error or a message is shown as text; anything else lists
-    the useful keys, never the whole structure."""
+    "{'success': True, 'layer_name': ..., 'fields': {...}}". An error or a message is shown as text; anything else lists the useful keys, never the whole structure."""
     if not isinstance(result, dict):
         text = str(result)
         return text if len(text) <= limit else text[:limit].rstrip() + " ..."
@@ -699,9 +699,9 @@ def summarize_tool_result(result, limit=400):
         parts.append(str(result["message"]))
     elif result.get("success") is True:
         parts.append("completed")
-    parts.extend(f"{key.replace('_', ' ')}: {result[key]}"
-                 for key in ("layer_name", "layer_created", "output_path", "path", "feature_count", "features_updated")
-                 if result.get(key) not in (None, ""))
+    parts.extend(f"{key.replace('_', ' ')}: {result[key]}" for key in ("layer_name", "layer_created", "output_path", "path", "feature_count", "features_updated") if result.get(key) not in (None, ""))
+    if isinstance(result.get("features"), list):     # get_attributes(first=N) confirmed from a card: the values ARE the answer (second Haiku run, C51A)
+        return features_line(result, parts)
     if result.get("egress_override_note"):
         parts.append(str(result["egress_override_note"]))
     text = "; ".join(parts) or "completed"

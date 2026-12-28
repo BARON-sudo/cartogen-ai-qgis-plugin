@@ -170,21 +170,119 @@ class TestOpeningAProjectMovesNoNotes(unittest.TestCase):
 
 
 @unittest.skipUnless(QGIS_LIVE_AVAILABLE, "requires real QGIS")
-class TestProjectRefreshRunsAfterQgisIsDone(unittest.TestCase):
-    def test_a_clear_and_a_read_queue_one_refresh(self):
+class TestReopenedProjectKeepsItsLayerTree(unittest.TestCase):
+    """Second Haiku run, 2026-12-28 (C45A): after Project > Close and Open Recent the Layers panel and the map were empty while the project still held its
+    12-feature layer. The layer-tree repair had been moved to a timer, which the QGIS window can run while it is still loading the project (it processes
+    events while layers load), when every node still points at no layer. The repair runs again only at the end of the read, as in 1.20.0."""
+
+    def test_the_project_signals_repair_the_tree_at_once_and_queue_nothing(self):
         import plugin_main
-        from qgis.PyQt.QtWidgets import QApplication
         _boot()
         plugin = plugin_main.CartogenAi.__new__(plugin_main.CartogenAi)
-        plugin._agent, plugin.dock_widget, plugin._project_refresh_pending = None, None, False
-        calls = []
-        plugin._refresh_after_project_change = lambda: (calls.append(1), setattr(plugin, "_project_refresh_pending", False))
-        plugin._on_project_changed()
-        plugin._on_project_changed()
-        self.assertEqual(calls, [], "nothing runs inside QGIS's own clear() or read()")
-        for _ in range(5):
-            QApplication.processEvents()
-        self.assertEqual(calls, [1])
+        plugin._agent, plugin.dock_widget = None, None
+        self.assertFalse(hasattr(plugin_main.CartogenAi, "_refresh_after_project_change"))
+        path = os.path.join(tempfile.mkdtemp(prefix="cartogen_c45a_"), "C45A.qgz")
+        project = QgsProject.instance()
+        project.clear()
+        layer = _points("Jordan ADM1")
+        project.layerTreeRoot().addLayer(layer)
+        self.assertTrue(project.write(path))
+        project.clear()
+        project.readProject.connect(plugin._on_project_changed)
+        self.addCleanup(project.readProject.disconnect, plugin._on_project_changed)
+        self.assertTrue(project.read(path))
+        self.assertEqual([n.name() for n in project.layerTreeRoot().findLayers()], ["Jordan ADM1"])
+
+
+@unittest.skipUnless(QGIS_LIVE_AVAILABLE, "requires real QGIS")
+class TestSecondHaikuRunInQgis(unittest.TestCase):
+    """Second Haiku run, 2026-12-28: field values of the first features (C51A), tags set only by the row's own entry, and the panel docked and sized by the
+    script (C50A, C52A, C55A)."""
+
+    def test_get_attributes_gives_the_values_of_the_first_features(self):
+        _boot()
+        from qgis.core import QgsFeature
+        from cartogen_ai.core.agent.tools.vector_tools import get_attributes
+        layer = QgsVectorLayer("Point?crs=EPSG:4326&field=n:integer&field=name:string&field=when:date", "c51a_sites", "memory")
+        QgsProject.instance().addMapLayer(layer)
+        self.addCleanup(QgsProject.instance().removeMapLayer, layer.id())
+        rows = []
+        for i in range(5):
+            feature = QgsFeature(layer.fields())
+            feature.setAttributes([i, f"site {i}", None])
+            rows.append(feature)
+        layer.dataProvider().addFeatures(rows)
+        self.assertEqual(get_attributes("c51a_sites"), ["n", "name", "when"])
+        out = get_attributes("c51a_sites", first=3)
+        self.assertEqual(out["shown"], 3)
+        self.assertEqual(out["features"][2], {"n": 2, "name": "site 2", "when": None})
+        import json
+        json.dumps(out)
+
+    def test_night_mapping_windows_take_the_dark_theme_colours(self):
+        """C56B: with Night Mapping chosen, the palette the windows are built from is dark even where the live application palette is still light."""
+        _boot()
+        from cartogen_ai.core.ui import theme_palette
+        from qgis.core import QgsApplication
+        if "Night Mapping" not in QgsApplication.uiThemes():
+            self.skipTest("this QGIS has no Night Mapping theme")
+        settings = QgsSettings()
+        before = settings.value("UI/UITheme", "default")
+        self.addCleanup(settings.setValue, "UI/UITheme", before)
+        settings.setValue("UI/UITheme", "Night Mapping")
+        palette = theme_palette.extract_theme_palette()
+        self.assertLess(theme_palette._luminance(palette["window"]), 0.5)
+        self.assertLess(theme_palette._luminance(palette["base"]), 0.5)
+        settings.setValue("UI/UITheme", "default")
+        light = theme_palette.extract_theme_palette()
+        self.assertNotEqual(light["window"], palette["window"])
+
+    def test_a_row_gives_only_its_own_tags(self):
+        _boot()
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import row_setup
+        project = QgsProject.instance()
+        project.clear()
+        left, camps = _points("smoke_points"), _points("camps")
+        project.addMapLayer(left)
+        project.addMapLayer(camps)
+        left.setCustomProperty(row_setup.SENSITIVITY_PROPERTY, '{"level": "SENSITIVE", "reason": "an earlier row"}')
+        self.assertEqual(row_setup.set_tags(project, {"camps": "RESTRICTED", "gone": "SENSITIVE"}), ["gone is not loaded, so it could not be tagged SENSITIVE"])
+        self.assertEqual(left.customProperty(row_setup.SENSITIVITY_PROPERTY, ""), "")
+        self.assertIn("RESTRICTED", camps.customProperty(row_setup.SENSITIVITY_PROPERTY, ""))
+        project.clear()
+
+    def test_the_panel_is_docked_narrow_normal_and_floated_wide(self):
+        _boot()
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import row_setup
+        from qgis.PyQt.QtCore import Qt
+        from qgis.PyQt.QtWidgets import QDockWidget, QMainWindow, QWidget
+        main = QMainWindow()
+        main.setCentralWidget(QWidget())
+        main.resize(1400, 800)
+        dock = QDockWidget("Cartogen AI", main)
+        body = QWidget()
+        body.setMinimumWidth(320)
+        dock.setWidget(body)
+        main.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        main.show()
+        self.addCleanup(main.close)
+        dock.setFloating(True)
+        self.assertTrue(row_setup.set_panel("narrow", dock=dock, main=main).startswith("docked"))
+        self.assertFalse(dock.isFloating())
+        narrow = dock.width()
+        self.assertLess(narrow, 380)
+        self.assertTrue(row_setup.set_panel("normal", dock=dock, main=main).startswith("docked"))
+        self.assertGreater(dock.width(), narrow)
+        self.assertTrue(row_setup.set_panel("wide", dock=dock, main=main).startswith("floating"))
+        self.assertTrue(dock.isFloating())
+        self.assertGreaterEqual(dock.width(), 900)
+        row_setup.set_panel("normal", dock=dock, main=main)
+        self.assertFalse(dock.isFloating())
+        self.assertEqual(row_setup.set_panel("normal", dock=None) if row_setup._plugin_dock() is None else "no Cartogen panel is open", "no Cartogen panel is open")
 
 
 if __name__ == "__main__":

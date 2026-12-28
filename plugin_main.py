@@ -325,18 +325,6 @@ class CartogenAi:
             project_session.invalidate()
         except Exception as e:
             log_event("project_session_invalidate_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
-        # Haiku run 2026-12-28 (C46A): QGIS closed while it reopened a just-saved project with the panel open. Not reproduced here, but the
-        # handlers below changed the layer tree and rebuilt the panel from inside QgsProject.clear()/read(), while QGIS's own layer tree
-        # view and canvas were still being updated. They now run once, right after QGIS has finished; a clear followed by a read runs
-        # them once. Stopping a running turn (above) stays immediate.
-        if not getattr(self, "_project_refresh_pending", False):
-            self._project_refresh_pending = True
-            QTimer.singleShot(0, self._refresh_after_project_change)
-
-    def _refresh_after_project_change(self):
-        self._project_refresh_pending = False
-        if getattr(self, "_unloaded", False):
-            return
         # F07: repair duplicate/orphan layer-tree nodes saved by rc7 (only removes nodes; see heal_layer_tree).
         try:
             from cartogen_ai.core.agent.map_intelligence import heal_layer_tree
@@ -358,7 +346,6 @@ class CartogenAi:
 
     def unload(self):
         log_info("unload()", tag="CartogenAi")
-        self._unloaded = True                    # a project refresh queued before the unload must not touch the removed panel
         if self._accessible_names is not None:
             with contextlib.suppress(Exception):
                 QCoreApplication.instance().removeEventFilter(self._accessible_names)

@@ -13,7 +13,10 @@ Problems found by the 13-row computer-use run on Windows. Built on a branch and 
 - **Map requests make maps:** "an A4 landscape map ... export it as PDF" now makes a print layout instead of exporting the layer, and "an A4 map of smoke_points as PNG" is built without first asking who the map is for.
 - **Two layers with one name:** the context picker reads each layer's protection tag by its ID, so a protected copy starts unticked, and Set layer order works for layers inside groups.
 - **Every provider stays in the quick switcher:** with the CLI providers switched on, picking Ollama no longer removes Codex CLI from the list. The Memory window's learned provider says it counts past sessions and is not the connection in use.
-- **Opening a project:** opening a saved project no longer moves notes into it, and the panel's own clean-up runs after QGIS has finished opening the project.
+- **Opening a project:** opening a saved project no longer moves notes into it, and the map and Layers panel are no longer left empty after a project is closed and opened again.
+- **A named map is made:** "Make an A3 landscape map ... and export it as PDF" no longer stops at the model's plan; when no file was written, the plugin asks the model once more for it.
+- **Night Mapping windows:** Settings, Memory and the other windows take the dark colours of QGIS's own theme even where QGIS's palette still reads light.
+- **Field values and saves:** asking for the values of the first features lists them (at most 20), and a save says which results were kept with the project.
 - **Smaller fixes:** the provider chip's tooltip shows even when another program has the focus; Settings opens taller and every window has a resize corner; a buffer's card says when the project still has to be saved, or the file is outside the project folder; a misspelt protection setting that blocks a request is named in the reply.
 
 ## Folded into 1.20.1: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129)

@@ -237,6 +237,16 @@ def compose_optimum_prompt(user_message, directive):
             f"Added to the system prompt:\n{directive}")
 
 
+def explicit_contract(tmatch, query):
+    """A contract for a request that matched no task but names its output itself ("an A3 map ... as PDF"), or None. Second Haiku run, 2026-12-28 (C45A,
+    C47A): such a turn ended on the model's plan sentence ("I'll make an A3 layout ... then export it as PDF") with no tool call, because only a matched task
+    had a contract, and so a follow-up. Only a layout, a dashboard or a report counts: a file format alone ("Download the ... GeoJSON") is as often the input."""
+    kind = tmatch.output_override(query)
+    if kind not in ("layout", "dashboard", "report"):
+        return None
+    return tmatch.output_contract({"id": "explicit-output", "out": kind, "tools": []}, query)
+
+
 def analyze_request(query, context=None, attachments=None):
     """Local, offline analysis of a request against the task register.
 
@@ -334,7 +344,7 @@ def analyze_request(query, context=None, attachments=None):
             "defaults":   filled,
             "question":   tmatch.clarify_question(entry, missing, layer_names=layer_names),
             "directive":  directive,
-            "contract":   tmatch.output_contract(entry, query),
+            "contract":   tmatch.output_contract(entry, query) if entry else explicit_contract(tmatch, query),
             "attachments":     plan,
             "user_message":    user_message,
             "optimum_prompt":  compose_optimum_prompt(user_message, directive),

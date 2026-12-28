@@ -1378,11 +1378,12 @@ Fix invalid geometries in vector layer.
 
 ### `get_attributes`
 
-Get list of field/attribute names for a layer.
+Get the field/attribute names of a layer; with `first`, also the attribute values of its first N features (at most 20).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `layer_name` | string | yes |  |
+| `first` | integer | no | How many features' values to return, 1 to 20 |
 
 ### `get_crs`
 

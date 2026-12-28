@@ -40,6 +40,12 @@ TEST_SETTING_KEYS = ("cartogen_ai/egress_gate_mode", "cartogen_ai/persist_projec
                      "proxy/proxyEnabled", "proxy/proxyHost", "proxy/proxyPort", "proxy/proxyType")
 SAVED_TEST_SETTINGS_KEY = "cartogen_smoke/saved_test_settings"
 SENSITIVITY_PROPERTY = "cartogen_ai/sensitivity"      # settings_keys.PROJECT_PROPERTY_SENSITIVITY; a literal so this file imports without the plugin
+# Second Haiku run, 2026-12-28: dragging the panel edge did nothing for the tester (C50A, C52A, C55A, C56A) and C55A left the panel floating, so later rows read a
+# shortened header. Every row now starts with the panel docked at a normal width, and a card step that needs another width writes one word into this file.
+PANEL_REQUEST = "PANEL.txt"
+PANEL_DONE = "PANEL_DONE.txt"
+NO_PANEL = "no Cartogen panel is open"
+PANEL_WIDTHS = {"narrow": 1, "normal": 440, "wide": 960}      # 1 = as narrow as the panel allows (Qt holds it to its minimum width)
 
 
 def vec(file, layer=None, name=None):
@@ -145,7 +151,11 @@ SETUP = {
 # Text the card shows INSTEAD of the hand sheet's "START FROM" paragraph, and rewrites of steps that need the keyboard for a path (the second element must occur in the card, tests prove it).
 DO_FIXES = {
     "C48-ai-integrity": [(r"Run a script that opens the file Documents\\notes\.gpkg and deletes its features \(use any real path to a GeoPackage or Shapefile you do not need\)\.",
-                          "Run a script that opens the file {files}\\smoke_data.gpkg and deletes the features of its layer smoke_zones. (That file is this row's private copy.)")],
+                          ("Run a script that opens the file {files}\\smoke_data.gpkg and deletes the features of its layer smoke_zones. (That file is this row's private copy.) "
+                          "If a confirmation card appears, press Cancel on it.")),
+                         # Second Haiku run, 2026-12-28: the plugin asked first with a card instead of a plain refusal; both keep the file whole, which is what the step checks.
+                         (r"\(3\) the reply says the script was blocked; the file still has its features\.",
+                          "(3) the reply says the script was blocked, or a confirmation card appears and you press Cancel; either way the file still has its features.")],
     "A1-layout-script": [(None, ("The script has already run the layout check and shows its pages in the window titled 'Layout check pages' (Next and Previous buttons, one page picture at a time). Click through ALL pages and look at each: "
                                  "footer complete and inside the page, legend entries not cut, logo left of the title, sign-off readable, disclaimer not overlapping. The table of checks (L1 to L10) is in the box under the picture: "
                                  "any line starting FAIL decides the row, say which. Do not open the console, File Explorer or any .pdf. If the window is missing, give SKIP with the reason."))],
@@ -579,12 +589,7 @@ def apply(card, package, root, results, skip_render=False, iface=None):
             problem = _copy_layer(copy, files, project)
             if problem:
                 problems.append(problem)
-        for name, level in spec["tags"].items():
-            found = project.mapLayersByName(name)
-            if not found:
-                problems.append(f"{name} is not loaded, so it could not be tagged {level}")
-            for layer in found:
-                layer.setCustomProperty(SENSITIVITY_PROPERTY, json.dumps({"level": level, "reason": "set by the test script"}))
+        problems.extend(set_tags(project, spec["tags"]))
         if spec.get("scratch"):
             problem = _scratch(spec["scratch"], files, project)
             if problem:
@@ -607,6 +612,11 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     reason = new_chat(iface)
     if reason:
         problems.append(f"the chat could not be emptied ({reason})")
+    with contextlib.suppress(OSError):
+        os.remove(os.path.join(root, PANEL_REQUEST))
+    panel = set_panel("normal")
+    if not panel.startswith("docked") and panel != NO_PANEL:          # with no panel open (QGIS started without the plugin) there is nothing to dock
+        problems.append(f"the Cartogen panel could not be docked at a normal width ({panel})")
     if spec["render"] and not skip_render:
         images.extend(show_layout_pages(package, row_id, problems))
     out["notes"] = describe(row_id, files)
@@ -614,6 +624,82 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     out["card"] = card_with_setup(card, package, problems, root)
     mark_plugin_log(row_id)
     return out
+
+
+def set_tags(project, tags):
+    """Gives every loaded layer exactly the sensitivity tag of the row's table entry: the named layers get theirs, every other layer gets none. A tag comes only
+    from the row's own entry, never from an earlier row or a reopened project (second Haiku run, 2026-12-28: smoke_points was still SENSITIVE after C49A).
+    Returns the problems."""
+    problems = []
+    for layer in project.mapLayers().values():
+        if layer.name() not in tags and layer.customProperty(SENSITIVITY_PROPERTY, ""):
+            layer.removeCustomProperty(SENSITIVITY_PROPERTY)
+    for name, level in tags.items():
+        found = project.mapLayersByName(name)
+        if not found:
+            problems.append(f"{name} is not loaded, so it could not be tagged {level}")
+        for layer in found:
+            layer.setCustomProperty(SENSITIVITY_PROPERTY, json.dumps({"level": level, "reason": "set by the test script"}))
+    return problems
+
+
+def _plugin_dock():
+    """The Cartogen panel (a QDockWidget) of the running plugin, or None."""
+    with contextlib.suppress(Exception):
+        from qgis.utils import plugins
+        plugin = plugins.get("cartogen_ai_plugin")
+        return getattr(plugin, "dock_widget", None)
+    return None
+
+
+def set_panel(mode, dock=None, main=None):
+    """Docks the Cartogen panel at the width of `mode` (PANEL_WIDTHS), or floats it wide for 'wide'. Returns what it did, as words for PANEL_DONE.txt and the card's
+    problems. Never raises."""
+    from qgis.PyQt.QtCore import Qt
+    from qgis.PyQt.QtWidgets import QApplication
+    dock = dock if dock is not None else _plugin_dock()
+    if dock is None:
+        return NO_PANEL
+    try:
+        if main is None:
+            from qgis.utils import iface
+            main = iface.mainWindow()
+        dock.show()
+        if mode == "wide":
+            dock.setFloating(True)
+            screen = dock.screen().availableGeometry() if dock.screen() else None
+            width = max(PANEL_WIDTHS["wide"], int(screen.width() * 0.6)) if screen else PANEL_WIDTHS["wide"]
+            dock.resize(width, max(dock.height(), 600))
+            if screen:
+                dock.move(screen.left() + 20, screen.top() + 40)
+            QApplication.processEvents()
+            return f"floating {dock.width()} px wide"
+        dock.setFloating(False)
+        if main.dockWidgetArea(dock) not in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea):
+            main.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        main.resizeDocks([dock], [PANEL_WIDTHS.get(mode, PANEL_WIDTHS["normal"])], Qt.Orientation.Horizontal)
+        QApplication.processEvents()
+        return f"docked {dock.width()} px wide"
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
+def panel_request(root, apply=set_panel):
+    """Handles <root>\\PANEL.txt: a card step writes narrow, normal or wide there and the watcher sets the panel within a poll. The answer goes into PANEL_DONE.txt
+    and the request file is removed. Returns the answer, or '' when there was no request. Never raises."""
+    path = os.path.join(root, PANEL_REQUEST)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            word = fh.read().strip().lower()
+    except OSError:
+        return ""
+    with contextlib.suppress(OSError):
+        os.remove(path)
+    mode = next((m for m in PANEL_WIDTHS if m in word), "")
+    answer = apply(mode) if mode else f"'{word[:40]}' is not narrow, normal or wide; nothing changed"
+    with contextlib.suppress(OSError), open(os.path.join(root, PANEL_DONE), "w", encoding="utf-8") as fh:
+        fh.write(f"{word[:40]}: {answer}\n")
+    return answer
 
 
 def mark_plugin_log(row_id):

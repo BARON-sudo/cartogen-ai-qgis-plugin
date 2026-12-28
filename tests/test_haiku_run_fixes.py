@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import types
+import typing
 import unittest
 from pathlib import Path
 
@@ -213,3 +214,151 @@ class TestPauseFileRetries(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- Second Haiku run of 2026-12-28 (0 PASS, 9 PARTIAL, 4 FAIL): the parts that run without QGIS ------------------------------------------------------------
+
+class TestANamedOutputGetsItsFollowUp(unittest.TestCase):
+    """C45A and C47A: 'Make an A3 landscape map ... and export it as PDF' matched no task, so it had no contract and the turn ended on the model's plan."""
+
+    def test_a_map_request_with_no_task_gets_a_layout_contract(self):
+        from cartogen_ai.core.services.prompt_refiner import analyze_request
+        analysis = analyze_request("Make an A3 landscape map of the districts with the sources OpenStreetMap, OCHA via HDX and WorldPop, and export it as PDF.")
+        self.assertIsNotNone(analysis["contract"])
+        self.assertEqual(analysis["contract"]["kind"], "layout")
+        self.assertIn("print_map", analysis["contract"]["render"])
+
+    def test_a_question_or_a_plain_chat_gets_none(self):
+        from cartogen_ai.core.services.prompt_refiner import analyze_request
+        for query in ("Did you export my map to PDF yesterday?", "What is a choropleth map?", "Count the features in sites"):
+            self.assertIsNone(analyze_request(query)["contract"], query)
+
+    def test_a_named_file_format_alone_gets_no_new_contract(self):
+        from cartogen_ai.core.services.prompt_refiner import explicit_contract
+        self.assertIsNone(explicit_contract(task_matcher, "Load the GeoJSON at https://example.org/test.geojson and export it to GeoPackage"))
+        self.assertEqual(explicit_contract(task_matcher, "Make an A4 map of smoke_points and export it as PNG")["kind"], "layout")
+
+    def test_a_reply_that_asks_back_stops_the_follow_up(self):
+        text = (ROOT / "src" / "cartogen_ai" / "core" / "ui" / "chat_tab_widget.py").read_text(encoding="utf-8")
+        self.assertIn('str(response or "").rstrip().endswith("?")', text)
+        self.assertIn("self._enforce_output_contract(sent_text, response)", text)
+
+
+class TestWindowsFollowTheThemeFile(unittest.TestCase):
+    """C56B: Settings and Memory stayed light in Night Mapping on Windows. The theme's own palette file wins when it is dark and the live palette is light."""
+
+    NIGHT = "0:#aaa\n2:#323232\n3:#ddd\n5:#535353\n6:#ddd\n7:#fff\n9:#202020\n10:#535353\n12:#d7801a\n13:#323232\n16:#535353\n20:#535353\n"
+    LIGHT: typing.ClassVar[dict] = {"window": "#efefef", "alt_base": "#f7f7f7", "base": "#ffffff", "text": "#000000", "highlight": "#308cc6", "highlighted_text": "#ffffff",
+             "muted_text": "#7f7f7f", "mid": "#b8b8b8"}
+
+    def _tp(self):
+        """theme_palette loaded on its own, with a stand-in for the one Qt import it makes at load time; the stand-ins leave sys.modules afterwards."""
+        import importlib.util
+        names = ("qgis", "qgis.PyQt", "qgis.PyQt.QtWidgets")
+        saved = {name: sys.modules.get(name) for name in names}
+        if saved["qgis.PyQt.QtWidgets"] is None:
+            for name in names:
+                if saved[name] is None:
+                    sys.modules[name] = types.ModuleType(name)
+            sys.modules["qgis.PyQt.QtWidgets"].QApplication = object
+        try:
+            spec = importlib.util.spec_from_file_location("theme_palette_t", ROOT / "src" / "cartogen_ai" / "core" / "ui" / "theme_palette.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        finally:
+            for name, mod in saved.items():
+                if mod is None:
+                    sys.modules.pop(name, None)
+        return module
+
+    def test_a_dark_theme_file_replaces_a_light_live_palette(self):
+        tp = self._tp()
+        merged = tp.merge_theme_file(self.LIGHT, tp.parse_palette_file(self.NIGHT))
+        self.assertEqual(merged["window"], "#535353")
+        self.assertEqual(merged["base"], "#202020")
+        self.assertEqual(merged["text"], "#aaa")
+        self.assertLess(tp._luminance(merged["window"]), 0.5)
+
+    def test_a_live_palette_that_is_already_dark_or_a_light_file_is_kept(self):
+        tp = self._tp()
+        dark = dict(self.LIGHT, window="#323232")
+        self.assertIs(tp.merge_theme_file(dark, tp.parse_palette_file(self.NIGHT)), dark)
+        self.assertIs(tp.merge_theme_file(self.LIGHT, {10: "#f0f0f0"}), self.LIGHT)
+        self.assertIs(tp.merge_theme_file(self.LIGHT, {}), self.LIGHT)
+
+    def test_one_palette_source_for_the_panel_and_the_windows(self):
+        text = (ROOT / "src" / "cartogen_ai" / "core" / "ui" / "theme.py").read_text(encoding="utf-8")
+        self.assertIn("from .theme_palette import extract_theme_palette", text)
+
+
+class TestAttributeValues(unittest.TestCase):
+    """C51A: 'Show the attribute values of the first three features of sites' came back as field names only."""
+
+    def test_values_come_back_as_json_ready_values(self):
+        from cartogen_ai.core.agent.tools._attribute_values import attribute_values, plain_value
+
+        class Null:
+            def isNull(self):
+                return True
+
+        class Feature:
+            def __init__(self, values):
+                self._values = values
+
+            def attributes(self):
+                return self._values
+
+        class Layer:
+            def fields(self):
+                return types.SimpleNamespace(names=lambda: ["id", "name", "note"])
+
+            def getFeatures(self):
+                return iter([Feature([i, f"site {i}", Null()]) for i in range(1, 30)])
+
+            def featureCount(self):
+                return 29
+
+        out = attribute_values(Layer(), 3)
+        self.assertEqual(out["shown"], 3)
+        self.assertEqual(out["features"][0], {"id": 1, "name": "site 1", "note": None})
+        self.assertEqual(attribute_values(Layer(), 500)["shown"], 20)
+        self.assertEqual(plain_value(2.5), 2.5)
+        self.assertEqual(plain_value([1, 2]), "[1, 2]")
+
+    def test_the_confirmed_line_shows_the_values(self):
+        from cartogen_ai.core.ui import value_lines
+        from cartogen_ai.core.ui.chat_formatting import summarize_tool_result
+        line = summarize_tool_result({"fields": ["id", "name"], "features": [{"id": 1, "name": "a"}, {"id": 2, "name": None}], "shown": 2,
+                                      "feature_count": 40, "egress_override_note": "Sent once."})
+        self.assertEqual(line, "feature count: 40; 2 of 40 features: (1) id=1, name=a | (2) id=2, name=None; Sent once.")
+        many = summarize_tool_result({"features": [{"text": "x" * 200}] * 20, "feature_count": 20})
+        self.assertLessEqual(len(many), value_lines.LIMIT + 4)
+
+
+class TestPanelWidthByFile(unittest.TestCase):
+    """C50A, C52A, C55A: dragging the panel edge did nothing for the tester and C55A left the panel floating. A card step writes one word into PANEL.txt."""
+
+    def test_the_word_is_applied_once_and_answered(self):
+        import row_setup
+        root = tempfile.mkdtemp(prefix="cartogen_panel_")
+        asked = []
+        Path(root, row_setup.PANEL_REQUEST).write_text("narrow\n", encoding="utf-8")
+        self.assertEqual(row_setup.panel_request(root, apply=lambda m: asked.append(m) or "docked 330 px wide"), "docked 330 px wide")
+        self.assertEqual(asked, ["narrow"])
+        self.assertFalse(Path(root, row_setup.PANEL_REQUEST).exists())
+        self.assertIn("docked 330 px wide", Path(root, row_setup.PANEL_DONE).read_text(encoding="utf-8"))
+        self.assertEqual(row_setup.panel_request(root, apply=lambda m: asked.append(m) or "x"), "")
+        Path(root, row_setup.PANEL_REQUEST).write_text("tiny", encoding="utf-8")
+        self.assertIn("not narrow, normal or wide", row_setup.panel_request(root, apply=lambda m: asked.append(m) or "x"))
+        self.assertEqual(asked, ["narrow"])
+
+    def test_the_cards_use_the_file_not_a_drag(self):
+        import row_setup
+        parts = (ROOT / "docs" / "COMPUTER_USE_AGENT_PARTS.json").read_text(encoding="utf-8")
+        self.assertNotIn("Drag the left edge", parts)
+        self.assertNotIn("Drag the floating panel", parts)
+        self.assertGreaterEqual(parts.count("PANEL.txt"), 5)
+        self.assertIn("panel_request(self.root)", (ROOT / "tools" / "row_driver.py").read_text(encoding="utf-8"))
+        text = Path(row_setup.__file__).read_text(encoding="utf-8")
+        self.assertIn('set_panel("normal")', text)
+        self.assertNotIn('plugins.get("cartogen_ai")', text)          # the plugin's key in qgis.utils.plugins is its folder name, cartogen_ai_plugin

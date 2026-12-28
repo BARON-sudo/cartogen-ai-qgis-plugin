@@ -267,7 +267,11 @@ class TestBelowFloorMatchesDoNotInjectAWrongDirective(unittest.TestCase):
             a = analyze_request(q)
             self.assertIsNone(a["task"], q)
             self.assertEqual(a["directive"], "", q)
-            self.assertIsNone(a["contract"], q)
+            # Second Haiku run, 2026-12-28: a request that names its output itself gets that output's contract even with no task match (never the wrong task's).
+            if tmatch.output_override(q) in ("layout", "dashboard", "report"):
+                self.assertEqual(a["contract"]["task"], "explicit-output", q)
+            else:
+                self.assertIsNone(a["contract"], q)
             self.assertEqual(a["user_message"], q.strip(), q)
 
     def test_a_tied_but_above_floor_match_still_gets_a_directive(self):
