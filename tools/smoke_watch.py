@@ -134,6 +134,26 @@ class Watcher:
         return row_id in self.snapped and now - self.snapped[row_id] >= wait
 
 
+def hold_watcher_lock(results, name="WATCHER.lock"):
+    """Takes an exclusive lock on results/WATCHER.lock for as long as this process runs, so only one watcher and one row driver work on a package. Returns the open
+    file, or None when another process holds the lock. The operating system frees the lock when the process ends, even after a crash, so a stale file never blocks."""
+    os.makedirs(results, exist_ok=True)
+    fh = open(os.path.join(results, name), "a+")          # noqa: SIM115 (kept open on purpose: closing it frees the lock)
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    _KEEP.append(fh)
+    return fh
+
+
 def start(package_dir):
     """Wires the evidence collector, writes the filled cards, records the human rows and starts the timer. Returns the watcher."""
     from qgis.core import Qgis, QgsSettings
@@ -144,6 +164,15 @@ def start(package_dir):
     import collect_evidence as ce
     results = os.path.join(package_dir, "results")
     cards_mod.start_log(results, "start(): building the watcher")
+    if hold_watcher_lock(results) is None:
+        # Haiku run of 2026-12-28: two QGIS windows ran this package at once (RUN_EVERYTHING started twice), each with its own watcher and row driver. Both set the same
+        # rows up (WinError 183 on the row folder, a project replaced on disk under the tester, cards ahead of the project on screen) and fought over PAUSED.json.
+        cards_mod.start_log(results, "ANOTHER QGIS IS ALREADY RUNNING THIS TEST: this QGIS does not set rows up. Close this QGIS window; the other one carries on.")
+        with contextlib.suppress(Exception):
+            from qgis.utils import iface
+            iface.messageBar().pushMessage("Smoke test", "Another QGIS is already running this test. Close this QGIS window; the other one carries on.",
+                                           level=Qgis.MessageLevel.Critical, duration=0)
+        return None
     ce.setup(results)
     QgsSettings().setValue("cartogen_ai/evidence_enabled", True)       # the plugin writes its own per-request evidence folder: arguments, results and tools actually called
     with open(os.path.join(package_dir, "cards.json"), encoding="utf-8") as fh:

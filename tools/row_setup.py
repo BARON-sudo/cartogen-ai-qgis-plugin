@@ -259,8 +259,14 @@ def adjust_do(row_id, text, files, key="do"):
 def fresh_files(package, root, row_id):
     """A fresh private copy of 3_test_files in <root>\\<code>; a copy left by an earlier attempt is the contamination this prevents. Returns the folder. Plain files, no evidence folders."""
     target = files_dir(root, row_id)
-    shutil.rmtree(target, ignore_errors=True)
-    shutil.copytree(os.path.join(package, "3_test_files"), target, ignore=shutil.ignore_patterns("cartogen_evidence"))
+    for _attempt in range(3):              # a file just released by QGIS or a virus scan can take a moment on Windows
+        shutil.rmtree(target, ignore_errors=True)
+        if not os.path.exists(target):
+            break
+        time.sleep(1.0)
+    # Haiku run of 2026-12-28 (C46A, C47A): a folder that could not be removed (a file in it still open) made copytree fail with WinError 183 and the row was skipped. The
+    # copy now goes over it, so every file of 3_test_files is fresh; only files the package does not ship can be left over.
+    shutil.copytree(os.path.join(package, "3_test_files"), target, ignore=shutil.ignore_patterns("cartogen_evidence"), dirs_exist_ok=True)
     return target
 
 
@@ -524,6 +530,8 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     spec = spec_for(row_id)
     problems, images = [], []
     out = {"row": row_id, "ok": False, "files": "", "project": "", "notes": [], "problems": problems, "images": images, "card": ""}
+    with contextlib.suppress(Exception):
+        QgsProject.instance().clear()      # the previous row's layers keep its files open on Windows; let them go before the copy
     try:
         files = fresh_files(package, root, row_id)
     except OSError as e:

@@ -20,6 +20,15 @@ New-Item -ItemType Directory -Force -Path $results | Out-Null
 $log = Join-Path $results "supervisor.log"
 function Log($m) { $line = "$(Get-Date -Format s) $m"; Write-Host $line; Add-Content -Path $log -Value $line }
 
+# One run per package (Haiku run of 2026-12-28: RUN_EVERYTHING was started twice, two QGIS windows ran the same rows and fought over the results folder). This window holds
+# results\RUN.lock open, unshared, until it ends; Windows lets go of it when the window closes, even after a crash, so a leftover file never blocks the next run.
+try { $script:runLock = [System.IO.File]::Open((Join-Path $results "RUN.lock"), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None) }
+catch {
+    Write-Host ""
+    Write-Host "ANOTHER RUN_EVERYTHING IS ALREADY RUNNING FOR THIS PACKAGE. Use its window and its QGIS. This window stops now and changes nothing."
+    exit 4
+}
+
 # A new RUN_EVERYTHING carries on where the last one stopped (PLAN-108): a TESTER_GONE.txt or a pause the supervisor made belong to the run that ended, so they are moved aside
 # here; otherwise the first check below would stop this run at once. A pause the TESTER wrote is kept: it ends only when the tester writes 'ROW | RESUME | ...' (CARD.md says so).
 $gone = Join-Path $results "TESTER_GONE.txt"

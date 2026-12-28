@@ -36,7 +36,7 @@ HOW THIS WORKS (there is no panel to use)
   ROW is the row's id exactly as the card's heading gives it (for example L5-lebanon-health-access), so the line can never be taken for another row. STATUS is PASS, PARTIAL, FAIL or SKIP. The note is one line. The last part says what you did and saw, in plain sentences. Write only the open row's line, one line, and replace whatever RESULT.txt held: never write lines for rows you have not done. The script moves each line it has read into RESULT.txt.done; that is normal, never write into RESULT.txt.done. Writing that file is the only report. A program inside QGIS reads it a few seconds later, records the result line itself and saves the evidence: a picture of the screen, the layer list, the project state, the log and the plugin's own record of the tools it called. After the result line you wait: do not touch QGIS until C:\rc21test\CARD.md shows a new row id on its first line.
 
 START
-1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open.
+1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat ONCE. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open. It takes up to a minute before anything shows: never start it a second time while a black window of it is open (a second start now stops by itself and says so; close that second window).
    If its black window says "QGIS is still open", close QGIS (File > Exit; a frozen one: Task Manager > End task) and double-click RUN_EVERYTHING.bat again.
 2. RUN_EVERYTHING first asks the plugin's model one tiny question (up to 8 minutes with its one retry). If its black window says MODEL CHECK FAILED, QGIS does not open: read C:\rc21test\CARD.md, tell the owner its first line and stop. Otherwise it runs the live crisis program without a model and then opens QGIS: wait until QGIS has opened and C:\rc21test\CARD.md exists (look every 2 minutes, up to 20 minutes). Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
 
@@ -279,6 +279,7 @@ call "%PKG%\\PY.bat" "%PKG%\\tools\\prepare_run.py" "%PKG%"
 endlocal
 powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%"
 if errorlevel 3 if not errorlevel 4 (echo. & echo MODEL CHECK FAILED: nothing was run. Read results\\MODEL_CHECK.txt, fix the connection, then run this file again. & exit /b 3)
+if errorlevel 4 if not errorlevel 5 (echo. & echo This was a second start: the test is already running in another window. Close this window. & exit /b 4)
 echo.
 echo Finished. Open results\\REPORT.md.
 """

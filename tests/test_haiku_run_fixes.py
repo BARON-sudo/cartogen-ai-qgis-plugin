@@ -3,6 +3,7 @@ output, a map with a page size or an image format is a layout, rule 45 builds a 
 learned provider reads as history, and the test kit keeps the plugin's log across an unload, files evidence in the row's own folder and sets the
 C47A filter itself."""
 import json
+import os
 import sys
 import tempfile
 import types
@@ -135,6 +136,79 @@ class TestKitCards(unittest.TestCase):
 
     def test_c46a_replaces_another_file_not_its_own(self):
         self.assertIn("C46A_b.qgz", self.rows["C46A"]["do"])
+
+
+class TestOneRunPerPackage(unittest.TestCase):
+    """Haiku run of 2026-12-28 on the PC: RUN_EVERYTHING was started twice, two QGIS windows each ran a watcher and a row driver on the same package."""
+
+    def test_a_second_watcher_cannot_take_the_lock(self):
+        import subprocess
+        import textwrap
+        results = tempfile.mkdtemp()
+        code = textwrap.dedent(f"""
+            import sys, types
+            sys.modules['qgis'] = types.ModuleType('qgis'); sys.modules['qgis.PyQt'] = types.ModuleType('qgis.PyQt')
+            core = types.ModuleType('qgis.PyQt.QtCore'); core.QTimer = object; sys.modules['qgis.PyQt.QtCore'] = core
+            sys.path.insert(0, {str(ROOT / "tools")!r})
+            import smoke_watch
+            print('held' if smoke_watch.hold_watcher_lock({results!r}) else 'refused')
+        """)
+        first = subprocess.Popen([sys.executable, "-c", code + "\nimport time; time.sleep(3)"], stdout=subprocess.PIPE, text=True)
+        import time
+        time.sleep(1.0)
+        second = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True, timeout=30)
+        out_first = first.communicate(timeout=30)[0]
+        self.assertIn("held", out_first)
+        self.assertIn("refused", second.stdout, second.stderr)
+        third = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True, timeout=30)
+        self.assertIn("held", third.stdout, "the lock goes with the process that held it")
+
+    def test_the_supervisor_holds_a_run_lock_and_a_second_start_says_so(self):
+        ps1 = (ROOT / "tools" / "supervisor.ps1").read_text(encoding="utf-8")
+        self.assertIn("[System.IO.FileShare]::None", ps1)
+        self.assertIn("ANOTHER RUN_EVERYTHING IS ALREADY RUNNING", ps1)
+        import build_computer_use as b
+        self.assertIn("if errorlevel 4 if not errorlevel 5", b.EVERYTHING)
+        self.assertIn("RUN_EVERYTHING.bat ONCE", b.PROMPT)
+
+
+class TestRowFilesAreFreshEvenWhenTheOldFolderStays(unittest.TestCase):
+    def test_the_copy_goes_over_a_folder_that_could_not_be_removed(self):
+        import shutil
+        import row_setup
+        package, root = tempfile.mkdtemp(), tempfile.mkdtemp()
+        os.makedirs(os.path.join(package, "3_test_files"))
+        Path(package, "3_test_files", "smoke_data.gpkg").write_text("new", encoding="utf-8")
+        old = Path(root, "C46A")
+        old.mkdir()
+        (old / "smoke_data.gpkg").write_text("old", encoding="utf-8")
+        real = shutil.rmtree
+        shutil.rmtree = lambda *a, **k: None          # Windows: a file in the folder is still open, so nothing is removed
+        try:
+            target = row_setup.fresh_files(package, root, "C46A-data-persistence-agent")
+        finally:
+            shutil.rmtree = real
+        self.assertEqual(Path(target, "smoke_data.gpkg").read_text(encoding="utf-8"), "new")
+
+
+class TestPauseFileRetries(unittest.TestCase):
+    def test_a_replace_refused_once_is_tried_again(self):
+        import run_pause
+        results = tempfile.mkdtemp()
+        real, calls = os.replace, []
+
+        def flaky(src, dst):
+            calls.append(1)
+            if len(calls) == 1:
+                raise PermissionError(13, "Permission denied")
+            real(src, dst)
+        run_pause.os.replace = flaky
+        try:
+            data = run_pause.pause(results, "C56A-windows-restyle-agent", "tester", "waiting", 100.0)
+        finally:
+            run_pause.os.replace = real
+        self.assertEqual(data["row"], "C56A-windows-restyle-agent")
+        self.assertEqual(run_pause.current(results)["row"], "C56A-windows-restyle-agent")
 
 
 if __name__ == "__main__":
