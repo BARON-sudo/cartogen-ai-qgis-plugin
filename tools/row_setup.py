@@ -123,7 +123,11 @@ SETUP = {
     "C46A-data-persistence-agent": {"layers": [data("smoke_admin")], "reset": ["save_test_settings", "notes_and_chat_on"], "after": ["restore_test_settings"]},
     "C47A-output-accuracy-agent": {"copies": [{"from": data("smoke_admin"), "name": "districts", "crs": "EPSG:4326"},
                                               {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326"},
-                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326", "file": "facilities_copy"}]},
+                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326", "file": "facilities_copy"},
+                                              # Haiku run 2026-12-28: QGIS's own Query Builder opened with its OK button below the screen, so the agent could not set
+                                              # the filter by hand. The script sets it on a copy of its own.
+                                              {"from": data("smoke_admin"), "name": "districts_filtered", "crs": "EPSG:4326",
+                                               "subset": "\"admin_name\" <> 'District_3'"}]},
     "C49A-safe-defaults-agent": {"layers": [data("smoke_points")], "reset": ["save_test_settings", "egress_blok"], "after": ["restore_test_settings"]},
     "C50A-visual-findings-agent": {"layers": [data("smoke_admin")]},
     "C51A-owner-choices-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps")], "tags": {"camps": "SENSITIVE"},
@@ -210,6 +214,7 @@ def describe(row_id, files):
         lines.append("Put into layer groups: " + "; ".join(groups) + ".")
     if spec["copies"]:
         lines.append("Already loaded, as copies in " + spec["copies"][0]["crs"] + ": " + ", ".join(c["name"] for c in spec["copies"]) + ".")
+        lines += [f"{c['name']} has the filter {c['subset']}." for c in spec["copies"] if c.get("subset")]
     if spec["tags"]:
         lines.append("Sensitivity tags set: " + ", ".join(f"{name} {level}" for name, level in spec["tags"].items()) + ". Other layers have no tag.")
     if spec.get("scratch"):
@@ -399,6 +404,8 @@ def _copy_layer(spec, folder, project):
     layer = QgsVectorLayer(f"{path}|layername={spec['name']}", spec["name"], "ogr")
     if not layer.isValid():
         return f"{spec['name']} did not load"
+    if spec.get("subset") and not layer.setSubsetString(spec["subset"]):
+        return f"{spec['name']}: the filter could not be set"
     project.addMapLayer(layer)
     return ""
 
@@ -434,6 +441,19 @@ def reset_settings(groups):
             for key, value in TEST_SETTING_VALUES[group].items():
                 settings.setValue(key, value)
             _apply_live_settings(settings)
+    if any(g in ("restore_connection", "restore_test_settings") or g in TEST_SETTING_VALUES for g in groups):
+        refresh_panel_header()
+
+
+def refresh_panel_header():
+    """The panel reads the provider and the protection mode when it draws its header, not when a setting changes. Haiku run 2026-12-28: the
+    connection was put back after C52A but the chip still read Ollama in C53A, so the chip, Connections and the agent disagreed. Never raises."""
+    with contextlib.suppress(Exception):
+        import qgis.utils as qu
+        plugin = qu.plugins.get("cartogen_ai_plugin")
+        dock = getattr(plugin, "dock_widget", None)
+        if dock is not None:
+            dock._refresh_after_connection_change()
 
 
 # PLAN-130: the values a setting group writes (the snapshot of save_test_settings is taken first, in the same 'reset' list).

@@ -44,13 +44,22 @@ class LayerContextPickerDialog(QDialog):
         self.init_ui()
 
     @staticmethod
-    def _default_sensitivity_lookup(layer_name):
-        from ..agent.tools.sensitivity_tools import get_layer_sensitivity
+    def _default_sensitivity_lookup(layer_name, layer_id=None):
+        """The layer's protection level, found by its ID when there is one. Two layers can share a name (Haiku run 2026-12-28, C53A: two
+        "Jordan ADM1" layers): a lookup by name then raised AmbiguousLayerNameError, which was swallowed, so a tagged copy started ticked.
+        A level that cannot be read counts as protected (DEF-8), so the layer starts unticked."""
+        from ..models.sensitivity import get_layer_sensitivity as level_of
         try:
+            if layer_id:
+                from qgis.core import QgsProject
+                layer = QgsProject.instance().mapLayer(layer_id)
+                if layer is not None:
+                    return level_of(layer).get("level")
+            from ..agent.tools.sensitivity_tools import get_layer_sensitivity
             result = get_layer_sensitivity(layer_name)
         except Exception as _exc:
             log_event("swallowed_exception", tag="Tools", tool="_default_sensitivity_lookup", error_class=type(_exc).__name__, error=True)
-            return None
+            return "SENSITIVE"
         if not isinstance(result, dict) or "error" in result:
             return None
         return result.get("level")
@@ -112,7 +121,10 @@ class LayerContextPickerDialog(QDialog):
         for k in (key, layer_name):
             if k in self._selection:
                 return bool(self._selection[k])
-        level = self._sensitivity_lookup(layer_name)
+        if self._sensitivity_lookup == self._default_sensitivity_lookup and key != layer_name:
+            level = self._default_sensitivity_lookup(layer_name, key)
+        else:
+            level = self._sensitivity_lookup(layer_name)
         return not level
 
     def _update_token_label(self, *_args):

@@ -50,6 +50,7 @@ PANELS AND QUESTIONS FROM THE PLUGIN (answer them: the owner allows it and the r
 - The plugin often answers a request first with a confirm panel instead of the result: a 'Why this prompt' box ending 'Reply to send this, or tell me what to change', or a task card ending 'Reply to confirm, or type what to change'. Type yes in the chat box and press Enter. This is part of the row, whether or not the card mentions it.
 - When the plugin asks a clarifying question ('Which hazard specifically?', 'Which neighbourhood?'), answer it in a few words with the answer that fits the row's scenario as the card describes it (the place, the data, the goal the card names). If the card gives no answer, reply 'all of them' (or 'the whole area the card names').
 - A second 'You' bubble with the plugin's rewritten request may then appear: the plugin wrote it, it is normal.
+- A card with buttons (Send to cloud, Apply, Cancel ...) is part of the row: press the button the step names, or else the card's main button, ONCE. When the step says what to do with a second card, do that. Do only what each step asks; do not repeat a step to get a different answer, and list every card you pressed in your result line as: card: <its title> -> <button>.
 - Answering a panel or a question is NOT resending the prompt. Do it each time one appears, and list every answer in the last part of your result line as:  answered: <panel or question> -> <what you typed>.
 
 PAUSE INSTEAD OF SKIP (a pause keeps the row open; nothing is lost)

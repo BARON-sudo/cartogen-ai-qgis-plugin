@@ -139,8 +139,8 @@ class TestNotesFollowTheFirstSave(unittest.TestCase):
 
     def test_a_note_after_the_first_save_stays_with_that_project(self):
         project = QgsProject.instance()
-        project.fileNameChanged.connect(self.manager.adopt_file_name)
-        self.addCleanup(project.fileNameChanged.disconnect, self.manager.adopt_file_name)
+        project.projectSaved.connect(self.manager.adopt_file_name)          # what plugin_main connects
+        self.addCleanup(project.projectSaved.disconnect, self.manager.adopt_file_name)
         self.manager.store_project_note("team_base", "Mafraq")
         self.assertTrue(project.write(os.path.join(self.tmp, "C46A.qgz")))
         self.manager.store_project_note("road", "closed")

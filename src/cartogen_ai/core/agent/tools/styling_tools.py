@@ -431,28 +431,24 @@ def _apply_fill_opacity(layer, opacity):
 
 
 def _reorder_top_level_layers(ordered_layers):
-    """Reorders layers directly under the project root to match
-    ordered_layers (first = topmost). Layers is a QGIS project's layer tree
-    can be filed into subgroups, but every layer-adding tool in this codebase
-    uses QgsProject.instance().addMapLayer(), which always places new layers
-    at the top level -- so only the top level is handled here, matching how
-    layers actually get added in practice.
+    """Reorders the layers to match ordered_layers (first = topmost), each at the top of its own group, and returns the names of the parents they
+    sit in. Before 2026-12-28 a layer inside a group was skipped and the tool still reported success (Haiku run C53A).
 
-    Processed in reverse, each inserted at position 0: the first layer
-    processed (the list's last item) starts at position 0, then each
-    subsequent insert-at-0 pushes it back down, so by the end the list's
-    first item ends up on top."""
+    Processed in reverse, each inserted at position 0, so by the end the list's first item ends up on top."""
     root = QgsProject.instance().layerTreeRoot()
+    parents = set()
     for layer in reversed(ordered_layers):
         node = root.findLayer(layer.id())
-        if node is None or node.parent() is not root:
+        if node is None or node.parent() is None:
             continue
+        parent = node.parent()
+        parents.add(parent.name() if parent is not root else "top level")
         checked = node.itemVisibilityChecked()
-        moved = root.insertChildNode(0, node.clone())
-        root.removeChildNode(node)
-        # Keep what the user (or an earlier tool) had ticked: a reorder must never show a hidden layer or hide a visible one.
-        if moved is not None:
+        moved = parent.insertChildNode(0, node.clone())
+        parent.removeChildNode(node)
+        if moved is not None:          # a reorder must never show a hidden layer or hide a visible one
             moved.setItemVisibilityChecked(checked)
+    return sorted(parents)
 
 
 @register_tool(
@@ -1312,8 +1308,11 @@ def set_layer_order(layer_names):
     if missing:
         return {"error": f"Layer(s) not found: {missing}"}
     try:
-        _reorder_top_level_layers(layers)
-        return {"success": True, "order_top_to_bottom": [layer.name() for layer in layers]}
+        parents = _reorder_top_level_layers(layers)
+        result = {"success": True, "order_top_to_bottom": [layer.name() for layer in layers]}
+        if len(parents) > 1:
+            result["note"] = f"The layers are in different groups ({', '.join(parents)}): each moved within its own group; the groups' order decides the rest."
+        return result
     except Exception as e:
         return {"error": f"set_layer_order failed: {e}"}
 

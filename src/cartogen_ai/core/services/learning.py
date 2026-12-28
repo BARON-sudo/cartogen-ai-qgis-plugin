@@ -155,7 +155,10 @@ def maybe_infer_preferences(memory_manager):
     share = top_count / total
     if share < _PREFERENCE_MIN_SHARE:
         return
-    value = f"{top_provider} (used in {top_count}/{total} recent sessions)"
+    # Haiku run 2026-12-28 (C53A, C54A, C56A): the Memory window showed "preferred_provider: gemini (used in ...)" beside a chip and a
+    # Connections window that both said another provider, and read as a third answer to "which provider is in use". It is a count of the
+    # past, so the text says so.
+    value = f"{top_provider} (most used in past sessions, {top_count}/{total}; not the connection in use)"
     existing = memory_manager.get_global_notes().get(f"{PREF_PREFIX}preferred_provider")
     if existing != value:
         memory_manager.store_global_note(f"{PREF_PREFIX}preferred_provider", value)

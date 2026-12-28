@@ -363,6 +363,21 @@ def _warning_text(tool_name, protected):
     )
 
 
+def _invalid_setting_note():
+    """A sentence for a block caused by a protection setting that is not a known mode (R29), else "". Haiku run 2026-12-28, C49A: with the
+    value "blok" the call was blocked, as it should be, but the reply did not say why a Warn-mode user was suddenly blocked."""
+    from ...infrastructure.settings_keys import SETTINGS_EGRESS_GATE_MODE
+    try:
+        import qgis.core  # noqa: F401
+    except ImportError:
+        return ""
+    value = _read_setting(SETTINGS_EGRESS_GATE_MODE, MODE_WARN, on_unreadable=MODE_ENFORCE)
+    if value in MODES:
+        return ""
+    return (" The Cloud data protection setting holds a value Cartogen does not recognise, so it blocks as the safest choice; tell the user "
+            "to choose Warn only, Block or Off under Cloud data protection in Settings.")
+
+
 def _block_result(tool_name, protected):
     return {
         "status": "EGRESS_BLOCKED",
@@ -374,7 +389,7 @@ def _block_result(tool_name, protected):
             "and this deployment restricts that to local inference. Do not retry this call with "
             "different arguments to get around this. Tell the user plainly that it needs a local "
             "provider (e.g. Ollama), or that the analysis should use only layers marked PUBLIC or "
-            "INTERNAL (for example an aggregated or anonymized derivative they have released)."
+            "INTERNAL (for example an aggregated or anonymized derivative they have released)." + _invalid_setting_note()
         ),
     }
 

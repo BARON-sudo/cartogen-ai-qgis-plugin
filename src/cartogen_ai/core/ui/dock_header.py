@@ -121,6 +121,9 @@ class DockHeader(QWidget):
         # sets the panel's minimum width.
         self.provider_chip.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.provider_chip.setMinimumWidth(96)
+        # Haiku run 2026-12-28 (C50A): Qt shows a tooltip only while its window is the active one, so hovering the chip while another
+        # program had the focus showed nothing. The chip and the status keep their tooltips either way.
+        self.provider_chip.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
         self._provider_menu = QMenu(self.provider_chip)
         self._provider_group = QActionGroup(self._provider_menu)
         self._provider_group.setExclusive(True)
@@ -128,6 +131,7 @@ class DockHeader(QWidget):
         self.status_btn = QToolButton(self)
         self.status_btn.setObjectName("dataLocation")
         self.status_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.status_btn.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
         self.status_btn.setAutoRaise(True)
         self.status_btn.setFont(scaled_font("small"))
         self.status_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)

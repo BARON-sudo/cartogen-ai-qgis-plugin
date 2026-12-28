@@ -5,6 +5,17 @@ see the `[1.4.0]` entry below and `CONTRIBUTING.md`). Entries were relocated ver
 
 **Correction, 2026-12-10 (superseded 2026-12-18):** the `[1.20.0]` entry used to say "Stable release" and "Released" while 1.20.0 was only a draft. The entry below was rewritten on 2026-12-18 for the stable release itself; the 2026-12-04 draft wording is not kept.
 
+## Folded into 1.20.1: fixes from the Haiku run of the 1.20.1 test build (2026-12-28, PLAN-131)
+
+Problems found by the 13-row computer-use run on Windows. Built on a branch and a draft pull request; no version bump, tag, build for release or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested on Windows.
+
+- **A question is not a request:** "Did you export my map to PDF yesterday?" is answered; before, it counted as a request for an export, an export ran and the panel said "You asked for this explicitly".
+- **Map requests make maps:** "an A4 landscape map ... export it as PDF" now makes a print layout instead of exporting the layer, and "an A4 map of smoke_points as PNG" is built without first asking who the map is for.
+- **Two layers with one name:** the context picker reads each layer's protection tag by its ID, so a protected copy starts unticked, and Set layer order works for layers inside groups.
+- **Every provider stays in the quick switcher:** with the CLI providers switched on, picking Ollama no longer removes Codex CLI from the list. The Memory window's learned provider says it counts past sessions and is not the connection in use.
+- **Opening a project:** opening a saved project no longer moves notes into it, and the panel's own clean-up runs after QGIS has finished opening the project.
+- **Smaller fixes:** the provider chip's tooltip shows even when another program has the focus; Settings opens taller and every window has a resize corner; a buffer's card says when the project still has to be saved, or the file is outside the project folder; a misspelt protection setting that blocks a request is named in the reply.
+
 ## Folded into 1.20.1: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129)
 
 Problems found by running the full test checklist on the 1.20.1 test build, stacked on the window redesign. Built on a branch and a draft pull request; no version bump, tag, build for release or upload. Live-tested in CI-style runs of QGIS 4.2.2 on Linux; not yet hand-tested in QGIS on Windows.

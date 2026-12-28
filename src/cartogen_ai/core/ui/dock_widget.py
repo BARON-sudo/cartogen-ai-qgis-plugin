@@ -237,10 +237,16 @@ class CartogenAiDockWidget(QDockWidget):
         line.setStyleSheet(f"background: {self._tokens['line']}; border: none;")
         return line
 
-    def _provider_choices(self, current):
+    @staticmethod
+    def _provider_choices(current):
+        """The quick switcher's list. With the experimental CLI providers switched on, every one of them stays in it: Haiku run 2026-12-28
+        (C52A) picked Ollama and Codex CLI was gone from the menu, because only the CLI provider in use was added. Pure apart from the setting."""
+        from ...infrastructure.settings_keys import cli_providers_enabled
         choices = list(PROVIDER_CHOICES)
-        if current in CLI_PROVIDER_LABELS and all(value != current for _label, value in choices):
-            choices.append((CLI_PROVIDER_LABELS[current], current))
+        extra = list(CLI_PROVIDER_LABELS) if cli_providers_enabled() else [current]
+        for value in extra:
+            if value in CLI_PROVIDER_LABELS and all(v != value for _label, v in choices):
+                choices.append((CLI_PROVIDER_LABELS[value], value))
         return choices
 
     def _refresh_header(self, agent=None):
