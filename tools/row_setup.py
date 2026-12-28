@@ -36,7 +36,10 @@ SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for res
 SHORT_CARD = "CARD.md"                    # the card of the row that is open now, always at this one short path
 # PLAN-130 (1.20.1 agent parts of rows C45 to C56): settings those rows change for the tester. They are saved before the row and written back after it, and also at the start of the NEXT
 # row, so a row that ended in a QGIS crash (its 'after' never ran) cannot leave the next rows with a misspelt protection mode, a proxy or the dark theme. Plain settings only, never a key.
+# QGIS 4 keeps the proxy under proxy/proxy-enabled, proxy/proxy-host ... (the PC dry run of package v4, 2026-12-28, read them in the ini); the QGIS 3 names
+# proxy/proxyEnabled ... are kept too, so a profile that still has them is put back as well.
 TEST_SETTING_KEYS = ("cartogen_ai/egress_gate_mode", "cartogen_ai/persist_project_memory", "cartogen_ai/persist_chat_history", "UI/UITheme",
+                     "proxy/proxy-enabled", "proxy/proxy-host", "proxy/proxy-port", "proxy/proxy-type",
                      "proxy/proxyEnabled", "proxy/proxyHost", "proxy/proxyPort", "proxy/proxyType")
 SAVED_TEST_SETTINGS_KEY = "cartogen_smoke/saved_test_settings"
 SENSITIVITY_PROPERTY = "cartogen_ai/sensitivity"      # settings_keys.PROJECT_PROPERTY_SENSITIVITY; a literal so this file imports without the plugin

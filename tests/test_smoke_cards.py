@@ -70,14 +70,22 @@ class TestCards(unittest.TestCase):
 
 
 class TestWindowsPieces(unittest.TestCase):
-    def test_the_screen_capture_runs_outside_qgis_and_only_on_windows(self):
+    def test_the_window_capture_runs_outside_qgis_only_on_windows_and_pictures_the_qgis_window(self):
         # program= is passed so the answer does not depend on whether this machine has the full-path powershell.exe
         # (the Windows CI runner does, which is how this test failed there on PR 745).
-        argv = sc.screen_capture_command(r"C:\Pkg\results\screens\it's.png", platform="win32", program="powershell")
+        import base64
+        argv = sc.window_capture_command(r"C:\Pkg\results\screens\it's.png", hwnd=4242, platform="win32", program="powershell")
         self.assertEqual(argv[0], "powershell")
-        self.assertIn("CopyFromScreen", argv[-1])
-        self.assertIn("it''s.png", argv[-1])                                                # a quote in the path is escaped, not executed
-        self.assertIsNone(sc.screen_capture_command("x.png", platform="linux"))
+        self.assertEqual(argv[-2], "-EncodedCommand")
+        script = base64.b64decode(argv[-1]).decode("utf-16-le")
+        self.assertIn("it''s.png", script)                                                  # a quote in the path is escaped, not executed
+        self.assertIn("[IntPtr]4242", script)
+        self.assertIn("PrintWindow($h, $dc, 2)", script)                                     # the window itself, whatever is in front of it
+        self.assertIn("SetProcessDPIAware", script)
+        self.assertNotIn("CopyFromScreen", script)                                           # second Haiku run: a copy of the screen showed the Claude app, never QGIS
+        self.assertIn("qgis-bin", sc.window_capture_script("a.png"))                         # with no handle, the running QGIS's window
+        self.assertIn("minimised", script)
+        self.assertIsNone(sc.window_capture_command("x.png", platform="linux"))
 
     def test_powershell_is_started_by_its_full_path_when_it_is_there(self):
         # rc9 Windows run: started as the bare name 'powershell' from QGIS, the capture left no picture in 66 of 66 rows.
@@ -85,7 +93,7 @@ class TestWindowsPieces(unittest.TestCase):
         full = root + r"\System32\WindowsPowerShell\v1.0\powershell.exe"
         self.assertEqual(sc.powershell_program({"SystemRoot": root}, exists=lambda p: p.endswith("powershell.exe")), full)
         self.assertEqual(sc.powershell_program({"SystemRoot": root}, exists=lambda p: False), "powershell")
-        self.assertEqual(sc.screen_capture_command("a.png", platform="win32", program=full)[0], full)
+        self.assertEqual(sc.window_capture_command("a.png", platform="win32", program=full)[0], full)
 
 
     def test_script_rows_are_now_the_agents_and_their_commands_run_through_py_bat(self):
@@ -532,9 +540,11 @@ class TestTheBuiltPackage(unittest.TestCase):
         # supervisor saves one a minute and one at each new result line, from outside QGIS. Source-text guard only:
         # PowerShell is not available in this sandbox, so the capture itself is unverified until a Windows run.
         sup = self.zip.read(f"{self.top}/tools/supervisor.ps1").decode()
-        for need in ("screens\\timed", "CopyFromScreen", "row_change", "-ge 60", "timed screenshot failed", "WaitForExit(2000)"):
+        for need in ("screens\\timed", "PrintWindow($h, $dc, 2)", "MainWindowHandle", "row_change", "-ge 60", "timed screenshot failed", "WaitForExit(2000)"):
             self.assertIn(need, sup)
+        self.assertNotIn("CopyFromScreen", sup)                     # second Haiku run: the whole screen showed the Claude app, never QGIS
         self.assertEqual(sup.count("Capture \""), 2)              # the row-change and the timer call sites
+        self.assertIn('Capture "timer" $p', sup)                   # the QGIS process the supervisor started
         capture = sup[sup.index("function Capture"):sup.index("function ResultLines")]
         self.assertIn("try {", capture)                            # a failed picture is logged, never fatal
         self.assertIn("catch", capture)

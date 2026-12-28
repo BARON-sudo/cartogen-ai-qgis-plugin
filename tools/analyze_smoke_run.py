@@ -225,6 +225,8 @@ def build_report(results, cards, agent_rows=()):
         lines += [checks]
     slow = sorted((float(c.get("seconds") or 0), r) for r, c in gui.items())[-5:]
     lines += ["## Slowest rows\n", *[f"- {r}: {s:.0f} s" for s, r in reversed(slow)], ""]
+    import run_hygiene                                                       # every problem the run met and what the kit did (owner's ask, 2026-12-28)
+    lines += [run_hygiene.problems_section(results, duplicates=max(0, run_hygiene.result_line_count(results) - len(gui)))]
     return "\n".join(lines) + "\n", counts, mc
 
 

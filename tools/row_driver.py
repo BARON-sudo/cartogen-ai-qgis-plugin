@@ -73,6 +73,11 @@ class RowDriver:
         self.log(f"row driver: setting up {row}")
         started = self.clock()
         out = self.apply(card, skip_render)
+        if not out.get("files") or not out.get("project"):
+            # Owner's ask, 2026-12-28 ("fully automated ... with the troubleshooting of the issues during the test"): a row whose files could not be copied or whose
+            # project could not be saved used to wait on the tester with a card that said so. The kit tries once more, and then writes SKIP with the reason itself.
+            self.log(f"row driver: {row}: the set-up failed ({'; '.join(out.get('problems', [])) or 'no reason given'}); trying once more")
+            out = self.apply(card, skip_render)
         self.active = {"card": card, "started": started}
         held = run_pause.current(self.results)
         self.restarted = bool(held and held.get("row") == row)
@@ -84,6 +89,13 @@ class RowDriver:
         if answer is not None:
             row_setup.write_json(os.path.join(self.results, row_setup.SETUP_DONE), {"seq": answer.get("seq"), "row": row, "ok": out.get("ok", False), "notes": out.get("notes", []),
                                                                                        "problems": out.get("problems", []), "images": out.get("images", []), "files": out.get("files", "")})
+        if not out.get("files") or not out.get("project"):
+            why = "; ".join(out.get("problems", [])) or "no reason given"
+            cards_mod.append_result(self.results, {"row": row, "status": "SKIP", "note": f"the kit could not set this row up after two tries: {why}"[:400],
+                                                   "started": round(started, 1), "finished": round(self.clock(), 1), "seconds": round(self.clock() - started, 1),
+                                                   "evidence_error": "setup_failed"})
+            self.log(f"row driver: {row}: SKIP written by the kit after two failed set-ups: {why[:200]}")
+            return
         self.log(f"row driver: {row} is ready ({'ok' if out.get('ok') else 'with problems'}); its card is in {os.path.join(self.root, row_setup.SHORT_CARD)}")
 
     def _close(self, row, abandoned=False):

@@ -26,9 +26,14 @@ _KEEP = []          # the watcher and its timer must stay referenced, or Qt may 
 
 
 def _capture(path):
-    """Starts the out-of-process screen capture and returns at once (never waits, never raises): a screenshot must not be able to take QGIS down with it."""
+    """Starts the out-of-process picture of the QGIS window (PrintWindow, so a program in front of QGIS is not in it) and returns at once (never waits, never
+    raises): a screenshot must not be able to take QGIS down with it."""
     import subprocess
-    argv = cards_mod.screen_capture_command(path)
+    hwnd = None
+    with contextlib.suppress(Exception):
+        from qgis.utils import iface
+        hwnd = int(iface.mainWindow().winId())
+    argv = cards_mod.window_capture_command(path, hwnd)
     if argv is None:
         return False
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -44,29 +49,90 @@ def _capture(path):
     return True
 
 
-def _grab_window(path):
-    """The picture taken from INSIDE QGIS (its main window), used only when the out-of-process capture left no file."""
-    from qgis.utils import iface
+def qgis_windows(app=None):
+    """The visible top-level windows of this QGIS (the main window first, then floating panels, dialogs and menus), never another program's."""
+    from qgis.PyQt.QtWidgets import QApplication, QMainWindow
+    app = app or QApplication.instance()
+    shown = [w for w in app.topLevelWidgets() if w.isVisible() and not w.isMinimized() and w.width() > 1 and w.height() > 1]
+    return sorted(shown, key=lambda w: (not isinstance(w, QMainWindow), w.isModal()))
+
+
+def _grab_window(path, windows=None):
+    """A picture of QGIS's own windows, each drawn where it sits on the screen, made from INSIDE QGIS: whatever program is in front of QGIS is not in it.
+    Second Haiku run, 2026-12-28: the whole-screen copy showed the Claude app the tester works in on all 13 rows, never QGIS. Returns the number of windows
+    drawn (0 when nothing could be saved)."""
+    from qgis.PyQt.QtCore import QRect
+    from qgis.PyQt.QtGui import QColor, QImage, QPainter
+    from qgis.PyQt.QtWidgets import QApplication
+    QApplication.processEvents()
+    windows = qgis_windows() if windows is None else windows
+    if not windows:
+        return 0
+    area = QRect(windows[0].frameGeometry())
+    for w in windows[1:]:
+        area = area.united(w.frameGeometry())
+    image = QImage(area.size(), QImage.Format.Format_RGB32)
+    image.fill(QColor("#808080"))
+    painter = QPainter(image)
+    try:
+        for w in windows:
+            painter.drawPixmap(w.geometry().topLeft() - area.topLeft(), w.grab())
+    finally:
+        painter.end()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    return bool(iface.mainWindow().grab().save(path))
+    return len(windows) if image.save(path) else 0
 
 
-def capture_with_fallback(path, start=None, grab=None, schedule=None, delay_ms=6000, done=None):
-    """Starts the out-of-process screen capture and, `delay_ms` later, checks that a file really exists; when it does not, takes the picture from inside QGIS instead.
-    Why: the capture function returns True as soon as PowerShell has been STARTED, so a blocked PowerShell (an antivirus window was open on the owner's PC in the 2026-11-24 run) left no
-    PNG while the old dock still said 'saved screenshot'. `done(ok, how)` is told the truth. Never raises."""
+def picture_shows_qgis(path, min_size=(200, 150), min_colours=3):
+    """(ok, why) for a saved picture: it opens, is at least `min_size`, and is not one flat colour (a black PrintWindow result or an empty window). Never raises."""
+    try:
+        from qgis.PyQt.QtGui import QImage
+        image = QImage(path)
+        if image.isNull():
+            return False, "the picture does not open"
+        if image.width() < min_size[0] or image.height() < min_size[1]:
+            return False, f"the picture is only {image.width()}x{image.height()}"
+        colours = {image.pixel(x * (image.width() - 1) // 15, y * (image.height() - 1) // 15) for x in range(16) for y in range(16)}
+        if len(colours) < min_colours:
+            return False, f"the picture is almost one colour ({len(colours)} colours in 256 points)"
+        return True, f"{image.width()}x{image.height()}"
+    except Exception as e:              # a screenshot check must never take the run down
+        return False, f"{type(e).__name__}"
+
+
+def capture_with_fallback(path, start=None, grab=None, schedule=None, delay_ms=6000, done=None, check=picture_shows_qgis):
+    """Saves the row's picture of QGIS: first from inside QGIS (its own windows, `grab`), checked with `check`; when that fails, the out-of-process picture of the
+    QGIS window (`start`, Windows only), checked `delay_ms` later. `done(ok, how)` is told the truth, including why a picture was refused. Never raises.
+    Why the order (second Haiku run, 2026-12-28): the out-of-process copy of the whole screen showed the Claude app in front, never QGIS, on all 13 rows. The
+    in-process grab was suspected, not proven, of a QGIS crash on 2026-11-17 together with a canvas export; it is now the first choice because it is the one
+    that always shows QGIS, and the out-of-process window picture stays as the fallback."""
     start = start or _capture
     grab = grab or _grab_window
     schedule = schedule or QTimer.singleShot
+    first = "not tried"
+    try:
+        drawn = grab(path)
+        if drawn:
+            ok, why = check(path)
+            if ok:
+                if done is not None:
+                    with contextlib.suppress(Exception):
+                        done(True, f"QGIS windows picture ({drawn} window{'s' if drawn != 1 else ''}, {why})")
+                return True
+            first = why
+        else:
+            first = "nothing was saved"
+    except Exception as e:                         # a screenshot must never be able to take the run down
+        first = f"failed: {type(e).__name__}"
+    with contextlib.suppress(OSError):
+        if os.path.isfile(path):
+            os.remove(path)                        # a refused picture is not left as the row's evidence
 
-    def check():
+    def later():
         try:
-            ok = os.path.isfile(path) and os.path.getsize(path) > 0
-            how = "screen capture"
-            if not ok:
-                how = "QGIS window picture (the screen capture left no file)"
-                ok = bool(grab(path)) and os.path.isfile(path)
-        except Exception as e:                     # a screenshot must never be able to take the run down
+            ok, why = check(path) if os.path.isfile(path) else (False, "the window capture left no file")
+            how = f"QGIS window capture from outside QGIS ({why}; the picture from inside QGIS: {first})"
+        except Exception as e:
             ok, how = False, f"failed: {type(e).__name__}"
         if done is not None:
             with contextlib.suppress(Exception):
@@ -74,7 +140,7 @@ def capture_with_fallback(path, start=None, grab=None, schedule=None, delay_ms=6
     started = False
     with contextlib.suppress(Exception):
         started = start(path)
-    schedule(delay_ms, check)
+    schedule(delay_ms, later)
     return started
 
 

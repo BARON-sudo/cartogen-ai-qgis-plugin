@@ -253,6 +253,32 @@ class TestSecondHaikuRunInQgis(unittest.TestCase):
         self.assertIn("RESTRICTED", camps.customProperty(row_setup.SENSITIVITY_PROPERTY, ""))
         project.clear()
 
+    def test_a_proxy_switched_on_in_a_row_is_switched_off_after_it(self):
+        """PC dry run of package v4, 2026-12-28: QGIS 4 keeps the proxy as proxy/proxy-enabled and proxy/proxy-host; the kit saved and restored only the QGIS 3
+        names, so a proxy that C49A's tester left on would have stayed on for every later row."""
+        _boot()
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import row_setup
+        from qgis.core import QgsNetworkAccessManager
+        settings = QgsSettings()
+        keys = ("proxy/proxy-enabled", "proxy/proxy-host", "proxy/proxy-port", "proxy/proxy-type", row_setup.SAVED_TEST_SETTINGS_KEY)
+
+        def clear():
+            for key in keys:
+                settings.remove(key)
+            QgsNetworkAccessManager.instance().setupDefaultProxyAndCache()
+        clear()
+        self.addCleanup(clear)                                          # never leave a proxy on for the tests that follow, even when an assertion fails
+        row_setup.reset_settings(["save_test_settings"])
+        settings.setValue("proxy/proxy-enabled", True)                 # what Settings > Options > Network writes in QGIS 4
+        settings.setValue("proxy/proxy-host", "10.1.2.3")
+        settings.setValue("proxy/proxy-port", 8080)
+        row_setup.reset_settings(["restore_test_settings"])
+        self.assertIsNone(settings.value("proxy/proxy-enabled", None))
+        self.assertIsNone(settings.value("proxy/proxy-host", None))
+        self.assertNotEqual(QgsNetworkAccessManager.instance().fallbackProxy().hostName(), "10.1.2.3")
+
     def test_the_panel_is_docked_narrow_normal_and_floated_wide(self):
         _boot()
         import sys

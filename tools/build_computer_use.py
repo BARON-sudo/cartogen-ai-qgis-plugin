@@ -23,7 +23,8 @@ import smoke_cards  # noqa: E402
 
 SIX_TOOLS = ("mcp_probe.py", "check_workflow_file.py", "summarize_usage_log.py", "verify_inputs.py")         # the rows say `python 6_tools/...`; PY.bat runs them with QGIS's own Python
 TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "row_setup.py", "row_driver.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
-         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py")
+         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py",
+         "run_hygiene.py")
 # mcp_probe.py and check_workflow_file.py: run_smoke_headless imports them from tools/ for rows H22 to H24; with them only in 6_tools/ those rows
 # ended in ModuleNotFoundError when the package ran (found by the rc13 test audit, 2026-12-10).
 
@@ -278,7 +279,7 @@ rem setlocal/endlocal: python-qgis.bat changes PATH, PYTHONPATH and other settin
 setlocal
 call "%PKG%\\PY.bat" "%PKG%\\tools\\prepare_run.py" "%PKG%"
 endlocal
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%" %*
 if errorlevel 3 if not errorlevel 4 (echo. & echo MODEL CHECK FAILED: nothing was run. Read results\\MODEL_CHECK.txt, fix the connection, then run this file again. & exit /b 3)
 if errorlevel 4 if not errorlevel 5 (echo. & echo This was a second start: the test is already running in another window. Close this window. & exit /b 4)
 echo.

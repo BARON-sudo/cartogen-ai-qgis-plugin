@@ -425,7 +425,7 @@ class TestTheDriver(unittest.TestCase):
     def test_a_result_file_younger_than_two_seconds_waits_for_the_next_look(self):
         # PLAN-109 F12: a file read while the tester was still writing it could be recorded with a cut note.
         wall = {"t": time.time()}
-        d = row_driver.RowDriver(self.pkg, self.results, self.cards, apply=lambda card, skip_render: {"card": f"CARD {card['id']}", "ok": True, "problems": []},
+        d = row_driver.RowDriver(self.pkg, self.results, self.cards, apply=lambda card, skip_render: {"card": f"CARD {card['id']}", "ok": True, "problems": [], "files": "f", "project": "p.qgz"},
                                  finish=lambda card, started: None, log=self.log.append, clock=lambda: self.clock["t"], ready=lambda: True, wall=lambda: wall["t"])
         d.tick(self.watcher)
         path = Path(self.root, "RESULT.txt")

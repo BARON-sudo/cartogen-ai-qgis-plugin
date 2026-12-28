@@ -364,3 +364,114 @@ class TestPanelWidthByFile(unittest.TestCase):
         import build_computer_use
         self.assertIn("PANEL.txt (narrow, normal or wide)", build_computer_use.PROMPT)       # the first message says it is a file the tester may write
         self.assertNotIn('plugins.get("cartogen_ai")', text)          # the plugin's key in qgis.utils.plugins is its folder name, cartogen_ai_plugin
+
+
+# ---- Owner's ask of 2026-12-28: "fix all the problems i need fully automated live smoke test ... with the troubleshooting of the issues during the test" -------
+
+class TestTheRunCleansAndRepairsItself(unittest.TestCase):
+    def test_a_new_run_empties_the_work_folder_of_the_kits_own_files_only(self):
+        import run_hygiene
+        pkg = tempfile.mkdtemp(prefix="cartogen_pkg_")
+        root = tempfile.mkdtemp(prefix="cartogen_short_")
+        for folder in ("C45A", "C52A", "L5", "C46A_stale_20261228_101010"):
+            os.makedirs(os.path.join(root, folder, "deep"))
+            Path(root, folder, "deep", "x.gpkg").write_text("old", encoding="utf-8")
+        for name in ("CARD.md", "RESULT.txt", "RESULT.txt.done", "PANEL.txt", "PANEL_DONE.txt", "my_notes.txt"):
+            Path(root, name).write_text("old", encoding="utf-8")
+        os.makedirs(os.path.join(root, "Personal"))
+        said = run_hygiene.start(pkg, env={"CARTOGEN_SHORT_ROOT": root})
+        self.assertEqual(sorted(os.listdir(root)), ["Personal", "my_notes.txt"])           # what is not the kit's is never touched
+        self.assertIn("left alone, not the kit's: Personal, my_notes.txt", said[-1])
+
+    def test_a_run_that_carries_on_keeps_the_work_folder(self):
+        import run_hygiene
+        pkg = tempfile.mkdtemp(prefix="cartogen_pkg_")
+        root = tempfile.mkdtemp(prefix="cartogen_short_")
+        os.makedirs(os.path.join(pkg, "results"))
+        Path(pkg, "results", "RESULTS_GUI.csv").write_text("row,status\nC45A-x,PASS\n", encoding="utf-8")
+        os.makedirs(os.path.join(root, "C46A"))
+        said = run_hygiene.start(pkg, env={"CARTOGEN_SHORT_ROOT": root})
+        self.assertTrue(os.path.isdir(os.path.join(root, "C46A")))
+        self.assertIn("carrying on a run that has 1 result lines", said[0])
+
+    def test_a_fresh_run_moves_the_earlier_results_aside(self):
+        import run_hygiene
+        pkg = tempfile.mkdtemp(prefix="cartogen_pkg_")
+        root = tempfile.mkdtemp(prefix="cartogen_short_")
+        os.makedirs(os.path.join(pkg, "results", "evidence", "C45A-x"))
+        Path(pkg, "results", "RESULTS_GUI.csv").write_text("row,status\nC45A-x,SKIP\n", encoding="utf-8")
+        Path(pkg, "results", "RUN.lock").write_text("", encoding="utf-8")
+        os.makedirs(os.path.join(root, "C45A"))
+        said = run_hygiene.start(pkg, fresh=True, env={"CARTOGEN_SHORT_ROOT": root})
+        self.assertEqual(sorted(os.listdir(os.path.join(pkg, "results"))), ["RUN.lock", "old_runs"])
+        old = os.listdir(os.path.join(pkg, "results", "old_runs"))[0]
+        self.assertTrue(os.path.isfile(os.path.join(pkg, "results", "old_runs", old, "RESULTS_GUI.csv")))
+        self.assertFalse(os.path.exists(os.path.join(root, "C45A")))                       # with the old results gone, this is a new run: the folder is emptied
+        self.assertIn("moved to", said[0])
+
+    def test_the_report_lists_every_problem_and_what_the_kit_did(self):
+        import run_hygiene
+        results = tempfile.mkdtemp(prefix="cartogen_results_")
+        Path(results, "supervisor.log").write_text(
+            "2026-12-28T21:00:00 starting QGIS, attempt 1, rows left: 13\n"
+            "2026-12-28T21:30:00 QGIS exited, code -1073741819\n"
+            "2026-12-28T21:30:05 starting QGIS, attempt 2, rows left: 6\n"
+            "2026-12-28T21:50:00 WATCHDOG: the watcher wrote nothing for 10 minutes: closing QGIS\n"
+            "2026-12-28T22:00:00 QGIS exited, code 0\n", encoding="utf-8")
+        Path(results, "watcher.log").write_text("2026-12-28T21:10:00 row driver: C46A-x: SKIP written by the kit after two failed set-ups: disk full\n", encoding="utf-8")
+        Path(results, "capture_errors.txt").write_text("PrintWindow failed\n", encoding="utf-8")
+        text = run_hygiene.problems_section(results, duplicates=2)
+        for need in ("QGIS closed or crashed", "QGIS had to be started again", "QGIS stopped answering", "a row could not be set up", "a picture from outside QGIS failed",
+                     "RESULTS_GUI.csv holds a row more than once"):
+            self.assertIn(need, text)
+        self.assertNotIn("attempt 1,", text)                                                  # the first start and a clean exit are not problems
+        self.assertNotIn("code 0", text)
+        self.assertIn("None found", run_hygiene.problems_section(tempfile.mkdtemp()))
+
+    def test_a_row_whose_set_up_fails_twice_is_skipped_by_the_kit_with_the_reason(self):
+        import row_driver
+        import smoke_cards as sc
+        pkg = tempfile.mkdtemp(prefix="cartogen_pkg_")
+        results = os.path.join(pkg, "results")
+        os.makedirs(results)
+        os.environ["CARTOGEN_SHORT_ROOT"] = tempfile.mkdtemp(prefix="cartogen_short_")
+        self.addCleanup(os.environ.pop, "CARTOGEN_SHORT_ROOT", None)
+        tries, log = [], []
+
+        def apply(card, skip_render):
+            tries.append(card["id"])
+            return {"card": "CARD", "ok": False, "problems": ["the private file copy could not be made: disk full"], "files": "", "project": ""}
+        d = row_driver.RowDriver(pkg, results, [{"id": "C46A-x", "can_run": True}], apply=apply, finish=lambda c, s: None, log=log.append, clock=lambda: 1000.0,
+                                 ready=lambda: True, grace_s=0, result_settle_s=0)
+        d._open({"id": "C46A-x", "can_run": True}, skip_render=False)
+        self.assertEqual(tries, ["C46A-x", "C46A-x"])
+        line = sc.load_results(results)["C46A-x"]
+        self.assertEqual(line["status"], "SKIP")
+        self.assertIn("disk full", line["note"])
+        self.assertTrue(any("SKIP written by the kit" in entry for entry in log))
+
+    def test_the_supervisor_cleans_up_rewrites_the_report_and_watches_the_watcher(self):
+        sup = (ROOT / "tools" / "supervisor.ps1").read_text(encoding="utf-8")
+        self.assertIn("run_hygiene.py", sup)
+        self.assertIn("[switch]$Fresh", sup)
+        self.assertIn("WATCHDOG", sup)
+        self.assertIn("the results changed after the report", sup)
+
+
+class TestTheInstallScript(unittest.TestCase):
+    """tools/install_and_start.ps1 replaces the hand steps (download, check, unzip, first message, start). PowerShell does not run in this sandbox, so these are
+    text checks; the script was not run on Windows here."""
+
+    def test_it_checks_unzips_fills_the_first_message_and_starts_a_fresh_run_once(self):
+        text = (ROOT / "tools" / "install_and_start.ps1").read_text(encoding="utf-8")
+        for need in ("Get-FileHash -Algorithm SHA256", "Unblock-File", "Expand-Archive", "_old_", "BUILD.txt", "Set-Clipboard", "FIRST_MESSAGE_FILLED.txt",
+                     '-ArgumentList "-Fresh"', 'Get-Process -Name "qgis-bin"', "Run with PowerShell"):
+            self.assertIn(need, text)
+        import build_computer_use
+        message = build_computer_use.PROMPT
+        for placeholder in ("<PASTE THE FULL PATH OF THE NEW, FRESHLY UNZIPPED cartogen_ai_computer_use FOLDER HERE>",
+                            "<NAME OF THE MODEL OR CLI CONNECTION ALREADY SET UP IN CARTOGEN AI>"):
+            self.assertIn(placeholder, text)
+        self.assertIn('-Pkg "%PKG%" %*', build_computer_use.EVERYTHING)                        # RUN_EVERYTHING.bat passes -Fresh on to the supervisor
+        self.assertIn("run_hygiene.py", build_computer_use.TOOLS)
+        self.assertTrue(message)
