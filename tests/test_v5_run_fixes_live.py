@@ -69,6 +69,7 @@ class TestTheRealAgentCanBeSlowed(unittest.TestCase):
         self.addCleanup(sys.path.remove, TOOLS)
         import kit_requests
         from cartogen_ai.core.agent.agent_orchestrator import CartogenAi
+        kit_requests.set_tool_pause(0)                          # whatever an earlier test left
         original = CartogenAi._execute_tool
         self.addCleanup(kit_requests.set_tool_pause, 0)
         self.assertIn("waits", kit_requests.set_tool_pause(0.2))
