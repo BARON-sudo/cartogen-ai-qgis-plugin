@@ -178,8 +178,8 @@ for ($i = 1; $i -le $MaxStarts; $i++) {
         }
         if (-not $checked -and ($now - $started).TotalSeconds -ge 90) {
             $checked = $true
-            $fresh = @(Get-Content $startLog -ErrorAction SilentlyContinue | Select-Object -Skip $mark)
-            if (@($fresh | Where-Object { $_ -like "*watcher running*" }).Count -eq 0) { Log "WARNING: QGIS has run 90 s but the evidence watcher did not report that it was running; read results\watcher.log and results\dock_errors.txt" } else { Log "the card dock reported that it was shown" }
+            $newLines = @(Get-Content $startLog -ErrorAction SilentlyContinue | Select-Object -Skip $mark)
+            if (@($newLines | Where-Object { $_ -like "*watcher running*" }).Count -eq 0) { Log "WARNING: QGIS has run 90 s but the evidence watcher did not report that it was running; read results\watcher.log and results\dock_errors.txt" } else { Log "the card dock reported that it was shown" }
         }
         $now2 = ResultLines
         if ($now2 -ne $lines) {

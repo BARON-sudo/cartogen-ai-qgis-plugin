@@ -475,3 +475,18 @@ class TestTheInstallScript(unittest.TestCase):
         self.assertIn('-Pkg "%PKG%" %*', build_computer_use.EVERYTHING)                        # RUN_EVERYTHING.bat passes -Fresh on to the supervisor
         self.assertIn("run_hygiene.py", build_computer_use.TOOLS)
         self.assertTrue(message)
+
+
+class TestSupervisorVariableNames(unittest.TestCase):
+    """PC run of package v5, 2027-01-02: `$fresh = @(...)` in the supervisor's start-up check wrote into the new `[switch]$Fresh` parameter (PowerShell names
+    ignore case), failed with "Cannot convert System.Object[] to SwitchParameter", and the check then warned that the watcher had not started."""
+
+    def test_no_assignment_reuses_a_parameter_name_in_any_case(self):
+        import re
+        for name in ("supervisor.ps1", "install_and_start.ps1"):
+            text = (ROOT / "tools" / name).read_text(encoding="utf-8")
+            block = re.search(r"param\((.*?)\)\s*\n", text, re.S).group(1)
+            params = {p.lower() for p in re.findall(r"\$(\w+)", block)}
+            assigned = set(re.findall(r"(?m)(?:^|;|\{)\s*\$(\w+)\s*=[^=]", text))
+            clash = sorted(a for a in assigned if a.lower() in params and a not in ("Zip",))          # install_and_start fills its own -Zip when none is given
+            self.assertEqual(clash, [], name)
