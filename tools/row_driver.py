@@ -4,6 +4,7 @@ import contextlib
 import os
 import time
 
+import kit_requests
 import row_setup
 import run_pause
 import smoke_cards as cards_mod
@@ -34,6 +35,7 @@ class RowDriver:
 
     def tick(self, watcher):
         row_setup.panel_request(self.root)          # a card step that needs the panel narrow, normal or wide writes one word into PANEL.txt
+        kit_requests.window_request(self.root)      # C56A: a card step that needs the Cartogen window at its narrowest writes narrow into WINDOW.txt
         self._ingest_short_result()
         self._show_pause()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))
@@ -152,7 +154,7 @@ class RowDriver:
             if text.strip():
                 self.log(f"row driver: RESULT.txt is not in the form ROW | STATUS | note | observations: {text.strip()[:120]!r}")
             return
-        taken = [o for o in outcomes if o in ("taken", "pause", "resume")]
+        taken = [o for o in outcomes if o in ("taken", "pause", "resume", "repeat")]
         suffix = ".done" if taken else "." + next(o for o in outcomes if o != "bad")
         try:
             with open(path + suffix, "a", encoding="utf-8") as fh:
@@ -162,7 +164,7 @@ class RowDriver:
             pass
 
     def _take_line(self, line, written):
-        """Handles one line of RESULT.txt. Returns 'taken', 'pause', 'resume', 'stale', 'duplicate', 'other_row' or 'bad'."""
+        """Handles one line of RESULT.txt. Returns 'taken', 'pause', 'resume', 'repeat', 'stale', 'duplicate', 'other_row' or 'bad'."""
         card_ids = [c["id"] for c in self.cards]
         named, body = row_setup.split_row_prefix(line, card_ids)
         active_row, started = self.active["card"]["id"], self.active["started"]
@@ -188,10 +190,15 @@ class RowDriver:
         if named is None and written < started - 1:
             self.log(f"row driver: RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
             return "stale"
-        if row in cards_mod.finished_rows(self.results):
+        recorded = cards_mod.load_results(self.results).get(row) if row in cards_mod.finished_rows(self.results) else None
+        if recorded is not None and str(recorded.get("status", "")).upper() == status.upper():
+            # v5 Haiku run, 2027-01-02: the tester kept every row's line in one file and wrote the whole file each time, so each earlier line came back once per row and
+            # REPORT.md listed them as problems. A line that repeats a recorded verdict is already recorded: it is dropped without a log line.
+            return "repeat"
+        if recorded is not None:
             # Haiku run 2026-12-20: the tester wrote E3's verdict twice, nine seconds apart. The second line passed the old test (it named the OPEN row, so `row != active_row` was false)
             # and RESULTS_GUI.csv held E3 twice. The first verdict stands for every row, open or not; the extra line is kept as RESULT.txt.duplicate for a person to read.
-            self.log(f"row driver: RESULT.txt names {row}, which already has a result; set aside, the first line stands")
+            self.log(f"row driver: RESULT.txt gives {row} a different verdict ({status}) from the one recorded ({recorded.get('status')}); set aside, the first line stands")
             return "duplicate" if row == active_row else "other_row"
         held = run_pause.current(self.results)
         if held and held.get("row") == row:

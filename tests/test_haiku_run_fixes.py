@@ -226,7 +226,9 @@ class TestANamedOutputGetsItsFollowUp(unittest.TestCase):
         analysis = analyze_request("Make an A3 landscape map of the districts with the sources OpenStreetMap, OCHA via HDX and WorldPop, and export it as PDF.")
         self.assertIsNotNone(analysis["contract"])
         self.assertEqual(analysis["contract"]["kind"], "layout")
-        self.assertIn("print_map", analysis["contract"]["render"])
+        # v5 Haiku run, 2027-01-02 (C47A): print_map's picture of the map view met this contract with a PNG and no layout. A page needs create_print_layout.
+        self.assertEqual(analysis["contract"]["render"], ["create_print_layout"])
+        self.assertEqual(analysis["contract"]["format"], ".pdf")
 
     def test_a_question_or_a_plain_chat_gets_none(self):
         from cartogen_ai.core.services.prompt_refiner import analyze_request
@@ -420,9 +422,9 @@ class TestTheRunCleansAndRepairsItself(unittest.TestCase):
             "2026-12-28T22:00:00 QGIS exited, code 0\n", encoding="utf-8")
         Path(results, "watcher.log").write_text("2026-12-28T21:10:00 row driver: C46A-x: SKIP written by the kit after two failed set-ups: disk full\n", encoding="utf-8")
         Path(results, "capture_errors.txt").write_text("PrintWindow failed\n", encoding="utf-8")
-        text = run_hygiene.problems_section(results, duplicates=2)
+        text = run_hygiene.problems_section(results, duplicates=["C49A-x"])
         for need in ("QGIS closed or crashed", "QGIS had to be started again", "QGIS stopped answering", "a row could not be set up", "a picture from outside QGIS failed",
-                     "RESULTS_GUI.csv holds a row more than once"):
+                     "RESULTS_GUI.csv gives a row more than one verdict", "C49A-x"):
             self.assertIn(need, text)
         self.assertNotIn("attempt 1,", text)                                                  # the first start and a clean exit are not problems
         self.assertNotIn("code 0", text)

@@ -17,6 +17,8 @@ Problems found by the 13-row computer-use run on Windows. Built on a branch and 
 - **A named map is made:** "Make an A3 landscape map ... and export it as PDF" no longer stops at the model's plan; when no file was written, the plugin asks the model once more for it.
 - **Night Mapping windows:** Settings, Memory and the other windows take the dark colours of QGIS's own theme even where QGIS's palette still reads light.
 - **Field values and saves:** asking for the values of the first features lists them (at most 20), and a save says which results were kept with the project.
+- **A page map is a print layout:** a map request that names a page size, an orientation, sources or a title is delivered only by a print layout; a picture of the map view no longer counts, and the one follow-up names the file type asked for (PDF).
+- **Load cards show the geometry:** a layer's card reads its geometry and coordinate system from the layer itself, so a loaded file shows the line too. A stored note's reply says it goes into the project file at the next save.
 - **Smaller fixes:** the provider chip's tooltip shows even when another program has the focus; Settings opens taller and every window has a resize corner; a buffer's card says when the project still has to be saved, or the file is outside the project folder; a misspelt protection setting that blocks a request is named in the reply.
 
 ## Folded into 1.20.1: fixes from the full test of the 1.20.1 test build (2026-12-26, PLAN-129)

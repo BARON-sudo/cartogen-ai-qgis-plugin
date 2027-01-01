@@ -324,7 +324,7 @@ class TestTheDriver(unittest.TestCase):
         self.write_result("B2-y")
         d = self.driver()
         d.tick(self.watcher)
-        Path(self.root, "RESULT.txt").write_text("B2-y | PASS | again | x", encoding="utf-8")
+        Path(self.root, "RESULT.txt").write_text("B2-y | FAIL | a different verdict | x", encoding="utf-8")
         d.tick(self.watcher)
         self.assertEqual(sc.load_results(self.results)["B2-y"]["note"], "n")
         self.assertTrue(Path(self.root, "RESULT.txt.other_row").exists())
@@ -335,11 +335,24 @@ class TestTheDriver(unittest.TestCase):
         d.tick(self.watcher)
         Path(self.root, "RESULT.txt").write_text("A1-x | SKIP | usage limit | first", encoding="utf-8")
         d.tick(self.watcher)
-        Path(self.root, "RESULT.txt").write_text("A1-x | SKIP | usage limit, again | second", encoding="utf-8")
+        Path(self.root, "RESULT.txt").write_text("A1-x | PASS | a different verdict | second", encoding="utf-8")
         d.tick(self.watcher)
         self.assertEqual(Path(self.results, "RESULTS_GUI.csv").read_text(encoding="utf-8").count("A1-x,"), 1)
         self.assertEqual(sc.load_results(self.results)["A1-x"]["note"], "usage limit")
         self.assertTrue(Path(self.root, "RESULT.txt.duplicate").exists())
+
+    def test_the_whole_results_file_written_again_records_only_the_new_line_and_reports_no_problem(self):
+        # v5 Haiku run, 2027-01-02: the tester kept every row's line in one file and wrote all of it each time; REPORT.md listed each earlier line as a problem.
+        self.write_result("B2-y")
+        d = self.driver()
+        d.tick(self.watcher)
+        Path(self.root, "RESULT.txt").write_text("B2-y | PASS | n | x\nA1-x | PARTIAL | one step | saw it\n", encoding="utf-8")
+        d.tick(self.watcher)
+        self.assertEqual(sc.load_results(self.results)["A1-x"]["status"], "PARTIAL")
+        self.assertEqual(Path(self.results, "RESULTS_GUI.csv").read_text(encoding="utf-8").count("B2-y,"), 1)
+        self.assertFalse(any("set aside" in line for line in self.log), self.log)
+        self.assertTrue(Path(self.root, "RESULT.txt.done").exists())
+        self.assertFalse(Path(self.root, "RESULT.txt.other_row").exists())
 
     def test_several_lines_in_one_file_are_each_taken_and_none_is_swallowed(self):
         # PLAN-108, rc22 re-check run 2026-12-20: the tester wrote eight lines at once; the old reader split the whole file on '|', so lines 2 to 8 became the first row's observations.

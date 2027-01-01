@@ -12,6 +12,8 @@ A run that is carrying on (rows already have results, for example after a QGIS c
 
 problems_section(results) reads the run's own logs and lists every problem the kit met and what it did about it, for REPORT.md (tools/analyze_smoke_run.py)."""
 import argparse
+import contextlib
+import csv
 import os
 import re
 import shutil
@@ -79,6 +81,16 @@ def result_line_count(results):
         return max(0, sum(1 for line in fh if line.strip()) - 1)          # the header line is not a result
 
 
+def conflicting_rows(results):
+    """Rows whose lines in RESULTS_GUI.csv give more than one verdict. A row recorded twice with the same verdict (a status line rewritten with its evidence) is not one."""
+    path = os.path.join(results, RESULT_LINES)
+    seen = {}
+    with contextlib.suppress(OSError), open(path, encoding="utf-8", newline="") as fh:
+        for rec in csv.DictReader(fh):
+            seen.setdefault(rec.get("row", ""), set()).add(str(rec.get("status", "")).upper())
+    return sorted(row for row, verdicts in seen.items() if len(verdicts) > 1)
+
+
 def archive_previous_run(results, stamp=None):
     """Moves everything in results/ (but old_runs/ and the run lock the supervisor holds) into results/old_runs/<stamp>/. Returns the folder, or '' when there was
     nothing to move."""
@@ -136,7 +148,7 @@ PROBLEMS = (
     (r"START-UP FAILED", "the evidence watcher did not start", "see watcher_errors.txt; rows had no evidence until a restart"),
     (r"timed screenshot failed", "a minute picture failed", "the run carried on"),
     (r"RUN HYGIENE: could not", "a leftover in the work folder could not be removed", "it was moved aside or left; each row's files are copied afresh"),
-    (r"set aside|duplicate", "a result line was written twice or late", "the first line stands; the extra one is kept as RESULT.txt.duplicate"),
+    (r"set aside|duplicate", "a result line gave a row a second, different verdict, or came late", "the first line stands; the extra one is kept as RESULT.txt.duplicate"),
     (r"could not read RESULTS_GUI\.csv|row driver.*(Error|failed)", "the row driver hit an error", "the error was caught and the next poll carried on"),
 )
 LOGS = ("supervisor.log", "watcher.log")
@@ -165,12 +177,12 @@ def problem_lines(results):
     return sorted(found, key=lambda f: f[0])
 
 
-def problems_section(results, duplicates=0):
+def problems_section(results, duplicates=()):
     """The REPORT.md section that lists every problem the run met and what the kit did about it."""
     rows = problem_lines(results)
     lines = ["## Problems during the run and what the kit did\n"]
     if duplicates:
-        rows.append(("", "RESULTS_GUI.csv holds a row more than once", "the report uses the last line of each row", f"{duplicates} extra lines"))
+        rows.append(("", "RESULTS_GUI.csv gives a row more than one verdict", "the report uses the last line of each row", ", ".join(duplicates)))
     if not rows:
         return "\n".join([*lines, "None found in supervisor.log, watcher.log, watcher_errors.txt or capture_errors.txt.", ""])
     lines += ["| when | problem | what the kit did | log line |", "|---|---|---|---|"]

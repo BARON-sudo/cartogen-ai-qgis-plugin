@@ -15,7 +15,7 @@ import contextlib
 import os
 import re
 
-from . import task_register as reg
+from . import output_router, task_register as reg
 
 # A local match is trusted when it clears this score...
 CONFIDENT_SCORE = 0.34
@@ -673,8 +673,8 @@ def output_contract(entry, query=None):
         # not a request for one (rc7 smoke test F10: an unrequested CSV export was forced).
         "explicit": explicit is not None,
         "intent": reg.OUTPUT_INTENT.get(kind, kind),
-        "render": [t for t in render_tools.get(kind, []) if t in entry.get("tools", [])]
-                  or render_tools.get(kind, []),
+        "render": output_router.layout_render(kind, query, [t for t in render_tools.get(kind, []) if t in entry.get("tools", [])] or render_tools.get(kind, [])),
+        "format": output_router.named_format(query) if kind == "layout" else None,
     }
 
 

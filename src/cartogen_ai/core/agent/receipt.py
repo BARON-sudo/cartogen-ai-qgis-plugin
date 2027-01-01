@@ -143,6 +143,8 @@ def verify_receipt(receipt, lookup, existing_ids=None):
         receipt["layer_id"] = facts.get("id") or receipt["layer_id"]
         if isinstance(facts.get("feature_count"), int) and facts["feature_count"] >= 0:
             receipt["feature_count"] = facts["feature_count"]
+        # C54A, v5 Haiku run 2027-01-02: a load's card had no geometry line because add_layer_from_path names neither; read both from the layer.
+        receipt["geometry"], receipt["crs"] = facts.get("geometry") or receipt["geometry"], facts.get("crs") or receipt["crs"]
         path = facts.get("source_path") or ""
         storage = storage_kind(path, facts.get("project_home", ""), facts.get("profile_folder", ""), provider=facts.get("provider", ""))
         receipt["storage"] = storage
@@ -175,7 +177,7 @@ def _fail(receipt, reason, done=None):
 def qgis_lookup(layer_id, layer_name):
     """The project facts verify_receipt needs, read from the running QGIS project. The layer is found by ID first; by name only when exactly
     one layer has that name (two layers with one name are never guessed between). Needs QGIS; main thread."""
-    from qgis.core import QgsApplication, QgsProject, QgsVectorLayer
+    from qgis.core import QgsApplication, QgsProject, QgsVectorLayer, QgsWkbTypes
 
     project = QgsProject.instance()
     layer = project.mapLayer(layer_id) if layer_id else None
@@ -185,17 +187,19 @@ def qgis_lookup(layer_id, layer_name):
     if layer is None:
         return None
     is_vector = isinstance(layer, QgsVectorLayer)
-    count = None
+    count, geometry = None, ""
     if is_vector:
         layer.reload()
         count = layer.featureCount()
+        geometry = QgsWkbTypes.geometryDisplayString(layer.geometryType()) if layer.isSpatial() else ""
     source = str(layer.source() or "").split("|", 1)[0]
     if source.startswith("/vsizip/"):
         source = source[len("/vsizip/"):].split(".zip", 1)[0] + ".zip"
     profile = os.path.join(QgsApplication.qgisSettingsDirPath(), "cartogen_ai")
     return {"id": layer.id(), "name": layer.name(), "valid": layer.isValid(), "feature_count": count, "source_path": source,
             "provider": layer.providerType(), "project_home": project.homePath() if project.fileName() else "",
-            "profile_folder": profile, "project_saved": bool(project.fileName()) and not project.isDirty(), "is_vector": is_vector}
+            "profile_folder": profile, "project_saved": bool(project.fileName()) and not project.isDirty(), "is_vector": is_vector,
+            "geometry": geometry, "crs": layer.crs().authid() if layer.crs().isValid() else ""}
 
 
 def turn_receipts(turn_calls, lookup, limit=3, existing_ids=None):

@@ -22,7 +22,7 @@ import row_setup  # noqa: E402
 import smoke_cards  # noqa: E402
 
 SIX_TOOLS = ("mcp_probe.py", "check_workflow_file.py", "summarize_usage_log.py", "verify_inputs.py")         # the rows say `python 6_tools/...`; PY.bat runs them with QGIS's own Python
-TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "row_setup.py", "row_driver.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
+TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "row_setup.py", "row_driver.py", "kit_requests.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
          "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py",
          "run_hygiene.py")
 # mcp_probe.py and check_workflow_file.py: run_smoke_headless imports them from tools/ for rows H22 to H24; with them only in 6_tools/ those rows
@@ -36,6 +36,7 @@ HOW THIS WORKS (there is no panel to use)
 - You do the card's steps on the QGIS screen. Then you write ONE line into C:\rc21test\RESULT.txt (create it if it is missing) in exactly this form:   ROW | STATUS | note | what you did and saw
   ROW is the row's id exactly as the card's heading gives it (for example L5-lebanon-health-access), so the line can never be taken for another row. STATUS is PASS, PARTIAL, FAIL or SKIP. The note is one line. The last part says what you did and saw, in plain sentences. Write only the open row's line, one line, and replace whatever RESULT.txt held: never write lines for rows you have not done. The script moves each line it has read into RESULT.txt.done; that is normal, never write into RESULT.txt.done. Writing that file is the only report. A program inside QGIS reads it a few seconds later, records the result line itself and saves the evidence: a picture of the screen, the layer list, the project state, the log and the plugin's own record of the tools it called. After the result line you wait: do not touch QGIS until C:\rc21test\CARD.md shows a new row id on its first line.
 - Some cards ask you to make the Cartogen panel narrow, normal or wide by writing ONE word into C:\rc21test\PANEL.txt (narrow, normal or wide). Write it with your file tools, the same way as RESULT.txt; the script sets the panel within a few seconds and writes what it did into C:\rc21test\PANEL_DONE.txt. Never drag the panel's edge or title bar.
+- A card may ask you to make an open Cartogen window as narrow as it goes by writing ONE word into C:\rc21test\WINDOW.txt (narrow or normal), the same way; the script resizes the window and writes what it did into C:\rc21test\WINDOW_DONE.txt. Never drag a window's edge.
 
 START
 1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat ONCE. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open. It takes up to a minute before anything shows: never start it a second time while a black window of it is open (a second start now stops by itself and says so; close that second window).

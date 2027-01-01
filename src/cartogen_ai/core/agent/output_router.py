@@ -23,6 +23,8 @@ returns strings and booleans. No QGIS, no Qt, no network -- so all of it is
 unit tested for real rather than mocked.
 """
 
+import re
+
 from . import file_io
 
 # A contract with no renderer is satisfied the moment the turn ends: guidance
@@ -48,6 +50,24 @@ _LAYER_CREATOR_TOOLS = frozenset({"find_incident_reports"})
 # the ramp that had just been applied with a grey one.
 _STYLE_TOOLS = frozenset({"apply_raster_stretch", "apply_categorized_style", "apply_graduated_style", "apply_graduated_symbol_style",
                           "apply_rule_based_style", "apply_heatmap_style", "apply_point_cluster_style", "apply_labels"})
+
+
+# C47A, v5 Haiku run 2027-01-02: "Make an A3 landscape map of the districts with the sources ... and export it as PDF" was met by print_map's
+# picture of the map view (a PNG): no page, no footer, no layout to open. A request that names a page size, an orientation or what goes on the
+# page needs a print layout. An atlas or an export of a layout that exists is a layout delivered too.
+_PAGE = re.compile(r"\ba[0-5]\b|\blayout\b|\blegend\b|\bsources?\b|\bfooter\b|\bcredits?\b|\btitle\b|\bportrait\b|\blandscape\b|\bscale ?bar\b", re.I)
+_LAYOUT_EXPORTS = frozenset({"export_layout", "export_layout_atlas"})
+
+
+def layout_render(kind, query, render):
+    """The render list for a layout contract: create_print_layout alone when the words describe a page (see _PAGE)."""
+    return ["create_print_layout"] if kind == "layout" and _PAGE.search(query or "") else render
+
+
+def named_format(query):
+    """The file type the request names (".pdf", ".png", ".jpg"), or None."""
+    found = re.search(r"\b(pdf|png|jpe?g)\b", (query or "").lower())
+    return "." + found.group(1).replace("jpeg", "jpg") if found else None
 
 
 def _creates_layer(tool):
@@ -76,6 +96,8 @@ def satisfied(contract, executed_tools):
         # not only by the two styling tools in `render` -- styling an
         # unstyleable layer is not a failure to deliver.
         return any(_creates_layer(t) or t in _STYLE_TOOLS or t in needed for t in ran)
+    if contract.get("kind") == "layout" and ran & _LAYOUT_EXPORTS:
+        return True
     return any(t in ran for t in needed)
 
 
@@ -116,8 +138,9 @@ def followup_instruction(contract, executed_tools, already_retried=False, has_la
                 "made because there was nothing real to show."
             )
 
-    writer = file_io.writer_for(kind) or (needed[0] if needed else "apply_categorized_style")
-    artifact = file_io.artifact_sentence(kind)
+    writer = (needed[0] if kind == "layout" and needed else None) or file_io.writer_for(kind) or (needed[0] if needed else "apply_categorized_style")
+    fmt = contract.get("format")
+    artifact = f"a {fmt.lstrip('.').upper()} file" if fmt and kind == "layout" else file_io.artifact_sentence(kind)
     return (
         f"The deliverable for this task is {artifact}, and it has not been produced yet. "
         "Using the layers and results already in the project from the previous "
