@@ -306,6 +306,7 @@ class ChatTabWidget(QWidget):
         from ..agent.map_context import get_map_context_summary
         from .context_row import layer_qualifiers, project_layers
         layers = get_map_context_summary(include_ids=True).get("layers") or []
+        log_event("context_picker", tag="UI", status="opening" if layers else "no_layers", count=len(layers))   # v5 run C53A: every press leaves a trace
         if not layers:
             self._dock.statusSignal.emit("No layers loaded to choose from.")
             return
@@ -313,7 +314,9 @@ class ChatTabWidget(QWidget):
         sources = {layer["id"]: layer.get("file", "") for layer in info}
         from .layer_context_picker_dialog import LayerContextPickerDialog
         dialog = LayerContextPickerDialog(layers, self._layer_context_selection, parent=self, qualifiers=layer_qualifiers(info), sources=sources)
-        if dialog.exec():
+        accepted = bool(dialog.exec())
+        log_event("context_picker", tag="UI", status="ok" if accepted else "cancelled", count=len(dialog.result_selection() or []) if accepted else 0)
+        if accepted:
             self._layer_context_selection = dialog.result_selection()
             self._dock.refresh_context_row()
 

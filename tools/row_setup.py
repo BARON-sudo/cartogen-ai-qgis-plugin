@@ -83,8 +83,6 @@ EVENTS = {"kind": "csv_xy", "file": "smoke_events.csv", "name": "smoke_events", 
 # row id -> what the script does. Keys: project 'empty' (default) or 'start' (a copy of smoke_start.qgz); layers; crs {layer name: EPSG}; profiles (copy cartogen_profiles next to the project);
 # scratch (an empty GeoPackage layer: name, from the layer, fields); reset (settings groups put back before the row); after (put back after the row); render ('layout_check': run the layout script
 # and show its pages in a viewer window, which is how a screen-only tester looks at them); note (extra sentence for the card).
-SLOW_TOOLS_S = 12        # v5 Haiku run, 2027-01-02 (C48, C52A, C53A): every step ended before Stop landed; tools/kit_requests.py waits this long before each tool step of these rows
-
 SETUP = {
     "A1-layout-script": {"render": "layout_check"},
     "B1-routing-plain": {"project": "start"}, "B2-routing-places-data": {"project": "start"}, "D3-coverage-sitrep-jiaf": {"project": "start"},
@@ -128,7 +126,7 @@ SETUP = {
     "D5-task-grid": {"layers": [vec("smoke_big_area.geojson"), data("smoke_admin")]},
     "E2-obfuscate": {"layers": [vec("smoke_multipoint.geojson"), data("smoke_admin"), net("smoke_points_4326")]},
     "E3-layout-model": {"layers": [data("smoke_admin"), data("smoke_zones"), ras("smoke_dem.tif", "smoke_dem"), net("smoke_roads")], "profiles": True},
-    "C48-ai-integrity": {"layers": [data("smoke_points")], "slow_tools": SLOW_TOOLS_S},                   # its card starts from a saved project with one point layer; nothing loaded one before PLAN-130
+    "C48-ai-integrity": {"layers": [data("smoke_points")]},                   # its card starts from a saved project with one point layer; nothing loaded one before PLAN-130
     # PLAN-130: the agent parts of the 1.20.1 hand rows (docs/COMPUTER_USE_AGENT_PARTS.json). 'copies' writes a reprojected copy into the row's folder and loads it; 'tags' sets a layer's
     # sensitivity tag; the setting groups are saved before the row and written back after it.
     "C46A-data-persistence-agent": {"layers": [data("smoke_admin")], "reset": ["save_test_settings", "notes_and_chat_on"], "after": ["restore_test_settings"]},
@@ -144,9 +142,9 @@ SETUP = {
     "C51A-owner-choices-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps")], "tags": {"camps": "SENSITIVE"},
                                  "reset": ["save_test_settings", "egress_warn"], "after": ["restore_test_settings"]},
     "C52A-dock-header-composer-agent": {"layers": [data("smoke_admin"), data("smoke_points")], "reset": ["save_connection", "save_test_settings", "egress_warn"],
-                                        "after": ["restore_connection", "restore_test_settings"], "slow_tools": SLOW_TOOLS_S},
+                                        "after": ["restore_connection", "restore_test_settings"]},
     "C53A-dock-cards-context-agent": {"layers": [grouped(gpkg(DATA, "smoke_admin", "Jordan ADM1"), "Boundaries"), grouped(gpkg(DATA, "smoke_admin", "Jordan ADM1"), "Old"),
-                                                 gpkg(DATA, "smoke_points", "sites")], "slow_tools": SLOW_TOOLS_S},
+                                                 gpkg(DATA, "smoke_points", "sites")]},
     "C55A-dock-layout-a11y-rtl-agent": {"layers": [gpkg(DATA, "smoke_points", "sites")]},
     "C56A-windows-restyle-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps"), data("smoke_admin")], "tags": {"camps": "RESTRICTED"}},
     "C56B-windows-night-mapping-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps"), data("smoke_admin")], "tags": {"camps": "RESTRICTED"},
@@ -251,8 +249,6 @@ def describe(row_id, files):
                              ("theme_night", "QGIS was switched to its dark Night Mapping theme.")):
             if group in spec["reset"]:
                 lines.append(words)
-    if spec.get("slow_tools"):
-        lines.append(f"Each tool step of this row waits about {spec['slow_tools']} seconds before it runs, so Stop or Esc can be pressed while a step is still working.")
     if spec["render"]:
         lines.append("The layout check was run for you and its pages are shown in a window.")
     return lines
@@ -616,9 +612,6 @@ def apply(card, package, root, results, skip_render=False, iface=None):
             QApplication.processEvents()
     except Exception as e:
         problems.append(f"{type(e).__name__}: {e}")
-    with contextlib.suppress(Exception):
-        import kit_requests
-        kit_requests.set_tool_pause(spec.get("slow_tools", 0))          # every row sets it: 0 puts the normal speed back after a slow row
     reason = new_chat(iface)
     if reason:
         problems.append(f"the chat could not be emptied ({reason})")

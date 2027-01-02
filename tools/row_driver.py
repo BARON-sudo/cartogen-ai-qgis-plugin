@@ -4,7 +4,6 @@ import contextlib
 import os
 import time
 
-import kit_requests
 import row_setup
 import run_pause
 import smoke_cards as cards_mod
@@ -35,7 +34,6 @@ class RowDriver:
 
     def tick(self, watcher):
         row_setup.panel_request(self.root)          # a card step that needs the panel narrow, normal or wide writes one word into PANEL.txt
-        kit_requests.window_request(self.root)      # C56A: a card step that needs the Cartogen window at its narrowest writes narrow into WINDOW.txt
         self._ingest_short_result()
         self._show_pause()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))

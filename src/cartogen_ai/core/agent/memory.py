@@ -235,9 +235,7 @@ class SpatialMemoryManager:
             except Exception as e:
                 log_event("failed_to_persist_project_note", tag="MemoryManager", error_class=type(e).__name__, error=True)
 
-        # C46A, v5 Haiku run 2027-01-02: a note stored after a save leaves the project changed, so closing asks to save; say so in the reply.
-        return {"success": True, "key": key, "value": value, "scope": "project", "db_path": self._db_path, "persisted": True,
-                "note": "The note is in the open project and goes into the project file at the next save." if QGIS_AVAILABLE else ""}
+        return {"success": True, "key": key, "value": value, "scope": "project", "db_path": self._db_path, "persisted": True}
 
     def clear_project_notes(self) -> dict:
         """Clears all project-scoped notes from every storage location store_project_note

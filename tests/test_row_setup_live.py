@@ -40,8 +40,6 @@ class TestRowSetupInRealQgis(unittest.TestCase):
         import smoke_cards
         self.rs, self.sc = row_setup, smoke_cards
         self.addCleanup(QgsProject.instance().clear)
-        import kit_requests
-        self.addCleanup(kit_requests.set_tool_pause, 0)          # a Stop row slows the agent's tool steps; later tests run at full speed
 
     def setup_row(self, row_id):
         card = {"id": row_id, "title": row_id, "can_run": True, "why_not": "", "starts_from": "x", "do": "Open Settings", "expect": "", "pass_if": "", "also_capture": "", "slow": False,
