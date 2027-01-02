@@ -20,7 +20,8 @@ QT_AND_OTHER = frozenset({'updateGeometry', 'itemText', 'selectedRows', 'setPale
                           # Qt, added for phase 6 (PLAN-122) and run live by tests/test_visual_findings_live.py
                           'accessibleName', 'setAccessibleName', 'setAccessibleDescription', 'findChildren', 'isWindow', 'objectName', 'placeholderText', 'setSizePolicy',
                           # Qt, added for PLAN-131: QDialog's resize corner (the restyled windows)
-                          'setSizeGripEnabled'})
+                          'setSizeGripEnabled',
+                          'installEventFilter'})     # QObject.installEventFilter (Qt): the context row's layer list takes a click (v5 run C53A)
 
 
 def _qgis_names():
