@@ -16,7 +16,8 @@ WHATS_NEW_ITEMS = [
     ('Downloaded layers keep their file', "A GeoJSON, GeoPackage, GeoTIFF or zip loaded from a web address, and the OpenStreetMap, boundary, building-footprint and HDX downloads, now read a copy kept in the project's data/00_raw/downloads folder. In 1.20.0 the layer read a temporary file that was deleted, so it could draw nothing after a restart."),
     ('The WorldPop raster survives the lookup cache', 'The 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.'),
     ('Print layouts show the whole area', 'The main map is zoomed to its area after its frame has its final size, and checked; a map that would still leave part of the area out now fails instead of reporting success.'),
-    ('Verification', 'Checked by the offline suite and by CI on QGIS 4.2.2 and 4.4.0. Hand-tested in desktop QGIS on Windows (row C45) before release.'),
+    ('No file is claimed that is not on disk', 'A tool that reports a file it did not write now fails and names the file, and a reply that names a file found nowhere gets a warning on top. In 1.20.0 a reply could name atlas pages that were never written.'),
+    ('Verification', 'Checked by the offline suite, by CI on QGIS 4.2.2 and 4.4.0, and by state checks in desktop QGIS 4.2.3 on Windows before release.'),
 ]
 
 HUMANITARIAN_WORKFLOWS = [('1. Rapid crisis and base mapping',
