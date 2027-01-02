@@ -187,6 +187,9 @@ def _checks_for_layer(name, result, layer_name):
 def attach_checks(name, result, operation_type):
     """The hook: returns `result`, with checks attached when it is eligible. MAIN THREAD ONLY. Never raises. A result naming several layers has
     each checked; with more than one, every check id and detail is prefixed with its layer's name."""
+    if isinstance(result, dict):
+        from .file_claims import check_result_files
+        check_result_files(name, result)              # v5 run C47A: success with files that are not on disk is a failure, whatever the gate setting
     try:
         if not QGIS_AVAILABLE or not gate_enabled() or not eligible(operation_type, result, name):
             return result

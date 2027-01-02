@@ -33,7 +33,7 @@ needs to move from a question to a reproducible spatial result without leaving Q
 The agent exposes its plan, tool calls, progress, and errors instead of returning a
 black-box answer.
 
-> **Project status (2026-12-26):** active Community edition. The last **published** release is **1.20.0** (2026-12-24). Version 1.20.1 is prepared as a patch release for three serious 1.20.0 bugs (version, changelog and notes final); its tag, zip and publication follow a hand test in desktop QGIS on Windows and had not happened when this was written, so check [the releases page](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases) for the real state. No published release has passed a full hand test; see the hand-testing line below.
+> **Project status (2026-12-26):** active Community edition. The last **published** release is **1.20.0** (2026-12-24). Version 1.20.1 is prepared as a patch release for four serious 1.20.0 bugs (version, changelog and notes final); its tag, zip and publication follow a hand test in desktop QGIS on Windows and had not happened when this was written, so check [the releases page](https://github.com/BARON-sudo/cartogen-ai-qgis-plugin/releases) for the real state. No published release has passed a full hand test; see the hand-testing line below.
 > - **Tests:** 8,600 automated tests run offline, 0 failures (CI, 2026-12-23; 1,289 skipped there: the live-QGIS tests and those needing optional libraries). The QGIS ones run in CI (the `qgis-live-tests` job, QGIS 4.2.2) together with ruff, mypy and a release-zip check.
 > - **Hand testing:** rc44 to rc46 were hand-tested in desktop QGIS 4.2.3 (tool sweep: 65 of 83 rows Pass, 1 Fail, the rest Partial or Skip; 21 of 21 priority algorithms Pass); the plain-language algorithm test (385 prompts) has **not** been run. rc48 was hand-tested on 2026-10-24 (52 of 87 rows Pass, 18 Partial, 16 Fail, 1 Skip; results in [docs/HAND_TEST_RESULTS_rc48_2026-10-24.md](docs/HAND_TEST_RESULTS_rc48_2026-10-24.md)); the changes from rc49 to 1.18.0 are CI-checked only (a partial rc50 run covered 20 of its 87 rows) until the v2 hand test (a layout check script that costs no API money, plus nine rows; [docs/LEAN_HAND_TEST_PROTOCOL.md](docs/LEAN_HAND_TEST_PROTOCOL.md)) is run.
 > - **Open issues (4, checked 2026-12-17):** #380 (plain requests and the task plan), #510 (hand check of the Connections window and CLI setup), #576 (round-2 rerun on a real QGIS) and #635 (hand check of spatial statistics, health look, persona routing). All four wait on hand verification by a person; their code is merged and green in CI. #362 is closed. Per-issue status: [docs/OPEN_ISSUES_STATUS_2026-12-10.md](docs/OPEN_ISSUES_STATUS_2026-12-10.md); release gate: [docs/RELEASE_1.20_TRACKER.md](docs/RELEASE_1.20_TRACKER.md).
@@ -138,11 +138,12 @@ The full list of tools by workflow is in [Humanitarian tools](#humanitarian-tool
 
 ## What's new in 1.20.1
 
-A patch release for three serious bugs in 1.20.0. Offline tests and the QGIS 4.2.2 and 4.4.0 live checks in CI pass; released after a hand test in desktop QGIS on Windows. Full list: the `v1.20.1` block in `metadata.txt` and [`CHANGELOG.md`](CHANGELOG.md#v1-20-1).
+A patch release for four serious bugs in 1.20.0. Offline tests and the QGIS 4.2.2 and 4.4.0 live checks in CI pass; released after state checks in desktop QGIS 4.2.3 on Windows. Full list: the `v1.20.1` block in `metadata.txt` and [`CHANGELOG.md`](CHANGELOG.md#v1-20-1).
 
 - Downloaded layers keep their file: a GeoJSON, GeoPackage, GeoTIFF or zip loaded from a web address, and the OpenStreetMap, boundary, building-footprint and HDX downloads, now read a copy kept in the project's data/00_raw/downloads folder. In 1.20.0 the layer read a temporary file that was deleted, so it could draw nothing after a restart.
 - The WorldPop raster survives the lookup cache: the 30-minute cache no longer deletes the raster a WorldPop layer reads, or any file outside the system temporary folder.
 - Print layouts show the whole area: the main map is zoomed to its area after its frame has its final size, and checked; a map that would still leave part of the area out now fails instead of reporting success.
+- No file is claimed that is not on disk: a tool that reports a file it did not write now fails and names the file, and a reply that names a file found nowhere gets a warning on top. In 1.20.0 a reply could name atlas pages that were never written.
 
 ## What's new in 1.20.0
 
