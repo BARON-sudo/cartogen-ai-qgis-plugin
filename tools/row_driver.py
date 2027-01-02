@@ -33,6 +33,7 @@ class RowDriver:
         self.restarted = False           # the open row was set up while a pause on it was already standing: QGIS was started again, so it starts from step 1
 
     def tick(self, watcher):
+        row_setup.panel_request(self.root)          # a card step that needs the panel narrow, normal or wide writes one word into PANEL.txt
         self._ingest_short_result()
         self._show_pause()
         harness = os.path.exists(os.path.join(self.results, row_setup.HARNESS_MODE))
@@ -72,6 +73,11 @@ class RowDriver:
         self.log(f"row driver: setting up {row}")
         started = self.clock()
         out = self.apply(card, skip_render)
+        if not out.get("files") or not out.get("project"):
+            # Owner's ask, 2026-12-28 ("fully automated ... with the troubleshooting of the issues during the test"): a row whose files could not be copied or whose
+            # project could not be saved used to wait on the tester with a card that said so. The kit tries once more, and then writes SKIP with the reason itself.
+            self.log(f"row driver: {row}: the set-up failed ({'; '.join(out.get('problems', [])) or 'no reason given'}); trying once more")
+            out = self.apply(card, skip_render)
         self.active = {"card": card, "started": started}
         held = run_pause.current(self.results)
         self.restarted = bool(held and held.get("row") == row)
@@ -83,6 +89,13 @@ class RowDriver:
         if answer is not None:
             row_setup.write_json(os.path.join(self.results, row_setup.SETUP_DONE), {"seq": answer.get("seq"), "row": row, "ok": out.get("ok", False), "notes": out.get("notes", []),
                                                                                        "problems": out.get("problems", []), "images": out.get("images", []), "files": out.get("files", "")})
+        if not out.get("files") or not out.get("project"):
+            why = "; ".join(out.get("problems", [])) or "no reason given"
+            cards_mod.append_result(self.results, {"row": row, "status": "SKIP", "note": f"the kit could not set this row up after two tries: {why}"[:400],
+                                                   "started": round(started, 1), "finished": round(self.clock(), 1), "seconds": round(self.clock() - started, 1),
+                                                   "evidence_error": "setup_failed"})
+            self.log(f"row driver: {row}: SKIP written by the kit after two failed set-ups: {why[:200]}")
+            return
         self.log(f"row driver: {row} is ready ({'ok' if out.get('ok') else 'with problems'}); its card is in {os.path.join(self.root, row_setup.SHORT_CARD)}")
 
     def _close(self, row, abandoned=False):
@@ -139,7 +152,7 @@ class RowDriver:
             if text.strip():
                 self.log(f"row driver: RESULT.txt is not in the form ROW | STATUS | note | observations: {text.strip()[:120]!r}")
             return
-        taken = [o for o in outcomes if o in ("taken", "pause", "resume")]
+        taken = [o for o in outcomes if o in ("taken", "pause", "resume", "repeat")]
         suffix = ".done" if taken else "." + next(o for o in outcomes if o != "bad")
         try:
             with open(path + suffix, "a", encoding="utf-8") as fh:
@@ -149,7 +162,7 @@ class RowDriver:
             pass
 
     def _take_line(self, line, written):
-        """Handles one line of RESULT.txt. Returns 'taken', 'pause', 'resume', 'stale', 'duplicate', 'other_row' or 'bad'."""
+        """Handles one line of RESULT.txt. Returns 'taken', 'pause', 'resume', 'repeat', 'stale', 'duplicate', 'other_row' or 'bad'."""
         card_ids = [c["id"] for c in self.cards]
         named, body = row_setup.split_row_prefix(line, card_ids)
         active_row, started = self.active["card"]["id"], self.active["started"]
@@ -175,10 +188,15 @@ class RowDriver:
         if named is None and written < started - 1:
             self.log(f"row driver: RESULT.txt (written before {active_row} was set up, and naming no row) was set aside, not recorded: {status} {note[:80]!r}")
             return "stale"
-        if row in cards_mod.finished_rows(self.results):
+        recorded = cards_mod.load_results(self.results).get(row) if row in cards_mod.finished_rows(self.results) else None
+        if recorded is not None and str(recorded.get("status", "")).upper() == status.upper():
+            # v5 Haiku run, 2027-01-02: the tester kept every row's line in one file and wrote the whole file each time, so each earlier line came back once per row and
+            # REPORT.md listed them as problems. A line that repeats a recorded verdict is already recorded: it is dropped without a log line.
+            return "repeat"
+        if recorded is not None:
             # Haiku run 2026-12-20: the tester wrote E3's verdict twice, nine seconds apart. The second line passed the old test (it named the OPEN row, so `row != active_row` was false)
             # and RESULTS_GUI.csv held E3 twice. The first verdict stands for every row, open or not; the extra line is kept as RESULT.txt.duplicate for a person to read.
-            self.log(f"row driver: RESULT.txt names {row}, which already has a result; set aside, the first line stands")
+            self.log(f"row driver: RESULT.txt gives {row} a different verdict ({status}) from the one recorded ({recorded.get('status')}); set aside, the first line stands")
             return "duplicate" if row == active_row else "other_row"
         held = run_pause.current(self.results)
         if held and held.get("row") == row:

@@ -36,10 +36,19 @@ SHORT_RESULT = "RESULT.txt"               # a tester without a file tool for res
 SHORT_CARD = "CARD.md"                    # the card of the row that is open now, always at this one short path
 # PLAN-130 (1.20.1 agent parts of rows C45 to C56): settings those rows change for the tester. They are saved before the row and written back after it, and also at the start of the NEXT
 # row, so a row that ended in a QGIS crash (its 'after' never ran) cannot leave the next rows with a misspelt protection mode, a proxy or the dark theme. Plain settings only, never a key.
+# QGIS 4 keeps the proxy under proxy/proxy-enabled, proxy/proxy-host ... (the PC dry run of package v4, 2026-12-28, read them in the ini); the QGIS 3 names
+# proxy/proxyEnabled ... are kept too, so a profile that still has them is put back as well.
 TEST_SETTING_KEYS = ("cartogen_ai/egress_gate_mode", "cartogen_ai/persist_project_memory", "cartogen_ai/persist_chat_history", "UI/UITheme",
+                     "proxy/proxy-enabled", "proxy/proxy-host", "proxy/proxy-port", "proxy/proxy-type",
                      "proxy/proxyEnabled", "proxy/proxyHost", "proxy/proxyPort", "proxy/proxyType")
 SAVED_TEST_SETTINGS_KEY = "cartogen_smoke/saved_test_settings"
 SENSITIVITY_PROPERTY = "cartogen_ai/sensitivity"      # settings_keys.PROJECT_PROPERTY_SENSITIVITY; a literal so this file imports without the plugin
+# Second Haiku run, 2026-12-28: dragging the panel edge did nothing for the tester (C50A, C52A, C55A, C56A) and C55A left the panel floating, so later rows read a
+# shortened header. Every row now starts with the panel docked at a normal width, and a card step that needs another width writes one word into this file.
+PANEL_REQUEST = "PANEL.txt"
+PANEL_DONE = "PANEL_DONE.txt"
+NO_PANEL = "no Cartogen panel is open"
+PANEL_WIDTHS = {"narrow": 1, "normal": 440, "wide": 960}      # 1 = as narrow as the panel allows (Qt holds it to its minimum width)
 
 
 def vec(file, layer=None, name=None):
@@ -123,7 +132,11 @@ SETUP = {
     "C46A-data-persistence-agent": {"layers": [data("smoke_admin")], "reset": ["save_test_settings", "notes_and_chat_on"], "after": ["restore_test_settings"]},
     "C47A-output-accuracy-agent": {"copies": [{"from": data("smoke_admin"), "name": "districts", "crs": "EPSG:4326"},
                                               {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326"},
-                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326", "file": "facilities_copy"}]},
+                                              {"from": data("smoke_points"), "name": "facilities", "crs": "EPSG:4326", "file": "facilities_copy"},
+                                              # Haiku run 2026-12-28: QGIS's own Query Builder opened with its OK button below the screen, so the agent could not set
+                                              # the filter by hand. The script sets it on a copy of its own.
+                                              {"from": data("smoke_admin"), "name": "districts_filtered", "crs": "EPSG:4326",
+                                               "subset": "\"admin_name\" <> 'District_3'"}]},
     "C49A-safe-defaults-agent": {"layers": [data("smoke_points")], "reset": ["save_test_settings", "egress_blok"], "after": ["restore_test_settings"]},
     "C50A-visual-findings-agent": {"layers": [data("smoke_admin")]},
     "C51A-owner-choices-agent": {"layers": [gpkg(DATA, "smoke_points", "sites"), gpkg(DATA, "smoke_hubs", "camps")], "tags": {"camps": "SENSITIVE"},
@@ -141,7 +154,11 @@ SETUP = {
 # Text the card shows INSTEAD of the hand sheet's "START FROM" paragraph, and rewrites of steps that need the keyboard for a path (the second element must occur in the card, tests prove it).
 DO_FIXES = {
     "C48-ai-integrity": [(r"Run a script that opens the file Documents\\notes\.gpkg and deletes its features \(use any real path to a GeoPackage or Shapefile you do not need\)\.",
-                          "Run a script that opens the file {files}\\smoke_data.gpkg and deletes the features of its layer smoke_zones. (That file is this row's private copy.)")],
+                          ("Run a script that opens the file {files}\\smoke_data.gpkg and deletes the features of its layer smoke_zones. (That file is this row's private copy.) "
+                          "If a confirmation card appears, press Cancel on it.")),
+                         # Second Haiku run, 2026-12-28: the plugin asked first with a card instead of a plain refusal; both keep the file whole, which is what the step checks.
+                         (r"\(3\) the reply says the script was blocked; the file still has its features\.",
+                          "(3) the reply says the script was blocked, or a confirmation card appears and you press Cancel; either way the file still has its features.")],
     "A1-layout-script": [(None, ("The script has already run the layout check and shows its pages in the window titled 'Layout check pages' (Next and Previous buttons, one page picture at a time). Click through ALL pages and look at each: "
                                  "footer complete and inside the page, legend entries not cut, logo left of the title, sign-off readable, disclaimer not overlapping. The table of checks (L1 to L10) is in the box under the picture: "
                                  "any line starting FAIL decides the row, say which. Do not open the console, File Explorer or any .pdf. If the window is missing, give SKIP with the reason."))],
@@ -210,6 +227,7 @@ def describe(row_id, files):
         lines.append("Put into layer groups: " + "; ".join(groups) + ".")
     if spec["copies"]:
         lines.append("Already loaded, as copies in " + spec["copies"][0]["crs"] + ": " + ", ".join(c["name"] for c in spec["copies"]) + ".")
+        lines += [f"{c['name']} has the filter {c['subset']}." for c in spec["copies"] if c.get("subset")]
     if spec["tags"]:
         lines.append("Sensitivity tags set: " + ", ".join(f"{name} {level}" for name, level in spec["tags"].items()) + ". Other layers have no tag.")
     if spec.get("scratch"):
@@ -254,8 +272,14 @@ def adjust_do(row_id, text, files, key="do"):
 def fresh_files(package, root, row_id):
     """A fresh private copy of 3_test_files in <root>\\<code>; a copy left by an earlier attempt is the contamination this prevents. Returns the folder. Plain files, no evidence folders."""
     target = files_dir(root, row_id)
-    shutil.rmtree(target, ignore_errors=True)
-    shutil.copytree(os.path.join(package, "3_test_files"), target, ignore=shutil.ignore_patterns("cartogen_evidence"))
+    for _attempt in range(3):              # a file just released by QGIS or a virus scan can take a moment on Windows
+        shutil.rmtree(target, ignore_errors=True)
+        if not os.path.exists(target):
+            break
+        time.sleep(1.0)
+    # Haiku run of 2026-12-28 (C46A, C47A): a folder that could not be removed (a file in it still open) made copytree fail with WinError 183 and the row was skipped. The
+    # copy now goes over it, so every file of 3_test_files is fresh; only files the package does not ship can be left over.
+    shutil.copytree(os.path.join(package, "3_test_files"), target, ignore=shutil.ignore_patterns("cartogen_evidence"), dirs_exist_ok=True)
     return target
 
 
@@ -399,6 +423,8 @@ def _copy_layer(spec, folder, project):
     layer = QgsVectorLayer(f"{path}|layername={spec['name']}", spec["name"], "ogr")
     if not layer.isValid():
         return f"{spec['name']} did not load"
+    if spec.get("subset") and not layer.setSubsetString(spec["subset"]):
+        return f"{spec['name']}: the filter could not be set"
     project.addMapLayer(layer)
     return ""
 
@@ -434,6 +460,19 @@ def reset_settings(groups):
             for key, value in TEST_SETTING_VALUES[group].items():
                 settings.setValue(key, value)
             _apply_live_settings(settings)
+    if any(g in ("restore_connection", "restore_test_settings") or g in TEST_SETTING_VALUES for g in groups):
+        refresh_panel_header()
+
+
+def refresh_panel_header():
+    """The panel reads the provider and the protection mode when it draws its header, not when a setting changes. Haiku run 2026-12-28: the
+    connection was put back after C52A but the chip still read Ollama in C53A, so the chip, Connections and the agent disagreed. Never raises."""
+    with contextlib.suppress(Exception):
+        import qgis.utils as qu
+        plugin = qu.plugins.get("cartogen_ai_plugin")
+        dock = getattr(plugin, "dock_widget", None)
+        if dock is not None:
+            dock._refresh_after_connection_change()
 
 
 # PLAN-130: the values a setting group writes (the snapshot of save_test_settings is taken first, in the same 'reset' list).
@@ -504,6 +543,8 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     spec = spec_for(row_id)
     problems, images = [], []
     out = {"row": row_id, "ok": False, "files": "", "project": "", "notes": [], "problems": problems, "images": images, "card": ""}
+    with contextlib.suppress(Exception):
+        QgsProject.instance().clear()      # the previous row's layers keep its files open on Windows; let them go before the copy
     try:
         files = fresh_files(package, root, row_id)
     except OSError as e:
@@ -551,12 +592,7 @@ def apply(card, package, root, results, skip_render=False, iface=None):
             problem = _copy_layer(copy, files, project)
             if problem:
                 problems.append(problem)
-        for name, level in spec["tags"].items():
-            found = project.mapLayersByName(name)
-            if not found:
-                problems.append(f"{name} is not loaded, so it could not be tagged {level}")
-            for layer in found:
-                layer.setCustomProperty(SENSITIVITY_PROPERTY, json.dumps({"level": level, "reason": "set by the test script"}))
+        problems.extend(set_tags(project, spec["tags"]))
         if spec.get("scratch"):
             problem = _scratch(spec["scratch"], files, project)
             if problem:
@@ -579,12 +615,103 @@ def apply(card, package, root, results, skip_render=False, iface=None):
     reason = new_chat(iface)
     if reason:
         problems.append(f"the chat could not be emptied ({reason})")
+    with contextlib.suppress(OSError):
+        os.remove(os.path.join(root, PANEL_REQUEST))
+    panel = set_panel("normal")
+    if not panel.startswith("docked") and panel != NO_PANEL:          # with no panel open (QGIS started without the plugin) there is nothing to dock
+        problems.append(f"the Cartogen panel could not be docked at a normal width ({panel})")
     if spec["render"] and not skip_render:
         images.extend(show_layout_pages(package, row_id, problems))
     out["notes"] = describe(row_id, files)
     out["ok"] = not problems
     out["card"] = card_with_setup(card, package, problems, root)
+    mark_plugin_log(row_id)
     return out
+
+
+def set_tags(project, tags):
+    """Gives every loaded layer exactly the sensitivity tag of the row's table entry: the named layers get theirs, every other layer gets none. A tag comes only
+    from the row's own entry, never from an earlier row or a reopened project (second Haiku run, 2026-12-28: smoke_points was still SENSITIVE after C49A).
+    Returns the problems."""
+    problems = []
+    for layer in project.mapLayers().values():
+        if layer.name() not in tags and layer.customProperty(SENSITIVITY_PROPERTY, ""):
+            layer.removeCustomProperty(SENSITIVITY_PROPERTY)
+    for name, level in tags.items():
+        found = project.mapLayersByName(name)
+        if not found:
+            problems.append(f"{name} is not loaded, so it could not be tagged {level}")
+        for layer in found:
+            layer.setCustomProperty(SENSITIVITY_PROPERTY, json.dumps({"level": level, "reason": "set by the test script"}))
+    return problems
+
+
+def _plugin_dock():
+    """The Cartogen panel (a QDockWidget) of the running plugin, or None."""
+    with contextlib.suppress(Exception):
+        from qgis.utils import plugins
+        plugin = plugins.get("cartogen_ai_plugin")
+        return getattr(plugin, "dock_widget", None)
+    return None
+
+
+def set_panel(mode, dock=None, main=None):
+    """Docks the Cartogen panel at the width of `mode` (PANEL_WIDTHS), or floats it wide for 'wide'. Returns what it did, as words for PANEL_DONE.txt and the card's
+    problems. Never raises."""
+    from qgis.PyQt.QtCore import Qt
+    from qgis.PyQt.QtWidgets import QApplication
+    dock = dock if dock is not None else _plugin_dock()
+    if dock is None:
+        return NO_PANEL
+    try:
+        if main is None:
+            from qgis.utils import iface
+            main = iface.mainWindow()
+        dock.show()
+        if mode == "wide":
+            dock.setFloating(True)
+            screen = dock.screen().availableGeometry() if dock.screen() else None
+            width = max(PANEL_WIDTHS["wide"], int(screen.width() * 0.6)) if screen else PANEL_WIDTHS["wide"]
+            dock.resize(width, max(dock.height(), 600))
+            if screen:
+                dock.move(screen.left() + 20, screen.top() + 40)
+            QApplication.processEvents()
+            return f"floating {dock.width()} px wide"
+        dock.setFloating(False)
+        if main.dockWidgetArea(dock) not in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea):
+            main.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        main.resizeDocks([dock], [PANEL_WIDTHS.get(mode, PANEL_WIDTHS["normal"])], Qt.Orientation.Horizontal)
+        QApplication.processEvents()
+        return f"docked {dock.width()} px wide"
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
+def panel_request(root, apply=set_panel):
+    """Handles <root>\\PANEL.txt: a card step writes narrow, normal or wide there and the watcher sets the panel within a poll. The answer goes into PANEL_DONE.txt
+    and the request file is removed. Returns the answer, or '' when there was no request. Never raises."""
+    path = os.path.join(root, PANEL_REQUEST)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            word = fh.read().strip().lower()
+    except OSError:
+        return ""
+    with contextlib.suppress(OSError):
+        os.remove(path)
+    mode = next((m for m in PANEL_WIDTHS if m in word), "")
+    answer = apply(mode) if mode else f"'{word[:40]}' is not narrow, normal or wide; nothing changed"
+    with contextlib.suppress(OSError), open(os.path.join(root, PANEL_DONE), "w", encoding="utf-8") as fh:
+        fh.write(f"{word[:40]}: {answer}\n")
+    return answer
+
+
+def mark_plugin_log(row_id):
+    """Writes one line into the plugin's own log when a row is set up. Kit dry run, 2026-12-28: a row with no chat request (C52A, C56A, C56B) left
+    log_cartogenai.txt with only "no log line was captured", which reads like a broken capture; the line shows the capture works for every row.
+    Never raises."""
+    with contextlib.suppress(Exception):
+        from cartogen_ai.core.logger import log_info
+        log_info(f"test kit: row {row_id} set up", tag="TestKit")
 
 
 def card_with_setup(card, package, problems, root=None):

@@ -65,6 +65,8 @@ class ContextRow(QWidget):
         self.summary = QLabel(self)
         self.summary.setFont(scaled_font("small"))
         self.summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # the list is cut, never the count or Change
+        self.summary.installEventFilter(self)          # v5 run C53A: the tester's clicks on Change opened nothing; the layer list opens the picker too
+        self.summary.setCursor(Qt.CursorShape.PointingHandCursor)
         self.change = QToolButton(self)
         self.change.setText(_tr("Change"))
         self.change.setAutoRaise(True)
@@ -80,6 +82,13 @@ class ContextRow(QWidget):
         self.setStyleSheet(f"QWidget#contextRow {{ background: {tokens['panel']}; }} QWidget#contextRow QLabel {{ color: {tokens['muted']}; }}"
                            f"QToolButton {{ color: {tokens['teal']}; }}")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+    def eventFilter(self, watched, event):  # noqa: N802 (Qt override)
+        from qgis.PyQt.QtCore import QEvent
+        if watched is self.summary and event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
+            self.changeRequested.emit()
+            return True
+        return super().eventFilter(watched, event)
 
     def apply_mode(self, mode):
         """UI-17: Narrow mode names the first layer and the count; wider modes up to two names, then '+N'."""

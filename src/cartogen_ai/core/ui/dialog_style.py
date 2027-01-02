@@ -80,6 +80,8 @@ def apply(dialog, palette=None):
         if "<a " in text and "<a style=" not in text:
             label.setText(text.replace("<a ", f'<a style="color: {tokens["teal"]};" '))
     dialog._tokens = tokens
+    if hasattr(dialog, "setSizeGripEnabled"):          # a visible corner to resize by (Haiku run 2026-12-28, C56A: "can't resize by its edge")
+        dialog.setSizeGripEnabled(True)
     for header in dialog.findChildren(WindowHeader):
         header.apply_tokens(tokens)
     return tokens

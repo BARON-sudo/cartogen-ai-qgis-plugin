@@ -53,7 +53,7 @@ class ScenarioPackageTests(unittest.TestCase):
         ps1 = self.read("tools/supervisor.ps1")
         for token in ("$MaxMinutes", "$StallMinutes", "$RowMaxMinutes", "$MaxStarts", "$GiveUpMinutes", "AGENT_RUN_ROWS.json", "stall_check.py", "--give-up-minutes"):
             self.assertIn(token, ps1)
-        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40, \[int\]\$GiveUpMinutes = 40, \[switch\]\$SkipModelCheck, \[int\]\$MinutesPerPrompt = 0, \[int\]\$MaxPausedMinutes = 480\)", ps1))        # the default stays the old 40 for the full package
+        self.assertTrue(re.search(r"param\(.*\$MaxStarts = 40, \[int\]\$GiveUpMinutes = 40, \[switch\]\$SkipModelCheck, \[int\]\$MinutesPerPrompt = 0, \[int\]\$MaxPausedMinutes = 480, \[switch\]\$Fresh, \[int\]\$WatchdogMinutes = 10\)", ps1))        # the default stays the old 40 for the full package
 
     def test_the_stall_check_and_the_reply_checks_ship_and_the_report_uses_them(self):
         names = self.z.namelist()

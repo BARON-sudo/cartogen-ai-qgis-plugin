@@ -39,7 +39,7 @@ from ...infrastructure.providers.cartogen import FALLBACK_MODELS as CARTOGEN_FAL
 from ..model_selector import AUTO_SENTINEL, classify_complexity, is_cheap_tier, pick_model_for_complexity
 from .tool_dispatcher import ToolDispatcher
 from .usage_tracker import UsageTracker
-from . import call_metrics, loop_guard, result_gate, source_record, superseded, workflow_file
+from . import call_metrics, file_claims, loop_guard, result_gate, source_record, superseded, workflow_file
 from .history_manager import HistoryManager
 from .memory import SpatialMemoryManager
 from .task_manager import AgentTaskManager
@@ -1772,6 +1772,7 @@ class CartogenAi:
         final_text = coordinate_provenance.apply_final_note(final_text, getattr(self, "_turn_unverified_points", 0))
         # R17: "exported", "added", "saved", a file path, a count or an area with no successful tool behind it, in zero-tool turns too.
         succeeded = {n for n, e, _m in turn_tool_log if not e} | set(getattr(self, "_succeeded_tools", set()))
+        final_text = file_claims.apply_missing_files_banner(final_text, "\n".join(getattr(self, "_grounding_texts", [])))     # v5 run C47A: named files on disk
         final_text = response_guard.apply_unbacked_action_banner(final_text, succeeded, "\n".join(getattr(self, "_grounding_texts", [])))
         final_text = response_guard.apply_failed_checks_note(final_text, response_guard.failed_checks(getattr(self, "_turn_calls", None)))
         final_text = response_guard.apply_osm_credit_note(final_text, response_guard.osm_credits(getattr(self, "_turn_calls", None)))

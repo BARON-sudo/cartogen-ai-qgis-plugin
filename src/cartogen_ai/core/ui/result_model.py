@@ -14,6 +14,10 @@ _FAIL_VERB = {rc.ADDED_LAYER: "add", rc.EXPORTED_FILE: "export", rc.EDITED_LAYER
 TEMP_LINE = "Stored in a temporary folder. It may be removed when the computer restarts."
 PROFILE_LINE = "Stored in the QGIS profile folder until you save the project; saving moves it next to the project."
 MEMORY_LINE = "Temporary layer, not saved. It is lost when QGIS closes."
+# Haiku run 2026-12-28 (C54A): a buffer written next to a project that had unsaved changes, or outside the project folder, got no line at all,
+# so the card did not say whether the layer would still be there tomorrow.
+UNSAVED_PROJECT_LINE = "Saved to a file in the project folder. Save the project to keep the layer in it."
+EXTERNAL_LINE = "Saved to a file outside the project folder. The project points to it there."
 MISMATCH_LINE = "This reply doesn't match the tool result below."
 
 
@@ -95,6 +99,10 @@ def lines(receipt):
         out.append(("warning", PROFILE_LINE))
     elif storage == "memory":
         out.append(("warning", MEMORY_LINE))
+    elif storage == "project_folder" and checks and not checks.get("project_saved"):
+        out.append(("plain", UNSAVED_PROJECT_LINE))
+    elif storage == "external" and checks:
+        out.append(("plain", EXTERNAL_LINE))
     if receipt.get("output_path") and receipt.get("action") in (rc.EXPORTED_FILE, rc.PRINTED_LAYOUT):
         out.append(("plain", "File: " + receipt["output_path"].replace("\\", "/").rsplit("/", 1)[-1]))
     scope = scope_line(receipt)

@@ -99,6 +99,9 @@ class CartogenAiSettingsDialog(QDialog):
         # goes under its label.
         for form in content.findChildren(QFormLayout):
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        # Haiku run 2026-12-28 (C56A): the window opened at about 440 px high and could not be made taller by its edge past a low cap, so
+        # most of the page needed scrolling. It now opens as tall as the screen allows (the cap stays at 85% of the screen).
+        self.resize(self.width(), min(self.maximumHeight(), max(self.height(), 640)))
 
     def _add_connection_row(self, outer_layout):
         """The window header: Settings, which connection is in use, and the Connections button on the right (as the panel header puts

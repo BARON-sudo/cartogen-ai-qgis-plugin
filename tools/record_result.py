@@ -33,7 +33,7 @@ def main(argv):
         return 2
     results.mkdir(exist_ok=True)
     shot = results / "screens" / f"{row_id}.png"
-    argv_capture = sc.screen_capture_command(shot)
+    argv_capture = sc.window_capture_command(shot)          # the QGIS window, not the whole screen
     if argv_capture:
         try:
             subprocess.run(argv_capture, check=False, timeout=60, capture_output=True)  # noqa: S603

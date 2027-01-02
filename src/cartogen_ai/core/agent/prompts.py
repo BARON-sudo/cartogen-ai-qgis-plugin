@@ -474,7 +474,7 @@ _ALL_RULES = {
         "meant for public release, and that materially changes what belongs on it (rule 43's sourcing/dating "
         'requirements, how much technical detail to include, whether a RESTRICTED/SENSITIVE layer belongs on it at all -- '
         "see rule 47), ask before building it rather than guessing. This is rule 43's briefing-map discipline generalized "
-        'to every finished deliverable, not just security/operational briefings.\n'
+        "to every finished deliverable, not just security/operational briefings. A request that already names the layer and the page size or file format ('an A4 PNG map of the sites', 'an A4 landscape PDF map of the camps') is clear enough: build it as an internal working map, say that assumption in one line, and do not stop to ask.\n"
     ),
     46: (
         '46. Before calling `apply_graduated_style` on a polygon layer, consider whether the field is a raw count/total '

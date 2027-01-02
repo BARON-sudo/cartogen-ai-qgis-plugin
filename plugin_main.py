@@ -231,7 +231,7 @@ class CartogenAi:
         project = QgsProject.instance()
         project.readProject.connect(self._on_project_changed)
         project.cleared.connect(self._on_project_changed)
-        project.fileNameChanged.connect(self._on_project_file_named)     # 1.20.1 test run: notes follow a new project's first Save As
+        project.projectSaved.connect(self._on_project_file_named)        # 1.20.1 test run: notes follow a new project's first Save As
 
         # Deferred rather than called directly here: initGui() runs during QGIS's own plugin
         # load sequence, and popping a modal dialog synchronously inside it risks competing
@@ -308,7 +308,9 @@ class CartogenAi:
             log_event("auto_open_of_the_panel_failed", tag="CartogenAi", error_class=type(e).__name__, error=True)
 
     def _on_project_file_named(self, *_args):
-        """The open project got a (new) file name: its notes move with it (memory.SpatialMemoryManager.adopt_file_name)."""
+        """The open project was saved, perhaps under a new name: its notes move with it (memory.SpatialMemoryManager.adopt_file_name).
+        Haiku run 2026-12-28 (C46A): this used to follow fileNameChanged, which QGIS also sends while it OPENS a project, so the notes of
+        the unsaved session were moved into the project being opened, in the middle of QgsProject.read(). Only a save moves them now."""
         if self._agent is not None:
             try:
                 self._agent.memory_manager.adopt_file_name()
@@ -376,7 +378,7 @@ class CartogenAi:
             project = QgsProject.instance()
             project.readProject.disconnect(self._on_project_changed)
             project.cleared.disconnect(self._on_project_changed)
-            project.fileNameChanged.disconnect(self._on_project_file_named)
+            project.projectSaved.disconnect(self._on_project_file_named)
 
         try:
             from cartogen_ai.core.agent.scheduler import get_scheduler
@@ -457,7 +459,10 @@ class CartogenAi:
     def _get_agent(self):
         from cartogen_ai.infrastructure.auth import CredentialManager, credential_fingerprint
         settings = QgsSettings()
-        provider = settings.value("cartogen_ai/provider", "openrouter")
+        from cartogen_ai.infrastructure.settings_keys import normalize_provider
+        # The provider the chip and Connections show (both normalize the setting). A saved CLI provider with the CLI switch off used to
+        # build its fingerprint from the raw value, so the panel and the agent could name different providers (Haiku run 2026-12-28).
+        provider = normalize_provider(settings.value("cartogen_ai/provider", "openrouter"))
         key = CredentialManager.get_credential(provider)
         agent_hash = credential_fingerprint(provider, key)
 

@@ -130,6 +130,8 @@ def save_project(output_path=None, confirmed: bool = False):
     result = {"success": True, "file_path": project.fileName()}
     if kept["kept"]:
         result["results_saved_into_project"] = kept["kept"]
+        # Second Haiku run, 2026-12-28 (C46A): the reply said only "saved"; the person needs to hear that the sample reopens with the project.
+        result["note"] = "Kept with the project, so they reopen with it: " + ", ".join(kept["kept"]) + "."
     if moved:
         result["copied_into_project"] = moved
     if not_moved:

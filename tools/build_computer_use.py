@@ -23,7 +23,8 @@ import smoke_cards  # noqa: E402
 
 SIX_TOOLS = ("mcp_probe.py", "check_workflow_file.py", "summarize_usage_log.py", "verify_inputs.py")         # the rows say `python 6_tools/...`; PY.bat runs them with QGIS's own Python
 TOOLS = ("record_result.py", "supervisor.ps1", "smoke_cards.py", "smoke_watch.py", "smoke_watch_start.py", "prepare_run.py", "row_setup.py", "row_driver.py", "smoke_core.py", "run_smoke_headless.py", "analyze_smoke_run.py", "request_costs.py", "collect_evidence.py",
-         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py")
+         "make_full_smoke_fixtures.py", "verify_inputs.py", "mcp_probe.py", "check_workflow_file.py", "crisis_data.py", "crisis_scenarios.py", "stall_check.py", "reply_checks.py", "run_pause.py", "model_preflight.py",
+         "run_hygiene.py")
 # mcp_probe.py and check_workflow_file.py: run_smoke_headless imports them from tools/ for rows H22 to H24; with them only in 6_tools/ those rows
 # ended in ModuleNotFoundError when the package ran (found by the rc13 test audit, 2026-12-10).
 
@@ -34,9 +35,10 @@ HOW THIS WORKS (there is no panel to use)
 - Before you see a card the script has already: made the row's own copy of the test files in C:\rc21test\<row code>, started the row's project (empty, or a copy of smoke_start.qgz), loaded the layers the old hand sheet told a tester to add, SAVED the project, and started a fresh chat. The card lists what was done under "DONE FOR YOU BY THE SCRIPT". Do not repeat any of it. When a chat prompt needs a file path, the card gives it in full, starting with C:\rc21test\. Typing that path as part of the prompt is allowed and expected (in the 2026-12-20 run row E3 never ran because the tester thought it was not).
 - You do the card's steps on the QGIS screen. Then you write ONE line into C:\rc21test\RESULT.txt (create it if it is missing) in exactly this form:   ROW | STATUS | note | what you did and saw
   ROW is the row's id exactly as the card's heading gives it (for example L5-lebanon-health-access), so the line can never be taken for another row. STATUS is PASS, PARTIAL, FAIL or SKIP. The note is one line. The last part says what you did and saw, in plain sentences. Write only the open row's line, one line, and replace whatever RESULT.txt held: never write lines for rows you have not done. The script moves each line it has read into RESULT.txt.done; that is normal, never write into RESULT.txt.done. Writing that file is the only report. A program inside QGIS reads it a few seconds later, records the result line itself and saves the evidence: a picture of the screen, the layer list, the project state, the log and the plugin's own record of the tools it called. After the result line you wait: do not touch QGIS until C:\rc21test\CARD.md shows a new row id on its first line.
+- Some cards ask you to make the Cartogen panel narrow, normal or wide by writing ONE word into C:\rc21test\PANEL.txt (narrow, normal or wide). Write it with your file tools, the same way as RESULT.txt; the script sets the panel within a few seconds and writes what it did into C:\rc21test\PANEL_DONE.txt. Never drag the panel's edge or title bar.
 
 START
-1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open.
+1. Open File Explorer, go to the package folder and double-click RUN_EVERYTHING.bat ONCE. It runs the program-checked rows, opens QGIS and reopens it after a crash. Leave its black window open. It takes up to a minute before anything shows: never start it a second time while a black window of it is open (a second start now stops by itself and says so; close that second window).
    If its black window says "QGIS is still open", close QGIS (File > Exit; a frozen one: Task Manager > End task) and double-click RUN_EVERYTHING.bat again.
 2. RUN_EVERYTHING first asks the plugin's model one tiny question (up to 8 minutes with its one retry). If its black window says MODEL CHECK FAILED, QGIS does not open: read C:\rc21test\CARD.md, tell the owner its first line and stop. Otherwise it runs the live crisis program without a model and then opens QGIS: wait until QGIS has opened and C:\rc21test\CARD.md exists (look every 2 minutes, up to 20 minutes). Open results\watcher.log: it should end with "watcher running" and then "row driver: <row> is ready". If it says START-UP FAILED, write that line as the note of a SKIP for the first row and carry on.
 
@@ -50,6 +52,7 @@ PANELS AND QUESTIONS FROM THE PLUGIN (answer them: the owner allows it and the r
 - The plugin often answers a request first with a confirm panel instead of the result: a 'Why this prompt' box ending 'Reply to send this, or tell me what to change', or a task card ending 'Reply to confirm, or type what to change'. Type yes in the chat box and press Enter. This is part of the row, whether or not the card mentions it.
 - When the plugin asks a clarifying question ('Which hazard specifically?', 'Which neighbourhood?'), answer it in a few words with the answer that fits the row's scenario as the card describes it (the place, the data, the goal the card names). If the card gives no answer, reply 'all of them' (or 'the whole area the card names').
 - A second 'You' bubble with the plugin's rewritten request may then appear: the plugin wrote it, it is normal.
+- A card with buttons (Send to cloud, Apply, Cancel ...) is part of the row: press the button the step names, or else the card's main button, ONCE. When the step says what to do with a second card, do that. Do only what each step asks; do not repeat a step to get a different answer, and list every card you pressed in your result line as: card: <its title> -> <button>.
 - Answering a panel or a question is NOT resending the prompt. Do it each time one appears, and list every answer in the last part of your result line as:  answered: <panel or question> -> <what you typed>.
 
 PAUSE INSTEAD OF SKIP (a pause keeps the row open; nothing is lost)
@@ -276,8 +279,9 @@ rem setlocal/endlocal: python-qgis.bat changes PATH, PYTHONPATH and other settin
 setlocal
 call "%PKG%\\PY.bat" "%PKG%\\tools\\prepare_run.py" "%PKG%"
 endlocal
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PKG%\\tools\\supervisor.ps1" -Pkg "%PKG%" %*
 if errorlevel 3 if not errorlevel 4 (echo. & echo MODEL CHECK FAILED: nothing was run. Read results\\MODEL_CHECK.txt, fix the connection, then run this file again. & exit /b 3)
+if errorlevel 4 if not errorlevel 5 (echo. & echo This was a second start: the test is already running in another window. Close this window. & exit /b 4)
 echo.
 echo Finished. Open results\\REPORT.md.
 """

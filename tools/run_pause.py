@@ -13,6 +13,7 @@ import contextlib
 import csv
 import json
 import os
+import time
 
 PAUSED = "PAUSED.json"
 PAUSES = "PAUSES.csv"
@@ -37,9 +38,18 @@ def pause(results, row, by, reason, now):
     data = {"row": row, "since": round(float(now), 1), "by": by, "reason": " ".join(str(reason or "").split())[:300]}
     os.makedirs(results, exist_ok=True)
     tmp = os.path.join(results, PAUSED + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1)
-    os.replace(tmp, os.path.join(results, PAUSED))
+    # Haiku run of 2026-12-28: os.replace raised PermissionError when another process had PAUSED.json open for a read (on Windows a file being read cannot be
+    # replaced), and the row driver stopped issuing cards. A few short retries; the pause stands in memory even if the file cannot be written this time.
+    for attempt in range(5):
+        try:
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=1)
+            os.replace(tmp, os.path.join(results, PAUSED))
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.3)
     return data
 
 

@@ -11,6 +11,7 @@ import re
 from ._layer_lookup import find_layer
 from ._scope import add_scope, unfiltered_count
 from ._memory_layer import with_crs
+from ._attribute_values import attribute_values
 from ... import _background_processing as _bg
 from ... import _chunked as _ck
 from .registry import register_tool
@@ -239,13 +240,12 @@ def _model_view_entry(entry, layer):
         return _entry_with_schema_withheld(entry)
 
 
-@register_tool("get_attributes", "Get list of field/attribute names for a layer.", {"type": "object", "properties": {"layer_name": {"type": "string"}}, "required": ["layer_name"]},
+@register_tool("get_attributes", "Get the field/attribute names of a layer; with `first`, also the attribute values of its first N features (at most 20).", {"type": "object", "properties": {"layer_name": {"type": "string"}, "first": {"type": "integer", "description": "How many features' values to return, 1 to 20"}}, "required": ["layer_name"]},
     keywords=[
-        "list the fields", "what fields", "show the fields", "field names", "column names", "list the columns", "which columns",
-        "what attributes", "list the attributes",
+        "list the fields", "what fields", "show the fields", "field names", "column names", "list the columns", "which columns", "what attributes", "list the attributes",
     ],
 )
-def get_attributes(layer_name):
+def get_attributes(layer_name, first=None):
     if not QGIS_AVAILABLE:
         return {"error": "QGIS not available"}
     layer = _find_layer_by_name(layer_name)
@@ -253,7 +253,7 @@ def get_attributes(layer_name):
         return {"error": f"Layer '{layer_name}' not found"}
     if not hasattr(layer, "fields"):
         return {"error": f"Layer '{layer_name}' has no attribute fields"}
-    return list(layer.fields().names())
+    return attribute_values(layer, first) if first else list(layer.fields().names())
 
 
 @register_tool("run_query", "Filter layer features using a QGIS expression.", {"type": "object", "properties": {"layer_name": {"type": "string"}, "expression": {"type": "string"}}, "required": ["layer_name", "expression"]},

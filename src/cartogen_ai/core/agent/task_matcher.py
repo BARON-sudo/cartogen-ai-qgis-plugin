@@ -15,7 +15,7 @@ import contextlib
 import os
 import re
 
-from . import task_register as reg
+from . import output_router, task_register as reg
 
 # A local match is trusted when it clears this score...
 CONFIDENT_SCORE = 0.34
@@ -412,10 +412,9 @@ _OUTPUT_OVERRIDE = [
     # MD-file deliverable, and after a failed run a follow-up turn demanded generate_spatial_report that nobody asked for.
     ("report",    (r"\b(?:a|an|the|my|our|this|that|full|short|written|pdf|word|spatial|situation|summary)\s+(?:\w+\s+)?report\b|"
                   r"\breport\s+(?:on|about)\b|\bsitrep\b|\bwrite[- ]?up\b|\bprofile\b|\b(?:generate|write|produce|prepare|draft|create|make)\s+(?:\w+\s+){0,2}report\b")),
-    ("layout",    r"\bprint layout\b|\bmap book\b|\batlas\b|\bprintable\b|\bpdf map\b|\bposter\b"),
-    # "download" is deliberately NOT here: "download the whole Yemen population raster and then estimate ..." names the INPUT to
-    # fetch, not a file to produce. Matching it forced a GPKG+CSV deliverable and a follow-up call that wrote four unrequested
-    # export files (rc10 smoke test, 2026-10-01). A file is requested by naming a format or the word export.
+    ("layout",    r"\bprint layout\b|\bmap book\b|\batlas\b|\bprintable\b|\bpdf map\b|\bposter\b|\bmap\b[^.?!]{0,80}\b(?:pdf|png|jpe?g)\b|\b(?:pdf|png|jpe?g)\b[^.?!]{0,30}\bmap\b|\ba[0-5]\b[^.?!]{0,40}\bmap\b|\bexport\b[^.?!]{0,30}\blayout\b"),  # C45A 2026-12-28: "an A4 map ... as PDF" is a layout, not an export
+    # "download" is deliberately NOT here: "download the whole Yemen population raster and then estimate ..." names the INPUT to fetch, not a file
+    # to produce; it forced a GPKG+CSV deliverable and four unrequested export files (rc10 smoke test, 2026-10-01).
     ("dataset",   r"\bexport\b|\bgeopackage\b|\bshapefile\b|\bgeojson\b|\bcsv\b"),
     ("analysis",  r"\bhow many\b|\bhow much\b|\bcalculate\b|\bstatistics\b|\btable\b|\bcount\b"),
     ("layer",     r"\bon the map\b|\badd .*layer\b|\bstyle\b|\bsymboli[sz]e\b"),
@@ -423,8 +422,11 @@ _OUTPUT_OVERRIDE = [
 
 
 def output_override(query):
-    """The output the user explicitly asked for, or None."""
-    q = (query or "").lower()
+    """The output the user explicitly asked for, or None. A question about the past or the present state ("Did you export my map to PDF
+    yesterday?", Haiku run 2026-12-28, C48) names none: it had forced an export and the false line "You asked for this explicitly"."""
+    q = (query or "").lower().strip()
+    if re.match(r"^\W*(?:did|do|does|have|has|had|was|were|is|are)\s+(?:you|i|we|it|they|the|my|our|this|that|there)\b[^?]*\?\s*$", q):
+        return None
     for kind, pat in _OUTPUT_OVERRIDE:
         if re.search(pat, q):
             return kind
@@ -671,8 +673,8 @@ def output_contract(entry, query=None):
         # not a request for one (rc7 smoke test F10: an unrequested CSV export was forced).
         "explicit": explicit is not None,
         "intent": reg.OUTPUT_INTENT.get(kind, kind),
-        "render": [t for t in render_tools.get(kind, []) if t in entry.get("tools", [])]
-                  or render_tools.get(kind, []),
+        "render": output_router.layout_render(kind, query, [t for t in render_tools.get(kind, []) if t in entry.get("tools", [])] or render_tools.get(kind, [])),
+        "format": output_router.named_format(query) if kind == "layout" else None,
     }
 
 

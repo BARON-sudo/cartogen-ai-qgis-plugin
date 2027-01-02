@@ -68,17 +68,37 @@ def _on_message(message, tag, level):
         _STATE["lines"].append((datetime.datetime.now().strftime("%H:%M:%S"), "collector", -1, "a log line could not be recorded"))
 
 
-def _plugin_lines(since):
-    """The plugin's own log lines since `since` (epoch seconds) as 'HH:MM:SS [tag] LEVEL text' strings, read from the logger's in-memory buffer; [] when the
-    plugin cannot be imported here. DEF-9: this is the path that works on QGIS 4, where the messageReceived signal delivered no text in a live run."""
+def keep_plugin_buffer():
+    """Holds on to the plugin's in-memory log buffer. Unticking the plugin (or a reload) drops its modules, and the next import builds a new, empty
+    buffer: the lines logged while it unloaded (background_shutdown, the line C49A step 4 checks) were in the old one and were lost (Haiku run
+    2026-12-28). Every buffer seen is kept here, so those lines can still be read. Called by setup(), by a timer every two seconds and by snap()."""
     for name in ("cartogen_ai.core.logger", "core.logger"):
         try:
             module = __import__(name, fromlist=["recent_lines"])
-            return [f"{datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S')} [{tag}] {level} {message}"
-                    for t, level, tag, message in module.recent_lines(since=since)]
         except Exception as e:
             _STATE.setdefault("plugin_log_errors", []).append(f"{name}: {type(e).__name__}: {str(e)[:80]}")
-    return []
+            continue
+        buffer = getattr(module, "_RECENT", None)
+        kept = _STATE.setdefault("buffers", [])
+        if buffer is not None and all(b is not buffer for b in kept):
+            kept.append(buffer)
+        return True
+    return False
+
+
+def _plugin_lines(since):
+    """The plugin's own log lines since `since` (epoch seconds) as 'HH:MM:SS [tag] LEVEL text' strings, read from the logger's in-memory buffers (the
+    current one and any dropped by an unload); [] when the plugin cannot be imported here. DEF-9: this is the path that works on QGIS 4, where the
+    messageReceived signal delivered no text in a live run."""
+    keep_plugin_buffer()
+    seen, lines = set(), []
+    for buffer in _STATE.get("buffers", []):
+        for line in list(buffer):
+            if (since is None or line[0] >= since) and line not in seen:
+                seen.add(line)
+                lines.append(line)
+    lines.sort(key=lambda line: line[0])
+    return [f"{datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S')} [{tag}] {level} {message}" for t, level, tag, message in lines]
 
 
 def _log_file_text(lines, connected_forms):
@@ -101,6 +121,8 @@ def _row_folder(row):
     base = os.path.join(_STATE["out"], "evidence")
     if head and os.path.isdir(base):
         for name in sorted(os.listdir(base)):
+            if name == str(row):            # the watcher passes the full row id: its folder, not a folder of the same name inside it (C48, 2026-12-28)
+                return os.path.join(base, name)
             if name.startswith(head.group(1) + "-"):
                 return os.path.join(base, name, str(row))
     return os.path.join(base, str(row))
@@ -130,6 +152,17 @@ def setup(out_dir):
         _STATE["forms_connected"] = connected
         if not connected:
             _err("could not connect to QgsApplication.messageLog().messageReceived in any form: no log text will be recorded")
+    keep_plugin_buffer()
+    if not _STATE.get("buffer_timer"):
+        try:
+            from qgis.PyQt.QtCore import QTimer
+            timer = QTimer()
+            timer.setInterval(2000)
+            timer.timeout.connect(keep_plugin_buffer)
+            timer.start()
+            _STATE["buffer_timer"] = timer
+        except Exception as e:
+            _err(f"the log buffer timer did not start: {type(e).__name__}")
     _STATE["last"] = datetime.datetime.now().timestamp()
     print(f"collect_evidence: ready, writing to {out_dir}. Log capture starts now; call snap('<row>') after each row.")
 

@@ -472,16 +472,43 @@ def powershell_program(environ=None, exists=os.path.isfile):
     return full if exists(full) else "powershell"
 
 
-def screen_capture_command(path, platform=sys.platform, program=None):
-    """argv that saves the whole screen to `path` from OUTSIDE QGIS (Windows PowerShell + System.Drawing), or None off Windows. Pure."""
+# Win32 calls for a picture of ONE window, whatever is in front of it (PrintWindow with PW_RENDERFULLCONTENT = 2). The process is made DPI aware first, so the
+# window rectangle and the picture are in real pixels on a scaled screen. Shared by window_capture_command and tools/supervisor.ps1 (which holds its own copy).
+WINDOW_SHOT_TYPE = ("using System; using System.Runtime.InteropServices; public static class CgShot { "
+                    "[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); "
+                    "[DllImport(\"user32.dll\")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags); "
+                    "[DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h, out RECT r); "
+                    "[DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h); "
+                    "public struct RECT { public int Left, Top, Right, Bottom; } }")
+
+
+def window_capture_script(target, hwnd=None):
+    """PowerShell that saves a picture of the QGIS main window (the window handle `hwnd`, or the window of the running qgis-bin process) to `target`, even when
+    another program is in front of it. Second Haiku run, 2026-12-28: the old command copied the whole SCREEN, so every row's picture showed the Claude app the
+    tester works in, never QGIS. A minimised or missing QGIS window is an error, never a picture of something else. Pure."""
+    target = str(target).replace("'", "''")
+    find = (f"$h = [IntPtr]{int(hwnd)}" if hwnd else
+            "$h = (Get-Process -Name qgis-bin, qgis -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle")
+    return ("$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Drawing; "
+            f"if (-not ('CgShot' -as [type])) {{ Add-Type -TypeDefinition '{WINDOW_SHOT_TYPE}' }}; [CgShot]::SetProcessDPIAware() | Out-Null; "
+            f"{find}; if (-not $h -or $h -eq [IntPtr]::Zero) {{ throw 'no QGIS window is open' }}; "
+            "if ([CgShot]::IsIconic($h)) { throw 'the QGIS window is minimised' }; "
+            "$r = New-Object CgShot+RECT; [CgShot]::GetWindowRect($h, [ref]$r) | Out-Null; $w = $r.Right - $r.Left; $t = $r.Bottom - $r.Top; "
+            "if ($w -lt 50 -or $t -lt 50) { throw ('the QGIS window is too small: ' + $w + 'x' + $t) }; "
+            "$bmp = New-Object System.Drawing.Bitmap $w, $t; $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); "
+            "$ok = [CgShot]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc); if (-not $ok) { throw 'PrintWindow failed' }; "
+            f"New-Item -ItemType Directory -Force -Path (Split-Path '{target}') | Out-Null; $bmp.Save('{target}', [System.Drawing.Imaging.ImageFormat]::Png); "
+            "$g.Dispose(); $bmp.Dispose()")
+
+
+def window_capture_command(path, hwnd=None, platform=sys.platform, program=None):
+    """argv that saves a picture of the QGIS window to `path` from OUTSIDE QGIS (Windows PowerShell), or None off Windows. The script goes as -EncodedCommand
+    (UTF-16LE, base64), so no quote in it or in the path is ever parsed by the command line. Pure."""
     if not platform.startswith("win"):
         return None
-    target = str(path).replace("'", "''")
-    script = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; "
-              "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); "
-              "$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); "
-              f"New-Item -ItemType Directory -Force -Path (Split-Path '{target}') | Out-Null; $bmp.Save('{target}'); $g.Dispose(); $bmp.Dispose()")
-    return [program or powershell_program(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script]
+    import base64
+    encoded = base64.b64encode(window_capture_script(path, hwnd).encode("utf-16-le")).decode("ascii")
+    return [program or powershell_program(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded]
 
 
 def write_cards(path, cards):
